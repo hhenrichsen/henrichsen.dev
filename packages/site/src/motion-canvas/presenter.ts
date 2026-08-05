@@ -32,6 +32,7 @@ export interface PresenterSettings {
   height?: number;
   background?: string | null;
   hasSlides?: boolean;
+  autoplay?: boolean;
   variables?: Record<string, unknown>;
 }
 
@@ -43,8 +44,17 @@ const DEFAULT_SETTINGS: Required<
   height: 1080,
   background: null,
   hasSlides: false,
+  autoplay: false,
   variables: {},
 };
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 const VERSIONS: Versions = {
   core: "0.3.1",
@@ -139,6 +149,7 @@ export class MotionCanvasPresenter {
 
   private isInitialized = false;
   private hasSlides = false;
+  private shouldAutoplay = false;
   private slides: Slide[] = [];
   private duration = 0;
   private segmentsReady = false;
@@ -147,6 +158,9 @@ export class MotionCanvasPresenter {
   private pollLoopId: number | null = null;
   private unsubscribePlayerRender: (() => void) | null = null;
   private unsubscribeSlidesChanged: (() => void) | null = null;
+  private scrubSeekInFlight = false;
+  private pendingScrubFrame: number | null = null;
+  private lastScrubFrame: number | null = null;
 
   constructor() {
     this.settings = { ...DEFAULT_SETTINGS };
@@ -167,6 +181,12 @@ export class MotionCanvasPresenter {
       variables: settings.variables ?? DEFAULT_SETTINGS.variables,
     };
     this.hasSlides = this.settings.hasSlides;
+    // prefers-reduced-motion overrides an explicit autoplay meta, but only for
+    // non-slide Player scenes: autoplay is disabled and playback starts
+    // paused, click-to-play. Slide scenes are unaffected — Presenter's
+    // present() runs unconditionally, and slide advancement is already
+    // gated by each slide's own beginSlide() wait, not by autoplay.
+    this.shouldAutoplay = this.settings.autoplay && !prefersReducedMotion();
 
     this.logger = new Logger();
     this.logger.onLogged.subscribe((payload: LogPayload) => {
@@ -280,7 +300,13 @@ export class MotionCanvasPresenter {
 
   async start(): Promise<void> {
     if (this.player) {
-      this.player.togglePlayback(true);
+      // Player defaults to paused; only autoplay scenes (and only outside
+      // prefers-reduced-motion) start playing here. Non-autoplay scenes stay
+      // paused, but the run loop is active from construction, so the first
+      // frame still renders.
+      if (this.shouldAutoplay) {
+        this.player.togglePlayback(true);
+      }
       return;
     }
 
@@ -311,6 +337,67 @@ export class MotionCanvasPresenter {
 
   resumeSlide(): void {
     this.scenePresenter?.resume();
+  }
+
+  // Non-slide (Player) scrub controls. No-ops on slide scenes, which use
+  // seekWithinSegment/getSegments instead.
+  togglePlayback(playing?: boolean): void {
+    this.player?.togglePlayback(playing);
+  }
+
+  requestSeek(frame: number): void {
+    this.player?.requestSeek(frame);
+  }
+
+  onFrameChanged(callback: (frame: number) => void): () => void {
+    return this.player?.onFrameChanged.subscribe(callback) ?? (() => {});
+  }
+
+  onDurationChanged(callback: (duration: number) => void): () => void {
+    return this.player?.onDurationChanged.subscribe(callback) ?? (() => {});
+  }
+
+  // Player-only. Mirrors Player.onStateChanged so callers can drive a
+  // play/pause icon purely off engine state rather than seeding it once from
+  // a local boolean that can drift (e.g. after stop() pauses playback).
+  onStateChanged(callback: (paused: boolean) => void): () => void {
+    return (
+      this.player?.onStateChanged.subscribe((state) => callback(state.paused)) ??
+      (() => {})
+    );
+  }
+
+  // Seeks within the current segment of a slide scene. Presenter.playback.seek()
+  // is an internal-only API — there's no request-shaped seek for Presenter
+  // playback yet (the fork's source gained requestSeek()/requestReset() after
+  // the 0.3.1 release; switch once published, same as seekToBeginning) — and
+  // unlike requestSlide()/resume(), it isn't loop-consumed state: it's an
+  // async mutation that starts immediately when called. Firing one per
+  // pointermove would let overlapping seeks race each other and race the
+  // Presenter's own loop, so scrub input is serialized and coalesced here:
+  // while a seek is in flight, newer frames just replace the pending target;
+  // once the seek settles, exactly one more seek fires for the latest
+  // pending frame, if it still differs from what was last requested.
+  seekWithinSegment(frame: number): void {
+    if (!this.scenePresenter) return;
+    this.pendingScrubFrame = frame;
+    if (this.scrubSeekInFlight) return;
+    void this.drainScrubSeek();
+  }
+
+  private async drainScrubSeek(): Promise<void> {
+    this.scrubSeekInFlight = true;
+    try {
+      while (this.pendingScrubFrame !== null) {
+        const target = this.pendingScrubFrame;
+        this.pendingScrubFrame = null;
+        if (target === this.lastScrubFrame) continue;
+        this.lastScrubFrame = target;
+        await this.scenePresenter?.playback.seek(target);
+      }
+    } finally {
+      this.scrubSeekInFlight = false;
+    }
   }
 
   async seekToBeginning(): Promise<void> {
@@ -462,6 +549,10 @@ export class MotionCanvasPresenter {
     return this.hasSlides;
   }
 
+  get autoplaying(): boolean {
+    return this.shouldAutoplay;
+  }
+
   updateColors(colors: Record<string, string>): void {
     const playback = this.player?.playback ?? this.scenePresenter?.playback;
     if (!playback) return;
@@ -486,10 +577,14 @@ export class MotionCanvasPresenter {
     this.canvas = null;
     this.isInitialized = false;
     this.hasSlides = false;
+    this.shouldAutoplay = false;
     this.slides = [];
     this.duration = 0;
     this.segmentsReady = false;
     this.segmentsCallbacks = [];
     this.renderCallbacks = [];
+    this.scrubSeekInFlight = false;
+    this.pendingScrubFrame = null;
+    this.lastScrubFrame = null;
   }
 }

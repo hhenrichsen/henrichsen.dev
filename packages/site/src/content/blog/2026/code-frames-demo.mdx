@@ -108,7 +108,7 @@ boom
 ```
 :::
 
-## Motion Canvas, for coexistence
+## Motion Canvas, slide scene (segmented controls, intra-segment scrub)
 
 ```tsx motion-canvas caption="Example Presentation"
 import { createRef, loop, beginSlide, cancel } from "@canvas-commons/core";
@@ -133,6 +133,49 @@ export default makeScene2D(function* (view) {
     yield* beginSlide("End");
 
     yield* circle().fill(colors["--green"], 1);
+});
+```
+
+## Motion Canvas, single scene, autoplay
+
+Loops immediately on load; scrub controls (play/pause, drag, `m:ss / m:ss`) are
+still available on top of the running loop.
+
+```tsx motion-canvas caption="Autoplaying loop" autoplay
+import { createRef } from "@canvas-commons/core";
+import { Rect, makeScene2D } from "@canvas-commons/2d";
+import { getColors } from "virtual:motion-canvas-colors";
+
+export default makeScene2D(function* (view) {
+    const rect = createRef<Rect>();
+    const colors = getColors();
+
+    view.add(
+        <Rect ref={rect} width={280} height={280} radius={24} fill={colors["--blue"]} />,
+    );
+
+    yield* rect().rotation(360, 3);
+});
+```
+
+## Motion Canvas, single scene, click to play
+
+No `autoplay` meta: initializes paused on its first rendered frame, and only
+starts once the play button is used.
+
+```tsx motion-canvas caption="Click to play"
+import { createRef } from "@canvas-commons/core";
+import { Circle, makeScene2D } from "@canvas-commons/2d";
+import { getColors } from "virtual:motion-canvas-colors";
+
+export default makeScene2D(function* (view) {
+    const circle = createRef<Circle>();
+    const colors = getColors();
+
+    view.add(<Circle ref={circle} size={280} fill={colors["--peach"]} />);
+
+    yield* circle().scale(1.4, 1).to(1, 1);
+    yield* circle().fill(colors["--sky"], 1).to(colors["--peach"], 1);
 });
 ```
 

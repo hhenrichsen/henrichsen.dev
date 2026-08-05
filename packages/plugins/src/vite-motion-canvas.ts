@@ -29,6 +29,27 @@ export interface ColorConfig {
   fallback: string;
 }
 
+// Wraps a colors record so accessing an unregistered color name throws a
+// descriptive error instead of yielding `undefined` into scene code — which
+// otherwise surfaces deep in recalculation as an opaque "yield* (intermediate
+// value) is not iterable". Embedded verbatim (via .toString()) into the
+// generated `virtual:motion-canvas-colors` module, so this is the actual code
+// that runs in scenes, not just a reference implementation.
+export function wrapWithMissingKeyGuard<T extends Record<string, unknown>>(
+  colors: T,
+): T {
+  return new Proxy(colors, {
+    get(target, prop, receiver) {
+      if (typeof prop === "string" && !(prop in target)) {
+        throw new Error(
+          `Unknown color "${prop}". Available colors: ${Object.keys(target).join(", ")}`,
+        );
+      }
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+}
+
 export const SITE_COLORS: ColorConfig[] = [
   { name: "--text", cssVar: "--text", fallback: "#cdd6f4" },
   { name: "--subtext", cssVar: "--subtext", fallback: "#a6adc8" },
@@ -129,6 +150,8 @@ export function getStaticColors() {
   return { ...defaultColors };
 }
 
+${wrapWithMissingKeyGuard.toString()}
+
 export function getColors() {
   try {
     const scene = useScene();
@@ -143,15 +166,17 @@ export function getColors() {
           colors[name] = createSignal(() => new Color(fallback));
         }
       });
-      return colors;
+      return wrapWithMissingKeyGuard(colors);
     }
   } catch {}
 
-  return Object.fromEntries(
-    Object.entries(defaultColors).map(([key, value]) => [
-      key,
-      createSignal(() => new Color(value)),
-    ])
+  return wrapWithMissingKeyGuard(
+    Object.fromEntries(
+      Object.entries(defaultColors).map(([key, value]) => [
+        key,
+        createSignal(() => new Color(value)),
+      ])
+    )
   );
 }
 `;

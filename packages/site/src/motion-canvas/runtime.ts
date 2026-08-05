@@ -1,14 +1,16 @@
 import "./slide-controls";
+import "./player-controls";
 import { MotionCanvasPresenter } from "./presenter";
 import type { Segment } from "./presenter";
 import { colorConfig } from "virtual:motion-canvas-color-config";
 import type { McSlideControls } from "./slide-controls";
+import type { McPlayerControls } from "./player-controls";
 
 
 interface AnimationInstance {
   container: HTMLElement;
   presenter: MotionCanvasPresenter;
-  controls?: McSlideControls;
+  controls?: McSlideControls | McPlayerControls;
   unsubscribeRender?: () => void;
 }
 
@@ -83,6 +85,7 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
         width,
         height,
         hasSlides: animationData.hasSlides,
+        autoplay: animationData.autoplay,
         variables: getCurrentColors(),
       },
       hash,
@@ -119,13 +122,20 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
 
       controls.setActive(activeIdx);
       controls.setWaiting(pendingAdvance ? activeIdx + 1 : -1);
+      controls.setLooping(waiting && !pendingAdvance);
+      controls.setSegmentProgress(presenter.currentFrame);
     });
 
     const unsubscribeSegments = presenter.onSegmentsAvailable(
       (availableSegments) => {
         segments = availableSegments;
         controls.configure(
-          segments.map((s) => ({ slideName: s.slideName })),
+          segments.map((s) => ({
+            slideName: s.slideName,
+            start: s.start,
+            end: s.end,
+          })),
+          presenter.fps,
           (targetIndex: number, currentIndex: number) => {
             const seg = segments[targetIndex];
             if (!seg) return;
@@ -183,6 +193,10 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
                 });
             }
           },
+          (frame: number) => {
+            presenter.seekWithinSegment(frame);
+            controls.setSegmentProgress(frame);
+          },
         );
       },
     );
@@ -191,6 +205,36 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
     instance.unsubscribeRender = () => {
       unsubscribeFrame();
       unsubscribeSegments();
+    };
+  } else {
+    const controls = document.createElement(
+      "mc-player-controls",
+    ) as McPlayerControls;
+    container.appendChild(controls);
+
+    controls.configure(presenter.fps, container, {
+      onToggle: (playing) => presenter.togglePlayback(playing),
+      onSeek: (frame) => presenter.requestSeek(frame),
+    });
+
+    const unsubscribeFrame = presenter.onFrameChanged((frame) => {
+      controls.setFrame(frame);
+    });
+    const unsubscribeDuration = presenter.onDurationChanged((duration) => {
+      controls.setDuration(duration);
+    });
+    // Play/pause icon follows engine state only, not the intent behind a
+    // click — togglePlayback() still requests the change, but this event is
+    // what actually flips the icon (and self-corrects after stop()).
+    const unsubscribeState = presenter.onStateChanged((paused) => {
+      controls.setPlaying(!paused);
+    });
+
+    instance.controls = controls;
+    instance.unsubscribeRender = () => {
+      unsubscribeFrame();
+      unsubscribeDuration();
+      unsubscribeState();
     };
   }
 
