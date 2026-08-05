@@ -1,0 +1,30 @@
+{
+  "name": "@henrichsen.dev/fiddle",
+  "version": "0.0.1",
+  "type": "module",
+  "exports": {
+    "./compiler": "./src/compiler.ts",
+    "./protocol": "./src/protocol.ts",
+    "./harness": "./src/harness.ts",
+    "./host": "./src/host.ts",
+    "./worker": "./src/worker.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:vendor": "vitest run --config vitest.vendor.config.ts",
+    "build-vendor": "bun scripts/build-vendor.ts"
+  },
+  "dependencies": {
+    "@babel/standalone": "8.0.4",
+    "@canvas-commons/2d": "0.3.1",
+    "@canvas-commons/core": "0.3.1"
+  },
+  "devDependencies": {
+    "@babel/types": "^7.28.4",
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}

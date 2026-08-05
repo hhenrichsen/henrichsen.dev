@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "astro dev --host",
     "posters": "bun ../plugins/scripts/render-posters.ts .",
-    "build": "MC_POSTERS_REQUIRED=1 bun run posters && astro build",
+    "fiddle-vendor": "bun ../fiddle/scripts/build-vendor.ts .",
+    "build": "MC_POSTERS_REQUIRED=1 bun run posters && bun run fiddle-vendor && astro build",
     "preview": "astro preview",
     "astro": "astro",
     "test:e2e": "playwright test"

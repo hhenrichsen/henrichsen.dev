@@ -1,0 +1,176 @@
+import { GenerationTracker } from "./protocol";
+import type { ConsoleLevel, ErrorKind, HarnessToHostMessage, HostToHarnessMessage } from "./protocol";
+import type { FiddleVendorManifest } from "./manifest";
+import type { WorkerCompileRequest, WorkerCompileResponse } from "./worker";
+import type { FiddleDiagnostic } from "./compiler";
+
+// Edits shorter than this apart collapse into one compile — short enough to
+// feel live, long enough that per-keystroke Babel runs never queue up.
+const DEFAULT_DEBOUNCE_MS = 250;
+
+export interface FiddleHostOptions {
+  container: HTMLElement;
+  manifest: FiddleVendorManifest;
+  debounceMs?: number;
+  onDiagnostics?: (diagnostics: FiddleDiagnostic[]) => void;
+  onState?: (paused: boolean) => void;
+  onFrame?: (frame: number) => void;
+  onDuration?: (duration: number) => void;
+  onError?: (kind: ErrorKind, message: string, stack?: string) => void;
+  onConsole?: (level: ConsoleLevel, args: string[]) => void;
+}
+
+export interface FiddleHost {
+  setSource(code: string): void;
+  play(): void;
+  pause(): void;
+  seek(frame: number): void;
+  dispose(): void;
+}
+
+export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
+  const { container, manifest } = options;
+  const debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS;
+  // The manifest is the single source of what the frame can resolve; the
+  // compiler's allowlist extends to exactly those specifiers, so an import
+  // can't pass compilation and then 404 in the iframe (or vice versa).
+  const extraSpecifiers = Object.keys(manifest.importMap.imports);
+
+  const iframe = document.createElement("iframe");
+  iframe.sandbox.add("allow-scripts");
+  iframe.style.width = "100%";
+  iframe.style.height = "100%";
+  iframe.style.border = "0";
+  iframe.src = manifest.frameUrl;
+  container.appendChild(iframe);
+
+  // Babel's weight (@babel/standalone) must live in the worker chunk, not
+  // here — this constructor form is a bundler-recognized code-split point,
+  // so host.ts never statically imports compiler.ts.
+  const worker = new Worker(new URL("./worker.ts", import.meta.url), {
+    type: "module",
+  });
+
+  // Compile and harness traffic track staleness independently: a failed
+  // compile advances the compile side but sends nothing to the harness, so
+  // the running scene's telemetry (stamped with the last successful run's
+  // generation) must not be judged against the compile counter.
+  const compileGenerations = new GenerationTracker();
+  const harnessGenerations = new GenerationTracker();
+  let port: MessagePort | null = null;
+  let outboundQueue: HostToHarnessMessage[] = [];
+  let compileTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingSource: string | null = null;
+  let pendingGeneration = -1;
+  let disposed = false;
+
+  function sendToHarness(message: HostToHarnessMessage): void {
+    if (!port) {
+      outboundQueue.push(message);
+      return;
+    }
+    port.postMessage(message);
+  }
+
+  function handleReadyMessage(event: MessageEvent): void {
+    if (event.source !== iframe.contentWindow) return;
+    const data = event.data as HarnessToHostMessage | undefined;
+    if (!data || data.type !== "ready") return;
+    window.removeEventListener("message", handleReadyMessage);
+
+    const channel = new MessageChannel();
+    port = channel.port1;
+    port.onmessage = (portEvent: MessageEvent<HarnessToHostMessage>) =>
+      handlePortMessage(portEvent.data);
+    port.start();
+
+    // The sandboxed iframe's origin is opaque, so the parent has no real
+    // targetOrigin to address — "*" is required for this one handoff. Every
+    // message after it flows over the transferred port instead.
+    iframe.contentWindow?.postMessage(null, "*", [channel.port2]);
+
+    for (const queued of outboundQueue) port.postMessage(queued);
+    outboundQueue = [];
+  }
+
+  function handlePortMessage(message: HarnessToHostMessage): void {
+    if (message.type === "ready") return;
+    if (!harnessGenerations.observe(message.generation)) return;
+    switch (message.type) {
+      case "state":
+        options.onState?.(message.paused);
+        break;
+      case "frame":
+        options.onFrame?.(message.frame);
+        break;
+      case "duration":
+        options.onDuration?.(message.duration);
+        break;
+      case "error":
+        options.onError?.(message.kind, message.message, message.stack);
+        break;
+      case "console":
+        options.onConsole?.(message.level, message.args);
+        break;
+    }
+  }
+
+  worker.onmessage = (event: MessageEvent<WorkerCompileResponse>) => {
+    const { generation, result } = event.data;
+    if (!compileGenerations.observe(generation)) return;
+    options.onDiagnostics?.(result.diagnostics);
+    const hasError = result.diagnostics.some((d) => d.severity === "error");
+    if (hasError) return;
+    sendToHarness({ type: "run", generation, code: result.code });
+  };
+
+  function scheduleCompile(): void {
+    if (compileTimer !== null) clearTimeout(compileTimer);
+    compileTimer = setTimeout(() => {
+      compileTimer = null;
+      if (pendingSource === null) return;
+      const request: WorkerCompileRequest = {
+        type: "compile",
+        generation: pendingGeneration,
+        source: pendingSource,
+        extraSpecifiers,
+      };
+      worker.postMessage(request);
+    }, debounceMs);
+  }
+
+  window.addEventListener("message", handleReadyMessage);
+
+  return {
+    setSource(code: string): void {
+      pendingSource = code;
+      // Reserved here, not at debounce expiry: an in-flight compile of the
+      // previous source is stale the moment new source arrives, and the
+      // observe() in worker.onmessage can only drop it if this allocation
+      // has already happened when it lands.
+      pendingGeneration = compileGenerations.next();
+      scheduleCompile();
+    },
+    play(): void {
+      sendToHarness({ type: "play", generation: harnessGenerations.current });
+    },
+    pause(): void {
+      sendToHarness({ type: "pause", generation: harnessGenerations.current });
+    },
+    seek(frame: number): void {
+      sendToHarness({ type: "seek", generation: harnessGenerations.current, frame });
+    },
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      if (compileTimer !== null) clearTimeout(compileTimer);
+      window.removeEventListener("message", handleReadyMessage);
+      worker.terminate();
+      port?.close();
+      port = null;
+      outboundQueue = [];
+      pendingSource = null;
+      iframe.remove();
+    },
+  };
+}
