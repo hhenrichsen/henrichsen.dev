@@ -5,6 +5,15 @@ import type { FiddleEditor } from "@henrichsen.dev/fiddle/editor";
 import { createFiddleSplitter } from "@henrichsen.dev/fiddle/splitter";
 import type { FiddleSplitter } from "@henrichsen.dev/fiddle/splitter";
 import type { FiddleVendorManifest } from "@henrichsen.dev/fiddle/manifest";
+// Side-effect import registers <mc-player-controls>; harmless if the page's
+// motion-canvas runtime chunk already did it (customElements.define runs
+// once per tag per window, and both chunks resolve to the same module).
+import "../motion-canvas/player-controls";
+import type { McPlayerControls } from "../motion-canvas/player-controls";
+
+// The harness (packages/fiddle/src/harness.ts) always constructs its Player
+// at a fixed 30fps.
+const HARNESS_FPS = 30;
 
 // Capped so a runaway console.log loop in edited scene code can't grow the
 // strip (and its DOM) without bound.
@@ -34,10 +43,10 @@ function ensureSetup(): void {
   document.addEventListener("astro:before-swap", disposeAll);
   // The array reference is stable for the module's lifetime (mutated via
   // push/length reset, never reassigned), so exposing it once here keeps it
-  // live. Unlike runtime.ts's window.__mcInstances (a DEV-only debugging
-  // aid), this is unconditional: the e2e teardown test needs to observe
-  // "disposeAll actually ran" inside the production build the suite exercises
-  // (astro build + preview), where import.meta.env.DEV is always false.
+  // live. BaseLayout's always-loaded copy handler reads it too (to copy the
+  // live editor's source without statically importing this chunk); unlike
+  // runtime.ts's window.__mcInstances (a DEV-only debugging aid), this is
+  // unconditional in both roles.
   (window as unknown as { __fiddleInstances?: FiddleInstance[] }).__fiddleInstances =
     instances;
 }
@@ -78,11 +87,19 @@ function appendConsoleLine(strip: HTMLElement, kind: string, text: string): void
   strip.scrollTop = strip.scrollHeight;
 }
 
-// Builds the split editor/animation layout detached from the document, and
-// only swaps it in for `.fiddle-static` once every piece (host, editor,
-// splitter) has constructed without throwing — a partial failure must never
-// leave the static fallback half-destroyed. Returns false on any failure,
-// so BaseLayout's activator can let the reader retry.
+// Activation never rebuilds the frame remark-motion-canvas already emitted
+// (header, split body, divider, console footer) — it swaps pane *contents*
+// in place: the code pane's static code-shell rendering for a live
+// CodeMirror instance, and the animation pane's poster for a running
+// harness iframe, both inside the same boxes. The editor is built into a
+// detached scratch element and only moved into the code pane once every
+// piece (host, editor, splitter) has constructed without throwing, so a
+// partial failure can't leave the pane half code-shell, half editor. The
+// host's iframe is the one exception: it mounts straight into the
+// already-live `.fiddle-canvas-box` (that box can't be detached without
+// pulling the activation button and poster out of the page), so a later
+// failure's cleanup relies on `host.dispose()` to remove it again rather
+// than an insert that never happened.
 export async function activateFiddle(container: HTMLElement): Promise<boolean> {
   ensureSetup();
   if (container.dataset.fiddleInitialized) return false;
@@ -110,47 +127,30 @@ export async function activateFiddle(container: HTMLElement): Promise<boolean> {
     return false;
   }
 
-  // Nothing below this point awaits anything until the transaction commits
-  // (the DOM swap + host.setSource()), so no further epoch checks are
-  // needed: everything built here either lands in `instances` or, on
-  // failure, gets disposed before this function returns.
-  const staticView = container.querySelector<HTMLElement>(".fiddle-static");
-  if (!staticView) return false;
-  const insertionPoint = staticView.nextSibling;
-  const originalPoster = staticView.querySelector<HTMLImageElement>(".fiddle-poster");
-  const poster = originalPoster
-    ? (originalPoster.cloneNode(true) as HTMLImageElement)
-    : null;
-
-  const split = document.createElement("div");
-  split.className = "fiddle-split";
-
-  const codePane = document.createElement("div");
-  codePane.className = "fiddle-pane fiddle-pane-code";
-
-  const divider = document.createElement("div");
-  divider.className = "fiddle-divider";
-
-  const animationPane = document.createElement("div");
-  animationPane.className = "fiddle-pane fiddle-pane-animation";
-
-  const animationSurface = document.createElement("div");
-  animationSurface.className = "fiddle-animation-surface";
-  animationSurface.tabIndex = 0;
-  animationSurface.setAttribute("role", "button");
-  animationSurface.setAttribute("aria-label", "Play or pause");
-  animationPane.appendChild(animationSurface);
-
-  if (poster) {
-    poster.classList.add("fiddle-poster-overlay");
-    animationSurface.appendChild(poster);
+  const codePane = container.querySelector<HTMLElement>(".fiddle-pane-code");
+  const canvasBox = container.querySelector<HTMLElement>(".fiddle-canvas-box");
+  const animationPane = container.querySelector<HTMLElement>(".fiddle-pane-animation");
+  const consoleStrip = container.querySelector<HTMLElement>(".fiddle-console");
+  const splitBody = container.querySelector<HTMLElement>(".fiddle-split");
+  const divider = container.querySelector<HTMLElement>(".fiddle-divider");
+  const runButton = container.querySelector<HTMLButtonElement>(".fiddle-run");
+  const resetButton = container.querySelector<HTMLButtonElement>(".fiddle-reset");
+  if (
+    !codePane ||
+    !canvasBox ||
+    !animationPane ||
+    !consoleStrip ||
+    !splitBody ||
+    !divider ||
+    !runButton ||
+    !resetButton
+  ) {
+    return false;
   }
 
-  split.append(codePane, divider, animationPane);
-
-  const consoleStrip = document.createElement("div");
-  consoleStrip.className = "fiddle-console";
-  consoleStrip.setAttribute("role", "log");
+  const staticCode = codePane.querySelector<HTMLElement>(".code-shell");
+  const poster = canvasBox.querySelector<HTMLImageElement>(".fiddle-poster");
+  const staticControls = animationPane.querySelector<HTMLElement>(".mc-controls[data-mc-static]");
 
   let revealed = false;
   const revealAnimation = (): void => {
@@ -159,6 +159,10 @@ export async function activateFiddle(container: HTMLElement): Promise<boolean> {
     poster?.remove();
   };
 
+  const editorMount = document.createElement("div");
+  editorMount.className = "fiddle-editor-host";
+  const controls = document.createElement("mc-player-controls") as McPlayerControls;
+
   let host: FiddleHost | undefined;
   let editor: FiddleEditor | undefined;
   let splitter: FiddleSplitter | undefined;
@@ -166,7 +170,7 @@ export async function activateFiddle(container: HTMLElement): Promise<boolean> {
   try {
     let autoPlayed = false;
     host = createFiddleHost({
-      container: animationSurface,
+      container: canvasBox,
       manifest,
       onDiagnostics: (diagnostics) => {
         editor?.setDiagnostics(diagnostics);
@@ -180,13 +184,16 @@ export async function activateFiddle(container: HTMLElement): Promise<boolean> {
       // for.
       onFrame: (frame) => {
         revealAnimation();
-        animationSurface.dataset.fiddleFrame = String(frame);
+        canvasBox.dataset.fiddleFrame = String(frame);
+        controls.setFrame(frame);
       },
+      onDuration: (duration) => controls.setDuration(duration),
       onError: (kind, message) =>
         appendConsoleLine(consoleStrip, "error", `[${kind}] ${message}`),
       onConsole: (level, args) => appendConsoleLine(consoleStrip, level, args.join(" ")),
       onState: (paused) => {
-        animationSurface.dataset.paused = String(paused);
+        canvasBox.dataset.paused = String(paused);
+        controls.setPlaying(!paused);
         // Activation is itself the play action (matches the click-to-play
         // facades elsewhere in the site): the first state report is proof
         // the scene just mounted, so it starts running without a second
@@ -199,12 +206,12 @@ export async function activateFiddle(container: HTMLElement): Promise<boolean> {
     });
 
     editor = createFiddleEditor({
-      parent: codePane,
+      parent: editorMount,
       doc: source,
       onChange: (doc) => host?.setSource(doc),
     });
 
-    splitter = createFiddleSplitter({ container: split, divider });
+    splitter = createFiddleSplitter({ container: splitBody, divider });
   } catch (error) {
     console.error("[fiddle] Failed to construct the editor:", error);
     host?.dispose();
@@ -215,20 +222,33 @@ export async function activateFiddle(container: HTMLElement): Promise<boolean> {
 
   if (!host || !editor || !splitter) return false;
 
-  animationSurface.addEventListener("click", () => {
-    if (animationSurface.dataset.paused === "false") {
-      host.pause();
-    } else {
-      host.play();
-    }
+  // The harness's canvas lives inside a sandboxed iframe, which captures
+  // its own pointer events — a "click" listener on the box itself never
+  // sees them. `mc-player-controls`' own button, appended below the box
+  // (not over the iframe), is the one real play/pause surface; there's no
+  // click-anywhere-on-canvas fallback.
+  controls.configure(HARNESS_FPS, canvasBox, {
+    onToggle: (playing) => (playing ? host.play() : host.pause()),
+    onSeek: (frame) => host.seek(frame),
   });
 
-  // Commit: insert at the static view's own position (keeping a trailing
-  // figcaption below the frame, not stranded above it once the static view
-  // is gone), then remove the static view.
-  container.insertBefore(split, insertionPoint);
-  container.insertBefore(consoleStrip, insertionPoint);
-  staticView.remove();
+  runButton.disabled = false;
+  runButton.addEventListener("click", () => host.recompile(editor.getValue()));
+
+  resetButton.disabled = false;
+  resetButton.addEventListener("click", () => {
+    editor.setValue(source);
+    host.recompile(source);
+  });
+
+  // Commit: the static code-shell rendering steps aside for the live
+  // editor, in the same pane it already occupied; the static player chrome
+  // steps aside for the real custom element, same slot in the animation
+  // pane.
+  staticCode?.remove();
+  codePane.appendChild(editorMount);
+  staticControls?.remove();
+  animationPane.appendChild(controls);
 
   host.setSource(source);
 

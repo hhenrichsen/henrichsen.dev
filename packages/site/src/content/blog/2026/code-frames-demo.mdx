@@ -205,6 +205,31 @@ export default makeScene2D(function* (view) {
 });
 ```
 
+## Fiddle — portrait aspect ratio
+
+Same fiddle, a 9:16 scene instead of 16:9 — the canvas box has to letterbox on
+both axes, not just clamp height against a wide box.
+
+```tsx fiddle width=1080 height=1920 caption="Portrait pulse (fiddle)"
+import { initial, signal, Circle, makeScene2D } from "@canvas-commons/2d";
+import { createRef } from "@canvas-commons/core";
+import type { SimpleSignal } from "@canvas-commons/core";
+
+class PortraitPulse extends Circle {
+    @initial(80)
+    @signal()
+    public declare readonly amount: SimpleSignal<number, this>;
+}
+
+export default makeScene2D(function* (view) {
+    const pulse = createRef<PortraitPulse>();
+
+    view.add(<PortraitPulse ref={pulse} size={280} fill={"#89b4fa"} amount={80} />);
+
+    yield* pulse().scale(1.4, 1).to(1, 1);
+});
+```
+
 ## Wide content
 
 Long lines force horizontal scroll; highlights, diff markers, and folds have to

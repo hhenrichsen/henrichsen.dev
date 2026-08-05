@@ -489,61 +489,29 @@ tr {
 }
 
 /* ---- fiddle (@henrichsen.dev/fiddle activation) ----
-   The figure holds two pieces side by side: the fence source as a normal
-   .code-shell block (unstyled here — it's the same frame every other code
-   block gets) and the scene preview, which reuses .motion-canvas-container/
-   .mc-poster for identical chrome instead of a second copy of that CSS.
-   Activation replaces .fiddle-static with .fiddle-split in place. */
+   One frame, always: a shared header, a split code/animation body, and a
+   console footer. remark-motion-canvas emits this exact structure — the
+   runtime never rebuilds it, only swaps pane contents in place (code-shell
+   pre -> CodeMirror, poster -> canvas), so activation can't relayout the
+   frame. `.fiddle-frame` joins the code-shell/terminal/etc. var-reset group
+   above so its header and body read the same Mocha-pinned chrome tokens. */
 .fiddle-figure {
   margin: 1.8em 0;
-}
-
-.fiddle-static {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1em;
-}
-
-@media (min-width: 720px) {
-  .fiddle-static {
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-  }
-  .fiddle-static .code-shell {
-    margin: 0;
-  }
-}
-
-/* .fiddle-preview is a real <button> (keyboard activation, Enter/Space for
-   free) wearing .motion-canvas-container's frame chrome — reset every
-   default button style that chrome doesn't already set. */
-.fiddle-preview {
-  display: block;
+  /* The article is a flex container, so the figure is a flex item whose
+     min-width:auto floor is the split's min-content width — wider than the
+     column. Pinning to 100% keeps overflow inside the panes' own scroll
+     regions instead of growing the page. */
   width: 100%;
-  margin: 0;
-  border: 0;
-  font: inherit;
-  color: inherit;
-  text-align: inherit;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
+  max-width: 100%;
+  min-width: 0;
 }
 
-.fiddle-preview:focus-visible {
-  outline: 2px solid var(--green);
-  outline-offset: 2px;
-}
-
-.fiddle-activate-hint {
-  position: absolute;
-  inset: auto 0 0.75em 0;
-  text-align: center;
-  font-family: "Ellograph CF", monospace;
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  color: var(--subtext);
-  pointer-events: none;
+.fiddle-frame {
+  position: relative;
+  border: 1px solid var(--frame-line);
+  background: var(--crust);
+  font-family: var(--frame-font);
+  overflow: hidden;
 }
 
 .fiddle-caption {
@@ -557,14 +525,17 @@ tr {
 /* flex, not grid: the splitter reads getComputedStyle(container).flexDirection
    at interaction time to pick its drag/keyboard axis, so the row/column
    switch below is the source of truth for both layout and interaction. */
+/* Fixed, not content-driven: a code pane's natural content height differs
+   between the static <pre> and the hydrated CodeMirror instance (whose
+   height:100% needs a definite ancestor height to resolve against in the
+   first place) — a content-driven split height would visibly jump on
+   activation. Both panes scroll their own overflow instead of growing the
+   frame. */
 .fiddle-split {
   --fiddle-split: 50%;
   display: flex;
   flex-direction: row;
-  min-height: 20rem;
-  border: 1px solid var(--frame-line, var(--surface));
-  border-radius: 0.5em;
-  overflow: hidden;
+  height: 32rem;
 }
 
 .fiddle-split .fiddle-pane-code {
@@ -578,13 +549,10 @@ tr {
 @media (max-width: 720px) {
   .fiddle-split {
     flex-direction: column;
+    height: 40rem;
   }
   .fiddle-split .fiddle-pane-code {
     flex-basis: var(--fiddle-split);
-    min-height: 16rem;
-  }
-  .fiddle-split .fiddle-pane-animation {
-    min-height: 16rem;
   }
   .fiddle-divider {
     cursor: row-resize;
@@ -601,34 +569,126 @@ tr {
 
 .fiddle-pane-code {
   height: 100%;
+  /* The static <pre> has no vertical scroll region of its own (only
+     .code-shell__body's horizontal one) — the pane provides it, so code
+     taller than the fixed split height scrolls instead of clipping. */
+  overflow-y: auto;
 }
 
+/* The nested code-shell figure supplies the token-colored body; its own
+   header/border/margin would duplicate the fiddle frame's, so they're
+   suppressed here rather than forked into a headerless variant. */
+.fiddle-pane-code .code-shell {
+  margin: 0;
+  border: 0;
+}
+.fiddle-pane-code .code-shell__bar {
+  display: none;
+}
+.fiddle-editor-host {
+  height: 100%;
+}
 .fiddle-pane-code .cm-editor {
   height: 100%;
 }
 
+/* Full-height pane: the canvas box fills it and centers its own fixed-ratio
+   content, rather than the pane sizing itself to the box. */
 .fiddle-pane-animation {
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
   background-color: var(--mantle);
 }
 
-.fiddle-animation-surface {
+.fiddle-pane-animation .mc-controls {
+  width: 100%;
+  flex: none;
+}
+
+/* Letterboxes on both axes for any ratio, portrait included. `width:100%;
+   height:auto;max-height:100%;aspect-ratio` (the .mc-poster/canvas
+   technique above) only clamps the auto side (height) — it doesn't shrink
+   width back down to match, so a portrait ratio overflows the pane
+   sideways once height is capped. A container query sidesteps that: the
+   box is a size query container, and the media element's width/height are
+   each `min()`-clamped against *both* query axes using the ratio as a
+   decimal (`--fiddle-ar-decimal`, since calc() can multiply a length by a
+   number but not by an aspect-ratio pair), so whichever axis binds first
+   determines both dimensions together — the actual letterbox algorithm,
+   not an approximation of it. */
+.fiddle-canvas-box {
   position: relative;
   width: 100%;
   height: 100%;
-  cursor: pointer;
+  min-height: 0;
+  flex: 1 1 auto;
+  background-color: var(--crust);
+  container-type: size;
 }
 
-.fiddle-poster-overlay {
+.fiddle-canvas-box img,
+.fiddle-canvas-box iframe {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  max-height: none;
-  aspect-ratio: auto;
+  margin: auto;
+  display: block;
+  width: min(100cqw, 100cqh * var(--fiddle-ar-decimal, 1.777778));
+  height: min(100cqh, 100cqw / var(--fiddle-ar-decimal, 1.777778));
   object-fit: contain;
+  border: 0;
+}
+/* The poster stays visually on top of the running harness until the first
+   frame removes it (both are appended in DOM order after the iframe, which
+   would otherwise paint over it) — the activation button sits above both
+   while it's still the active control. */
+.fiddle-activate {
+  z-index: 3;
+}
+.fiddle-canvas-box img {
+  z-index: 2;
+}
+.fiddle-canvas-box iframe {
+  z-index: 1;
+}
+
+/* Real <button> for keyboard activation, overlaid on the box; hidden once
+   the runtime takes the same box over as a play/pause surface. */
+.fiddle-activate {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
   margin: 0;
-  border-radius: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.fiddle-activate:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+[data-fiddle-initialized] .fiddle-activate {
+  display: none;
+}
+
+.fiddle-activate-hint {
+  position: absolute;
+  inset: auto 0 0.75em 0;
+  text-align: center;
+  font-family: var(--frame-font);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  color: var(--subtext);
+  pointer-events: none;
 }
 
 .fiddle-divider {
@@ -645,21 +705,20 @@ tr {
   outline: none;
 }
 
+/* Footer strip inside the frame border: collapsed flush when silent, opens
+   a bordered seam once diagnostics land. */
+/* Fixed height, always present — a reserved footer strip, not a
+   collapse-when-empty one, so the first diagnostic or console.log doesn't
+   grow the frame the no-relayout rule already fixes the height of. */
 .fiddle-console {
-  max-height: 10rem;
+  height: 6rem;
   overflow-y: auto;
-  margin-top: 0.5em;
   padding: 0.5em 0.75em;
-  border: 1px solid var(--frame-line, var(--surface));
-  border-radius: 0.5em;
+  border-top: 1px solid var(--frame-line);
   background-color: var(--crust);
-  font-family: "Ellograph CF", monospace;
+  font-family: var(--frame-font);
   font-size: 0.78rem;
   line-height: 1.5;
-}
-
-.fiddle-console:empty {
-  display: none;
 }
 
 .fiddle-console__line {
@@ -688,7 +747,8 @@ tr {
 .code-shell,
 .terminal,
 .stepwise,
-.code-result {
+.code-result,
+.fiddle-frame {
   --text: var(--ctp-mocha-text);
   --subtext: var(--ctp-mocha-subtext0);
   --surface: var(--ctp-mocha-surface0);
@@ -751,7 +811,10 @@ tr {
 }
 .code-shell__title { color: var(--subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .code-shell__rule { flex: 1; }
-.code-shell__copy {
+.code-shell__copy,
+.fiddle-copy,
+.fiddle-run,
+.fiddle-reset {
   flex: none;
   border: 0;
   background: transparent;
@@ -766,15 +829,29 @@ tr {
   user-select: none;
   transition: color 150ms ease;
 }
-.code-shell__copy::before { content: "⧉ "; }
+.code-shell__copy::before,
+.fiddle-copy::before { content: "⧉ "; }
 .code-shell__copy:hover,
-.code-shell__copy:focus-visible {
+.code-shell__copy:focus-visible,
+.fiddle-copy:hover,
+.fiddle-copy:focus-visible,
+.fiddle-run:hover:not(:disabled),
+.fiddle-run:focus-visible:not(:disabled),
+.fiddle-reset:hover:not(:disabled),
+.fiddle-reset:focus-visible:not(:disabled) {
   color: var(--peach);
   outline: none;
 }
 .code-shell__copy[data-copied="true"],
-.code-shell__copy[data-copied="true"]:hover {
+.code-shell__copy[data-copied="true"]:hover,
+.fiddle-copy[data-copied="true"],
+.fiddle-copy[data-copied="true"]:hover {
   color: var(--green);
+}
+.fiddle-run:disabled,
+.fiddle-reset:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .code-shell__body {
@@ -1244,7 +1321,10 @@ tr {
 .code-fold__toggle,
 .code-shell__expand,
 .mc-ctrl-btn,
-.mc-scrub-track {
+.mc-scrub-track,
+.fiddle-copy,
+.fiddle-run,
+.fiddle-reset {
   position: relative;
 }
 .code-shell__copy::after,
@@ -1252,7 +1332,10 @@ tr {
 .code-fold__toggle::after,
 .code-shell__expand::after,
 .mc-ctrl-btn::after,
-.mc-scrub-track::after {
+.mc-scrub-track::after,
+.fiddle-copy::after,
+.fiddle-run::after,
+.fiddle-reset::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -1266,33 +1349,43 @@ tr {
 .code-shell__body,
 .terminal__body,
 .stepwise__pane,
-.code-result__output pre {
+.code-result__output pre,
+.fiddle-pane-code,
+.fiddle-pane-code .cm-scroller {
   scrollbar-width: thin;
   scrollbar-color: var(--frame-line) transparent;
 }
 .code-shell__body::-webkit-scrollbar,
 .terminal__body::-webkit-scrollbar,
 .stepwise__pane::-webkit-scrollbar,
-.code-result__output pre::-webkit-scrollbar {
+.code-result__output pre::-webkit-scrollbar,
+.fiddle-pane-code::-webkit-scrollbar,
+.fiddle-pane-code .cm-scroller::-webkit-scrollbar {
   height: 10px;
   width: 10px;
 }
 .code-shell__body::-webkit-scrollbar-thumb,
 .terminal__body::-webkit-scrollbar-thumb,
 .stepwise__pane::-webkit-scrollbar-thumb,
-.code-result__output pre::-webkit-scrollbar-thumb {
+.code-result__output pre::-webkit-scrollbar-thumb,
+.fiddle-pane-code::-webkit-scrollbar-thumb,
+.fiddle-pane-code .cm-scroller::-webkit-scrollbar-thumb {
   background: var(--frame-line);
   border: 3px solid var(--crust);
 }
 .code-shell__body::-webkit-scrollbar-thumb:hover,
 .terminal__body::-webkit-scrollbar-thumb:hover,
 .stepwise__pane::-webkit-scrollbar-thumb:hover,
-.code-result__output pre::-webkit-scrollbar-thumb:hover {
+.code-result__output pre::-webkit-scrollbar-thumb:hover,
+.fiddle-pane-code::-webkit-scrollbar-thumb:hover,
+.fiddle-pane-code .cm-scroller::-webkit-scrollbar-thumb:hover {
   background: var(--frame-mut);
 }
 .code-shell__body::-webkit-scrollbar-track,
 .terminal__body::-webkit-scrollbar-track,
 .stepwise__pane::-webkit-scrollbar-track,
-.code-result__output pre::-webkit-scrollbar-track {
+.code-result__output pre::-webkit-scrollbar-track,
+.fiddle-pane-code::-webkit-scrollbar-track,
+.fiddle-pane-code .cm-scroller::-webkit-scrollbar-track {
   background: transparent;
 }

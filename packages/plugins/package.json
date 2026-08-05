@@ -14,10 +14,10 @@
     "render-posters": "bun scripts/render-posters.ts"
   },
   "dependencies": {
+    "@henrichsen.dev/code-shell": "workspace:*",
     "unist-util-visit": "^5.1.0"
   },
   "devDependencies": {
-    "@henrichsen.dev/code-shell": "workspace:*",
     "@types/mdast": "^4.0.4",
     "@types/node": "^22.10.2",
     "esbuild": "0.25.12",

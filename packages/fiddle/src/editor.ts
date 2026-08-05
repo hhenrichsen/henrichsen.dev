@@ -5,8 +5,10 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { javascript } from "@codemirror/lang-javascript";
 import { linter, lintGutter, setDiagnostics as dispatchDiagnostics } from "@codemirror/lint";
 import type { Diagnostic } from "@codemirror/lint";
+import { autocompletion, closeBrackets } from "@codemirror/autocomplete";
 import { tags as t } from "@lezer/highlight";
 import type { FiddleDiagnostic } from "./compiler";
+import { fiddleAutocomplete, loadSymbolCompletions } from "./autocomplete";
 
 export interface FiddleEditorOptions {
   parent: HTMLElement;
@@ -17,6 +19,7 @@ export interface FiddleEditorOptions {
 export interface FiddleEditor {
   setDiagnostics(diagnostics: FiddleDiagnostic[]): void;
   getValue(): string;
+  setValue(doc: string): void;
   destroy(): void;
 }
 
@@ -30,23 +33,36 @@ function toCmDiagnostic(diagnostic: FiddleDiagnostic, docLength: number): Diagno
 // the @codemirror/state|view|language versions @canvas-commons/2d already
 // pins in this workspace, so the theme is built from the site's own CSS
 // variables instead — consistent with how every other remark-emitted frame
-// (mc-*, code-shell) is themed.
+// (mc-*, code-shell) is themed. Background, gutter color, padding, and
+// line-height are pinned to code-shell's own values (theme.ts's colors,
+// global.css's `.code-shell__body`/`__code` geometry) — this editor mounts
+// in the same pane the static code-shell rendering occupied, so its content
+// shouldn't visibly shift on activation.
 const fiddleEditorTheme = EditorView.theme(
   {
     "&": {
       color: "var(--text)",
-      backgroundColor: "var(--base)",
+      backgroundColor: "var(--crust)",
       height: "100%",
       fontSize: "0.85rem",
+      fontFamily: "var(--frame-font)",
     },
     ".cm-content": {
-      fontFamily: '"Ellograph CF", monospace',
+      fontFamily: "var(--frame-font)",
       caretColor: "var(--green)",
+      padding: "0.85em 1.25em",
+    },
+    ".cm-line": {
+      lineHeight: "1.55",
     },
     ".cm-gutters": {
-      backgroundColor: "var(--mantle)",
-      color: "var(--subtext)",
+      backgroundColor: "var(--crust)",
+      color: "var(--frame-mut)",
       border: "none",
+      fontFamily: "var(--frame-font)",
+    },
+    ".cm-gutterElement": {
+      lineHeight: "1.55",
     },
     "&.cm-focused .cm-cursor": { borderLeftColor: "var(--green)" },
     "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": {
@@ -60,15 +76,19 @@ const fiddleEditorTheme = EditorView.theme(
   { dark: true },
 );
 
+// Mirrors code-shell's Shiki theme (theme.ts) token-for-token so the code
+// pane doesn't visibly restyle when activation swaps the static
+// `code-shell` rendering for this editor.
 const fiddleHighlightStyle = HighlightStyle.define([
-  { tag: t.keyword, color: "var(--sky)" },
+  { tag: t.keyword, color: "var(--red)", fontWeight: "bold" },
   { tag: [t.string, t.special(t.string)], color: "var(--green)" },
   { tag: t.comment, color: "var(--subtext)", fontStyle: "italic" },
   { tag: [t.number, t.bool, t.null], color: "var(--peach)" },
   { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--blue)" },
   { tag: t.typeName, color: "var(--yellow)" },
-  { tag: t.tagName, color: "var(--sky)" },
+  { tag: t.tagName, color: "var(--blue)" },
   { tag: t.attributeName, color: "var(--yellow)" },
+  { tag: [t.punctuation, t.operator], color: "var(--subtext)" },
 ]);
 
 /**
@@ -80,6 +100,12 @@ const fiddleHighlightStyle = HighlightStyle.define([
  * keyboard escape hatch for focus navigation.
  */
 export function createFiddleEditor(options: FiddleEditorOptions): FiddleEditor {
+  // Fire-and-forget: completions from @canvas-commons/{core,2d} populate
+  // whenever the dynamic imports resolve. Until then, symbol completion
+  // returns nothing — JSX prop completion (generated-component-props.ts, no
+  // async load) works immediately.
+  void loadSymbolCompletions();
+
   const view = new EditorView({
     parent: options.parent,
     state: EditorState.create({
@@ -91,6 +117,9 @@ export function createFiddleEditor(options: FiddleEditorOptions): FiddleEditor {
         keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
         syntaxHighlighting(fiddleHighlightStyle, { fallback: true }),
         javascript({ typescript: true, jsx: true }),
+        closeBrackets(),
+        autocompletion(),
+        fiddleAutocomplete(),
         lintGutter(),
         // Diagnostics are pushed manually via setDiagnostics() below (the
         // compiler runs in a worker, not synchronously in-editor); this
@@ -117,6 +146,9 @@ export function createFiddleEditor(options: FiddleEditorOptions): FiddleEditor {
     },
     getValue(): string {
       return view.state.doc.toString();
+    },
+    setValue(doc: string): void {
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } });
     },
     destroy(): void {
       view.destroy();

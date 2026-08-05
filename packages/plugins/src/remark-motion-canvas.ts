@@ -4,6 +4,7 @@ import { visit } from "unist-util-visit";
 import { createHash } from "crypto";
 import { readFileSync, statSync } from "fs";
 import { resolve } from "path";
+import { resolveLanguage } from "@henrichsen.dev/code-shell";
 import type {
   MotionCanvasBlock,
   PosterManifest,
@@ -575,21 +576,110 @@ export function createPlayerNode(
   };
 }
 
-// Static (pre-activation) preview half of a fiddle figure: the poster image
-// plus a click affordance. No scrub controls — a fiddle isn't playing yet,
-// it's an inert frame waiting for its editor.
-// Reuses `.motion-canvas-container`/`.mc-poster` for the frame + poster
-// sizing (border, rounded corners, --mc-ar aspect box) instead of duplicating
-// that CSS under a fiddle-specific name — `.fiddle-poster` stays as a second
-// class purely so the runtime can select "the poster inside a fiddle" without
-// also matching player posters elsewhere on the page.
-function createFiddleStaticPreview(
+// The fiddle frame's shared header (mockup frame 02): window-dot chrome tag,
+// filename, language badge, and copy/run/reset — the same header spans both
+// the code and animation panes in both the static and activated states, so
+// it's built once here rather than per-state. Reuses code-shell's own bar
+// classes (`.code-shell__bar`/`__tag`/`__title`/`__rule`) instead of forking
+// a parallel set — the fiddle-* classes below only exist for the buttons
+// code-shell doesn't have.
+function createFiddleFrameHeader(block: MotionCanvasBlock): MdxJsxFlowElement {
+  const language = resolveLanguage("tsx");
+  const filename = block.title ?? "fiddle.tsx";
+
+  return {
+    type: "mdxJsxFlowElement",
+    name: "header",
+    attributes: [
+      { type: "mdxJsxAttribute", name: "class", value: "code-shell__bar fiddle-frame__bar" },
+    ],
+    children: [
+      {
+        type: "mdxJsxFlowElement",
+        name: "span",
+        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "code-shell__tag" }],
+        children: [{ type: "text", value: language.name }],
+      },
+      {
+        type: "mdxJsxFlowElement",
+        name: "span",
+        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "code-shell__title" }],
+        children: [{ type: "text", value: filename }],
+      },
+      {
+        type: "mdxJsxFlowElement",
+        name: "span",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "code-shell__rule" },
+          { type: "mdxJsxAttribute", name: "aria-hidden", value: "true" },
+        ],
+        children: [],
+      },
+      {
+        type: "mdxJsxFlowElement",
+        name: "button",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "fiddle-copy" },
+          { type: "mdxJsxAttribute", name: "type", value: "button" },
+        ],
+        children: [{ type: "text", value: "Copy" }],
+      },
+      {
+        type: "mdxJsxFlowElement",
+        name: "button",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "fiddle-run" },
+          { type: "mdxJsxAttribute", name: "type", value: "button" },
+          // Inert until activation gives it a compiler to talk to — disabled
+          // (not hidden) so the header's width doesn't jump when it wakes up.
+          { type: "mdxJsxAttribute", name: "disabled", value: null },
+        ],
+        children: [{ type: "text", value: "Run" }],
+      },
+      {
+        type: "mdxJsxFlowElement",
+        name: "button",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "fiddle-reset" },
+          { type: "mdxJsxAttribute", name: "type", value: "button" },
+          { type: "mdxJsxAttribute", name: "disabled", value: null },
+        ],
+        children: [{ type: "text", value: "Reset" }],
+      },
+    ],
+  };
+}
+
+// The animation pane's centered, letterboxed box: the poster occupies it
+// before activation, a canvas-hosting iframe after. `.fiddle-activate`
+// overlays it as a real button (free keyboard activation) and is hidden by
+// `[data-fiddle-initialized]` CSS once the runtime takes the box over as a
+// play/pause surface instead.
+function createFiddleCanvasBox(
   block: MotionCanvasBlock,
   poster: PosterManifestEntry | null,
 ): MdxJsxFlowElement {
-  const w = block.width || 1920;
-  const h = block.height || 1080;
-  const children: MdxJsxFlowElement["children"] = [];
+  const children: MdxJsxFlowElement["children"] = [
+    {
+      type: "mdxJsxFlowElement",
+      name: "button",
+      attributes: [
+        { type: "mdxJsxAttribute", name: "class", value: "fiddle-activate" },
+        { type: "mdxJsxAttribute", name: "type", value: "button" },
+        { type: "mdxJsxAttribute", name: "aria-label", value: "Edit this fiddle" },
+      ],
+      children: [
+        {
+          type: "mdxJsxFlowElement",
+          name: "span",
+          attributes: [
+            { type: "mdxJsxAttribute", name: "class", value: "fiddle-activate-hint" },
+          ],
+          children: [{ type: "text", value: "Click to edit ▸" }],
+        },
+      ],
+    },
+  ];
 
   if (poster) {
     children.push({
@@ -612,37 +702,21 @@ function createFiddleStaticPreview(
     });
   }
 
-  children.push({
-    type: "mdxJsxFlowElement",
-    name: "div",
-    attributes: [
-      { type: "mdxJsxAttribute", name: "class", value: "fiddle-activate-hint" },
-    ],
-    children: [{ type: "text", value: "Click to edit ▸" }],
-  });
-
   return {
     type: "mdxJsxFlowElement",
-    name: "button",
-    attributes: [
-      {
-        type: "mdxJsxAttribute",
-        name: "class",
-        value: "fiddle-preview motion-canvas-container",
-      },
-      { type: "mdxJsxAttribute", name: "type", value: "button" },
-      { type: "mdxJsxAttribute", name: "style", value: `--mc-ar: ${w} / ${h}` },
-      { type: "mdxJsxAttribute", name: "aria-label", value: "Edit this fiddle" },
-    ],
+    name: "div",
+    attributes: [{ type: "mdxJsxAttribute", name: "class", value: "fiddle-canvas-box" }],
     children,
   };
 }
 
-// The fiddle figure's static view holds two things side by side: the fence
-// source rendered by code-shell (a plain `code` node handed off, not a
-// second rendering path) and the scene poster with an activation hint.
-// Activation replaces `.fiddle-static`'s contents with the split
-// editor/animation layout in place.
+// The fiddle figure renders its final frame up front: one header spanning
+// both panes, a code pane holding the fence source (handed to code-shell as
+// a plain `code` node — its own header is hidden in CSS so only the fiddle
+// frame's header shows), and an animation pane holding the letterboxed
+// poster box plus static player controls. Activation swaps pane *contents*
+// (code-shell pre -> CodeMirror, poster -> iframe) in place; the frame,
+// header, divider, and console footer persist across activation untouched.
 export function createFiddleNode(
   block: MotionCanvasBlock,
   codeNode: Code,
@@ -650,12 +724,22 @@ export function createFiddleNode(
 ): MdxJsxFlowElement {
   const w = block.width || 1920;
   const h = block.height || 1080;
+  const posterEntry = poster ?? null;
+  // `--fiddle-ar` drives the `aspect-ratio` property (which needs "w / h"
+  // syntax); `--fiddle-ar-decimal` is the same ratio as a bare number, for
+  // the container-query letterbox math in global.css (`calc()` can multiply
+  // a length by a number, not by an aspect-ratio pair).
+  const arDecimal = (w / h).toFixed(6);
 
   const attributes: MdxJsxAttribute[] = [
     { type: "mdxJsxAttribute", name: "class", value: "fiddle-figure" },
     { type: "mdxJsxAttribute", name: "data-fiddle", value: "true" },
     { type: "mdxJsxAttribute", name: "data-scene-hash", value: block.hash },
-    { type: "mdxJsxAttribute", name: "style", value: `--fiddle-ar: ${w} / ${h}` },
+    {
+      type: "mdxJsxAttribute",
+      name: "style",
+      value: `--fiddle-ar: ${w} / ${h}; --fiddle-ar-decimal: ${arDecimal}`,
+    },
   ];
 
   if (block.title) {
@@ -668,17 +752,73 @@ export function createFiddleNode(
     attributes.push({ type: "mdxJsxAttribute", name: "data-height", value: String(block.height) });
   }
 
-  const children: MdxJsxFlowElement["children"] = [
-    {
-      type: "mdxJsxFlowElement",
-      name: "div",
-      attributes: [
-        { type: "mdxJsxAttribute", name: "class", value: "fiddle-static" },
-        { type: "mdxJsxAttribute", name: "data-fiddle-static", value: "true" },
-      ],
-      children: [codeNode, createFiddleStaticPreview(block, poster ?? null)],
-    },
-  ];
+  const frame: MdxJsxFlowElement = {
+    type: "mdxJsxFlowElement",
+    name: "div",
+    attributes: [
+      { type: "mdxJsxAttribute", name: "class", value: "fiddle-frame" },
+      { type: "mdxJsxAttribute", name: "data-fiddle-frame", value: "true" },
+      {
+        type: "mdxJsxAttribute",
+        name: "style",
+        value: `--lang-color:${resolveLanguage("tsx").color}`,
+      },
+    ],
+    children: [
+      createFiddleFrameHeader(block),
+      {
+        type: "mdxJsxFlowElement",
+        name: "div",
+        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "fiddle-split" }],
+        children: [
+          {
+            type: "mdxJsxFlowElement",
+            name: "div",
+            attributes: [
+              { type: "mdxJsxAttribute", name: "class", value: "fiddle-pane fiddle-pane-code" },
+            ],
+            children: [codeNode],
+          },
+          {
+            type: "mdxJsxFlowElement",
+            name: "div",
+            attributes: [
+              { type: "mdxJsxAttribute", name: "class", value: "fiddle-divider" },
+              { type: "mdxJsxAttribute", name: "role", value: "separator" },
+              { type: "mdxJsxAttribute", name: "aria-orientation", value: "vertical" },
+            ],
+            children: [],
+          },
+          {
+            type: "mdxJsxFlowElement",
+            name: "div",
+            attributes: [
+              {
+                type: "mdxJsxAttribute",
+                name: "class",
+                value: "fiddle-pane fiddle-pane-animation",
+              },
+            ],
+            children: [
+              createFiddleCanvasBox(block, posterEntry),
+              createStaticPlayerControls(posterEntry),
+            ],
+          },
+        ],
+      },
+      {
+        type: "mdxJsxFlowElement",
+        name: "div",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "fiddle-console" },
+          { type: "mdxJsxAttribute", name: "role", value: "log" },
+        ],
+        children: [],
+      },
+    ],
+  };
+
+  const children: MdxJsxFlowElement["children"] = [frame];
 
   if (block.caption) {
     children.push({

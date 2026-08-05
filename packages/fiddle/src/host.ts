@@ -18,10 +18,14 @@ export interface FiddleHostOptions {
   onDuration?: (duration: number) => void;
   onError?: (kind: ErrorKind, message: string, stack?: string) => void;
   onConsole?: (level: ConsoleLevel, args: string[]) => void;
+  // Overridable so tests can inject a throwing factory without a real
+  // Worker environment; production callers never pass this.
+  createWorker?: () => Worker;
 }
 
 export interface FiddleHost {
   setSource(code: string): void;
+  recompile(code: string): void;
   play(): void;
   pause(): void;
   seek(frame: number): void;
@@ -36,20 +40,25 @@ export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
   // can't pass compilation and then 404 in the iframe (or vice versa).
   const extraSpecifiers = Object.keys(manifest.importMap.imports);
 
-  const iframe = document.createElement("iframe");
-  iframe.sandbox.add("allow-scripts");
-  iframe.style.width = "100%";
-  iframe.style.height = "100%";
-  iframe.style.border = "0";
-  iframe.src = manifest.frameUrl;
-  container.appendChild(iframe);
-
+  // Worker construction happens before any DOM mutation: if it throws (a
+  // real risk — worker scripts can fail to instantiate), createFiddleHost
+  // throws too, and the caller's try/catch never assigns `host`, so there's
+  // nothing for it to dispose(). Building the iframe first would leave that
+  // iframe stranded with no host reference to remove it.
   // Babel's weight (@babel/standalone) must live in the worker chunk, not
   // here — this constructor form is a bundler-recognized code-split point,
   // so host.ts never statically imports compiler.ts.
-  const worker = new Worker(new URL("./worker.ts", import.meta.url), {
-    type: "module",
-  });
+  const worker =
+    options.createWorker?.() ??
+    new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+
+  const iframe = document.createElement("iframe");
+  iframe.sandbox.add("allow-scripts");
+  // Sized entirely by the host page's own CSS (`.fiddle-canvas-box iframe`)
+  // — no inline width/height/border here, since an inline style would
+  // always win over that stylesheet rule and defeat its letterboxing.
+  iframe.src = manifest.frameUrl;
+  container.appendChild(iframe);
 
   // Compile and harness traffic track staleness independently: a failed
   // compile advances the compile side but sends nothing to the harness, so
@@ -124,19 +133,24 @@ export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
     sendToHarness({ type: "run", generation, code: result.code });
   };
 
+  function flushCompile(): void {
+    if (compileTimer !== null) {
+      clearTimeout(compileTimer);
+      compileTimer = null;
+    }
+    if (pendingSource === null) return;
+    const request: WorkerCompileRequest = {
+      type: "compile",
+      generation: pendingGeneration,
+      source: pendingSource,
+      extraSpecifiers,
+    };
+    worker.postMessage(request);
+  }
+
   function scheduleCompile(): void {
     if (compileTimer !== null) clearTimeout(compileTimer);
-    compileTimer = setTimeout(() => {
-      compileTimer = null;
-      if (pendingSource === null) return;
-      const request: WorkerCompileRequest = {
-        type: "compile",
-        generation: pendingGeneration,
-        source: pendingSource,
-        extraSpecifiers,
-      };
-      worker.postMessage(request);
-    }, debounceMs);
+    compileTimer = setTimeout(flushCompile, debounceMs);
   }
 
   window.addEventListener("message", handleReadyMessage);
@@ -150,6 +164,13 @@ export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
       // has already happened when it lands.
       pendingGeneration = compileGenerations.next();
       scheduleCompile();
+    },
+    // Bypasses the debounce: the manual "Run" affordance compiles `code`
+    // immediately instead of waiting out DEFAULT_DEBOUNCE_MS.
+    recompile(code: string): void {
+      pendingSource = code;
+      pendingGeneration = compileGenerations.next();
+      flushCompile();
     },
     play(): void {
       sendToHarness({ type: "play", generation: harnessGenerations.current });

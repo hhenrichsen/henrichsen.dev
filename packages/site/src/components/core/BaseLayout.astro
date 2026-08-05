@@ -75,9 +75,13 @@ const img = new URL("/img/" + image, Astro.url).toString();
         .mc-controls[data-mc-static] button {
           display: none !important;
         }
-        /* No JS: the fiddle can't activate either — the hint would just
-           promise an editor that will never open. */
-        .fiddle-activate-hint {
+        /* No JS: the fiddle can't activate either — copy/run/reset and the
+           activation hint would just promise something that will never
+           happen. */
+        .fiddle-activate,
+        .fiddle-copy,
+        .fiddle-run,
+        .fiddle-reset {
           display: none !important;
         }
       </style>
@@ -160,16 +164,72 @@ const img = new URL("/img/" + image, Astro.url).toString();
     }
   }
 
+  // Copy reads the live editor's source once a fiddle is activated
+  // (fiddle-runtime.ts exposes `window.__fiddleInstances` unconditionally —
+  // see its own comment), and otherwise falls back to the static code-shell
+  // pane's line text, same extraction CopyCode.astro uses. Kept in the
+  // always-loaded chrome script rather than the lazy fiddle chunk: copy has
+  // to work before a reader ever clicks to activate.
+  interface LiveFiddleInstance {
+    container: HTMLElement;
+    editor: { getValue(): string };
+  }
+  const copyTimers = new WeakMap<Element, number>();
+
+  function liveFiddleSource(container: HTMLElement): string | null {
+    const instances = (
+      window as unknown as { __fiddleInstances?: LiveFiddleInstance[] }
+    ).__fiddleInstances;
+    return instances?.find((i) => i.container === container)?.editor.getValue() ?? null;
+  }
+
+  function staticFiddleSource(container: HTMLElement): string {
+    const code = container.querySelector(".fiddle-pane-code .code-shell__code");
+    if (!code) return "";
+    return Array.from(code.querySelectorAll(".line"))
+      .filter((line) => line.getAttribute("data-del") !== "true")
+      .map((line) => line.textContent ?? "")
+      .join("\n");
+  }
+
+  async function copyFiddleSource(btn: HTMLElement) {
+    const container = btn.closest<HTMLElement>("[data-fiddle]");
+    if (!container) return;
+    const text = liveFiddleSource(container) ?? staticFiddleSource(container);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      return;
+    }
+    const prev = copyTimers.get(btn);
+    if (prev) clearTimeout(prev);
+    btn.textContent = "Copied";
+    btn.setAttribute("data-copied", "true");
+    copyTimers.set(
+      btn,
+      window.setTimeout(() => {
+        btn.textContent = "Copy";
+        btn.removeAttribute("data-copied");
+        copyTimers.delete(btn);
+      }, 1500),
+    );
+  }
+
   function initMotionCanvasActivator() {
     if (bound) return;
     bound = true;
     document.addEventListener("click", (e) => {
       if (!(e.target instanceof Element)) return;
-      // Only the preview button activates a fiddle — the static view also
-      // contains a code-shell block (with its own copy button), and neither
-      // should launch the editor.
-      const previewButton = e.target.closest<HTMLElement>("button.fiddle-preview");
-      const fiddleContainer = previewButton?.closest<HTMLElement>("[data-fiddle]");
+      const copyButton = e.target.closest<HTMLElement>(".fiddle-copy");
+      if (copyButton) {
+        copyFiddleSource(copyButton);
+        return;
+      }
+      // Only the activation surface opens the editor — the static view also
+      // contains a code-shell block (with its own hidden copy button), and
+      // neither should launch it.
+      const activateButton = e.target.closest<HTMLElement>("button.fiddle-activate");
+      const fiddleContainer = activateButton?.closest<HTMLElement>("[data-fiddle]");
       if (fiddleContainer) {
         activateFiddle(fiddleContainer);
         return;

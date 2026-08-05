@@ -42,12 +42,14 @@ export default defineConfig({
       // Listing them lets Vite pre-bundle at startup instead.
       include: [
         "@canvas-commons/2d",
+        "@canvas-commons/2d/jsx-runtime",
         "@babel/standalone",
         "@codemirror/state",
         "@codemirror/view",
         "@codemirror/language",
         "@codemirror/lang-javascript",
         "@codemirror/lint",
+        "@codemirror/autocomplete",
       ],
     },
     build: {

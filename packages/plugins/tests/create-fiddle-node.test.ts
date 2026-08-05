@@ -13,6 +13,32 @@ function makeCodeNode(overrides: Partial<Code> = {}): Code {
   };
 }
 
+function findByClass(
+  node: { children: unknown[] },
+  className: string,
+): { name?: string; attributes?: Array<{ name: string; value: string | null }>; children: unknown[] } | null {
+  for (const child of node.children) {
+    if (
+      child &&
+      typeof child === "object" &&
+      "attributes" in child &&
+      Array.isArray((child as { attributes: unknown[] }).attributes)
+    ) {
+      const el = child as {
+        name?: string;
+        attributes: Array<{ name: string; value: string | null }>;
+        children: unknown[];
+      };
+      if (el.attributes.some((a) => a.name === "class" && a.value === className)) {
+        return el;
+      }
+      const nested = findByClass(el, className);
+      if (nested) return nested;
+    }
+  }
+  return null;
+}
+
 describe("createFiddleNode", () => {
   it("creates a figure element with the fiddle activation marker", () => {
     const node = createFiddleNode(makeBlock({ kind: "fiddle" }), makeCodeNode());
@@ -39,37 +65,85 @@ describe("createFiddleNode", () => {
   it("uses default 1920/1080 aspect ratio", () => {
     const node = createFiddleNode(makeBlock({ kind: "fiddle" }), makeCodeNode());
     const style = node.attributes.find((a) => a.name === "style");
-    expect(style?.value).toBe("--fiddle-ar: 1920 / 1080");
+    expect(style?.value).toBe("--fiddle-ar: 1920 / 1080; --fiddle-ar-decimal: 1.777778");
   });
 
-  it("embeds the passed code node verbatim as the first static child", () => {
+  it("sets the decimal aspect ratio for a portrait scene", () => {
+    const node = createFiddleNode(
+      makeBlock({ kind: "fiddle", width: 1080, height: 1920 }),
+      makeCodeNode(),
+    );
+    const style = node.attributes.find((a) => a.name === "style");
+    expect(style?.value).toBe("--fiddle-ar: 1080 / 1920; --fiddle-ar-decimal: 0.562500");
+  });
+
+  it("renders one frame with a shared header and a split body", () => {
+    const node = createFiddleNode(makeBlock({ kind: "fiddle" }), makeCodeNode());
+    const frame = node.children[0]!;
+    if (frame.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    expect(frame.attributes.find((a) => a.name === "class")?.value).toBe("fiddle-frame");
+    expect(frame.children).toHaveLength(3);
+    const [header, split, consoleStrip] = frame.children as [
+      typeof frame,
+      typeof frame,
+      typeof frame,
+    ];
+    if (header.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    expect(header.name).toBe("header");
+    expect(header.attributes.find((a) => a.name === "class")?.value).toBe(
+      "code-shell__bar fiddle-frame__bar",
+    );
+    if (split.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    expect(split.attributes.find((a) => a.name === "class")?.value).toBe("fiddle-split");
+    if (consoleStrip.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    expect(consoleStrip.attributes.find((a) => a.name === "class")?.value).toBe(
+      "fiddle-console",
+    );
+    expect(consoleStrip.children).toHaveLength(0);
+  });
+
+  it("embeds the passed code node verbatim in the code pane", () => {
     const codeNode = makeCodeNode({ value: "const x = 1;" });
     const node = createFiddleNode(makeBlock({ kind: "fiddle" }), codeNode);
-    const staticWrapper = node.children[0]!;
-    if (staticWrapper.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    expect(staticWrapper.children[0]).toBe(codeNode);
+    const codePane = findByClass(node, "fiddle-pane fiddle-pane-code");
+    expect(codePane?.children[0]).toBe(codeNode);
   });
 
-  it("renders the preview as a real <button type=\"button\"> for keyboard activation", () => {
-    const node = createFiddleNode(makeBlock({ kind: "fiddle" }), makeCodeNode());
-    const staticWrapper = node.children[0]!;
-    if (staticWrapper.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    const preview = staticWrapper.children[1]!;
-    if (preview.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    expect(preview.name).toBe("button");
-    expect(preview.attributes.find((a) => a.name === "type")?.value).toBe("button");
-    expect(preview.attributes.find((a) => a.name === "class")?.value).toBe(
-      "fiddle-preview motion-canvas-container",
+  it("header carries the filename, language badge, and copy/run/reset buttons", () => {
+    const node = createFiddleNode(
+      makeBlock({ kind: "fiddle", title: "scenes/scale.tsx" }),
+      makeCodeNode(),
     );
+    const header = findByClass(node, "code-shell__bar fiddle-frame__bar");
+    expect(header).not.toBeNull();
+    const tag = findByClass(header!, "code-shell__tag");
+    expect(tag?.children[0]).toEqual({ type: "text", value: "TSX" });
+    const title = findByClass(header!, "code-shell__title");
+    expect(title?.children[0]).toEqual({ type: "text", value: "scenes/scale.tsx" });
+    const copy = findByClass(header!, "fiddle-copy");
+    expect(copy?.name).toBe("button");
+    const run = findByClass(header!, "fiddle-run");
+    expect(run?.attributes?.some((a) => a.name === "disabled")).toBe(true);
+    const reset = findByClass(header!, "fiddle-reset");
+    expect(reset?.attributes?.some((a) => a.name === "disabled")).toBe(true);
+  });
+
+  it("falls back to fiddle.tsx when no fence title is set", () => {
+    const node = createFiddleNode(makeBlock({ kind: "fiddle" }), makeCodeNode());
+    const title = findByClass(node, "code-shell__title");
+    expect(title?.children[0]).toEqual({ type: "text", value: "fiddle.tsx" });
+  });
+
+  it("renders the activation surface as a real <button type=\"button\">", () => {
+    const node = createFiddleNode(makeBlock({ kind: "fiddle" }), makeCodeNode());
+    const activate = findByClass(node, "fiddle-activate");
+    expect(activate?.name).toBe("button");
   });
 
   it("omits the poster img when no poster is passed", () => {
     const node = createFiddleNode(makeBlock({ kind: "fiddle" }), makeCodeNode());
-    const staticWrapper = node.children[0]!;
-    if (staticWrapper.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    const preview = staticWrapper.children[1]!;
-    if (preview.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    expect(preview.children.some((c) => c.type === "mdxJsxFlowElement" && c.name === "img")).toBe(
+    const box = findByClass(node, "fiddle-canvas-box");
+    expect(box?.children.some((c) => c && typeof c === "object" && "name" in c && c.name === "img")).toBe(
       false,
     );
   });
@@ -83,30 +157,22 @@ describe("createFiddleNode", () => {
       fps: 30,
       slides: [],
     });
-    const staticWrapper = node.children[0]!;
-    if (staticWrapper.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    const preview = staticWrapper.children[1]!;
-    if (preview.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    const img = preview.children[0]!;
-    if (img.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    expect(img.name).toBe("img");
-    expect(img.attributes.find((a) => a.name === "class")?.value).toBe(
-      "mc-poster fiddle-poster",
-    );
-    expect(img.attributes.find((a) => a.name === "src")?.value).toBe("/posters/abc.webp");
+    const img = findByClass(node, "mc-poster fiddle-poster");
+    expect(img?.name).toBe("img");
+    expect(img?.attributes?.find((a) => a.name === "src")?.value).toBe("/posters/abc.webp");
   });
 
-  it("includes an activation hint in the preview", () => {
-    const node = createFiddleNode(makeBlock({ kind: "fiddle" }), makeCodeNode());
-    const staticWrapper = node.children[0]!;
-    if (staticWrapper.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    const preview = staticWrapper.children[1]!;
-    if (preview.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    const hint = preview.children[preview.children.length - 1]!;
-    if (hint.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    expect(hint.attributes.find((a) => a.name === "class")?.value).toBe(
-      "fiddle-activate-hint",
-    );
+  it("renders static player controls in the animation pane", () => {
+    const node = createFiddleNode(makeBlock({ kind: "fiddle" }), makeCodeNode(), {
+      src: "/posters/abc.webp",
+      width: 800,
+      height: 600,
+      durationFrames: 90,
+      fps: 30,
+      slides: [],
+    });
+    const controls = findByClass(node, "mc-controls");
+    expect(controls).not.toBeNull();
   });
 
   it("includes figcaption when caption is set", () => {

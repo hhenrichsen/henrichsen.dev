@@ -61,10 +61,10 @@
       "name": "@henrichsen.dev/plugins",
       "version": "0.0.1",
       "dependencies": {
+        "@henrichsen.dev/code-shell": "workspace:*",
         "unist-util-visit": "^5.1.0",
       },
       "devDependencies": {
-        "@henrichsen.dev/code-shell": "workspace:*",
         "@playwright/test": "^1.52.0",
         "@types/mdast": "^4.0.4",
         "@types/node": "^22.10.2",

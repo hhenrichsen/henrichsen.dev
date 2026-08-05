@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:vendor": "vitest run --config vitest.vendor.config.ts",
-    "build-vendor": "bun scripts/build-vendor.ts"
+    "build-vendor": "bun scripts/build-vendor.ts",
+    "generate-props": "bun scripts/extract-component-props.ts"
   },
   "dependencies": {
     "@babel/standalone": "8.0.4",
