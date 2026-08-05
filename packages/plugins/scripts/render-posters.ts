@@ -1,11 +1,12 @@
 import { createHash } from "crypto";
-import { mkdirSync, existsSync, readFileSync, writeFileSync, rmSync } from "fs";
+import { mkdirSync, existsSync, readFileSync, writeFileSync, rmSync, readdirSync } from "fs";
 import { createRequire } from "module";
 import { tmpdir } from "os";
 import { dirname, join, relative, resolve } from "path";
 import { fileURLToPath } from "url";
 import { spawnSync } from "child_process";
 import * as esbuild from "esbuild";
+import sharp from "sharp";
 import {
   posterSelector,
   DEFAULT_POSTER_FRACTION,
@@ -26,6 +27,10 @@ const HARNESS_ENTRY_PATH = join(PLUGINS_ROOT, "src/posters/harness-entry.ts");
 const WORKER_PATH = join(SCRIPT_DIR, "poster-worker.mjs");
 const POSTER_FPS = 30;
 const WORKER_TIMEOUT_MS = 120_000;
+// Posters display at article width (~800px); 2x that covers retina, and webp
+// beats the raw 1080p canvas PNG by roughly 4-5x for these flat-color frames.
+const POSTER_MAX_WIDTH = 1600;
+const POSTER_WEBP_QUALITY = 82;
 
 function resolveSiteRoot(): string {
   const argRoot = process.argv[2];
@@ -60,11 +65,17 @@ function computeRendererFingerprint(): string {
     harnessHash: createHash("sha256").update(harnessSource).digest("hex"),
     workerHash: createHash("sha256").update(workerSource).digest("hex"),
     posterFps: POSTER_FPS,
+    encode: {
+      maxWidth: POSTER_MAX_WIDTH,
+      format: "webp",
+      quality: POSTER_WEBP_QUALITY,
+    },
     versions: {
       core: resolvedPackageVersion("@canvas-commons/core"),
       two: resolvedPackageVersion("@canvas-commons/2d"),
       esbuild: resolvedPackageVersion("esbuild"),
       playwright: resolvedPackageVersion("playwright"),
+      sharp: resolvedPackageVersion("sharp"),
     },
   };
   return createHash("sha256").update(JSON.stringify(fingerprint)).digest("hex").slice(0, 16);
@@ -84,6 +95,25 @@ function paramsHash(
     rendererFingerprint,
   });
   return createHash("sha256").update(input).digest("hex").slice(0, 16);
+}
+
+// Everything under public/ ships with the site, so stale fingerprints must
+// not accumulate: keep only the manifest and the files it references (plus
+// their metadata sidecars). Runs only after a fully successful render pass.
+function prunePosterDir(outputDir: string, results: RenderResult[]): void {
+  const referenced = new Set<string>(["manifest.json"]);
+  for (const r of results) {
+    const fileName = r.entry.src.split("/").pop();
+    if (!fileName) continue;
+    referenced.add(fileName);
+    referenced.add(`${fileName}.meta.json`);
+  }
+  for (const name of readdirSync(outputDir)) {
+    if (!referenced.has(name)) {
+      rmSync(join(outputDir, name));
+      console.log(`[render-posters] Pruned stale ${name}`);
+    }
+  }
 }
 
 function generatePosterColorsModule(): string {
@@ -269,7 +299,7 @@ async function main(): Promise<void> {
     const height = block.height || 1080;
     const variantId = posterVariantId(block.hash, width, height, block.poster);
     const hash = paramsHash(width, height, block, rendererFingerprint);
-    const fileName = `${block.hash}-${hash}.png`;
+    const fileName = `${block.hash}-${hash}.webp`;
     const outputPath = join(outputDir, fileName);
     const relSource = relative(siteRoot, sourceFile);
 
@@ -298,7 +328,11 @@ async function main(): Promise<void> {
         width,
         height,
       );
-      writeFileSync(outputPath, png);
+      const webp = await sharp(png)
+        .resize({ width: POSTER_MAX_WIDTH, withoutEnlargement: true })
+        .webp({ quality: POSTER_WEBP_QUALITY })
+        .toBuffer();
+      writeFileSync(outputPath, webp);
       writeFileSync(
         persistentMetaPath,
         JSON.stringify({ durationFrames, fps, slides }),
@@ -327,6 +361,7 @@ async function main(): Promise<void> {
 
   if (writeOutcome) {
     writeManifestAtomic(manifestPath, writeOutcome);
+    prunePosterDir(outputDir, results);
     console.log(`[render-posters] Done: ${rendered} rendered, ${cached} cached.`);
     return;
   }
