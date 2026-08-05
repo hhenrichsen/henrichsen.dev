@@ -1,0 +1,550 @@
+---
+import type { MarkdownHeading } from "astro";
+
+interface Props {
+  headings: MarkdownHeading[];
+  title: string;
+}
+
+interface RailHeading {
+  slug: string;
+  text: string;
+  depth: number;
+  children: RailHeading[];
+}
+
+const { headings, title } = Astro.props;
+
+const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 4);
+
+// rehype-autolink-headings appends a literal "#" anchor glyph to each heading;
+// Astro's heading extraction runs after it, so the raw text carries it too.
+const stripAnchorGlyph = (text: string) => text.replace(/#$/, "").trimEnd();
+
+// Stack-based nesting: each heading becomes a child of the nearest
+// preceding heading with a shallower depth, whatever that depth is —
+// handles docs that skip H2 and start at H3/H4 without misreading later
+// siblings as children of the first heading seen.
+const tree: RailHeading[] = [];
+const stack: RailHeading[] = [];
+for (const h of filtered) {
+  const node: RailHeading = {
+    slug: h.slug,
+    text: stripAnchorGlyph(h.text),
+    depth: h.depth,
+    children: [],
+  };
+  while (stack.length > 0 && stack[stack.length - 1].depth >= node.depth) {
+    stack.pop();
+  }
+  if (stack.length === 0) {
+    tree.push(node);
+  } else {
+    stack[stack.length - 1].children.push(node);
+  }
+  stack.push(node);
+}
+
+const topCount = tree.length;
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderItem(node: RailHeading, isTop: boolean): string {
+  const topClass = isTop ? " seam-rail__item--top" : "";
+  const link = `<a href="#${node.slug}" class="seam-rail__link" data-depth="${node.depth}">${escapeHtml(node.text)}</a>`;
+  const sub = node.children.length
+    ? `<div class="seam-rail__sub"><ol class="seam-rail__sublist">${node.children.map((c) => renderItem(c, false)).join("")}</ol></div>`
+    : "";
+  return `<li class="seam-rail__item${topClass}" data-slug="${node.slug}">${link}${sub}</li>`;
+}
+
+function renderList(nodes: RailHeading[]): string {
+  return `<ol class="seam-rail__list">${nodes.map((n) => renderItem(n, true)).join("")}</ol>`;
+}
+
+const listHtml = renderList(tree);
+---
+
+{
+  tree.length > 0 && (
+    <aside class="seam-rail" aria-label="On this page">
+      <div class="seam-rail__panel">
+        <a class="seam-rail__title" href="#top">
+          {title}
+        </a>
+        <a class="seam-rail__top" href="#top">
+          ↑ TOP
+        </a>
+        <Fragment set:html={listHtml} />
+      </div>
+
+      <div class="seam-rail__mobile">
+        <button
+          type="button"
+          class="seam-rail__indicator"
+          aria-haspopup="dialog"
+          aria-label={`Contents, section 1 of ${topCount}`}
+        >
+          <span class="seam-rail__bars" aria-hidden="true" />
+          <span class="seam-rail__count">1 / {topCount}</span>
+        </button>
+        <div class="seam-rail__sheet" role="dialog" aria-modal="true" aria-label="Contents" hidden>
+          <div class="seam-rail__sheet-backdrop" aria-hidden="true" />
+          <div class="seam-rail__sheet-panel">
+            <div class="seam-rail__sheet-head">
+              <span>Contents</span>
+              <button type="button" class="seam-rail__sheet-close" aria-label="Close contents">
+                ✕
+              </button>
+            </div>
+            <Fragment set:html={listHtml} />
+          </div>
+        </div>
+      </div>
+    </aside>
+  )
+}
+
+<script>
+  let onScroll: (() => void) | null = null;
+  let onResize: (() => void) | null = null;
+
+  function initSeamRail() {
+    if (onScroll) {
+      window.removeEventListener("scroll", onScroll);
+      onScroll = null;
+    }
+    if (onResize) {
+      window.removeEventListener("resize", onResize);
+      onResize = null;
+    }
+
+    const rail = document.querySelector<HTMLElement>(".seam-rail");
+    if (!rail) return;
+
+    const panel = rail.querySelector<HTMLElement>(".seam-rail__panel");
+    if (!panel) return;
+
+    const links = Array.from(panel.querySelectorAll<HTMLAnchorElement>(".seam-rail__link"));
+    const items = links
+      .map((a) => {
+        const el = document.getElementById(a.getAttribute("href")!.slice(1));
+        const item = a.closest<HTMLElement>(".seam-rail__item");
+        return { a, el, item };
+      })
+      .filter(
+        (o): o is { a: HTMLAnchorElement; el: HTMLElement; item: HTMLElement } =>
+          o.el !== null && o.item !== null
+      );
+    if (!items.length) return;
+
+    const topItems = items.filter((item) => item.item.classList.contains("seam-rail__item--top"));
+    const countEl = rail.querySelector<HTMLElement>(".seam-rail__count");
+    const barsEl = rail.querySelector<HTMLElement>(".seam-rail__bars");
+    const indicator = rail.querySelector<HTMLButtonElement>(".seam-rail__indicator");
+
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      const line = 150;
+      let currentIndex = 0;
+      items.forEach((item, i) => {
+        if (item.el.getBoundingClientRect().top <= line) currentIndex = i;
+      });
+
+      items.forEach((item, i) => {
+        const dist = Math.min(Math.abs(i - currentIndex), 3);
+        item.a.dataset.dist = String(dist);
+        if (i === currentIndex) {
+          item.a.setAttribute("aria-current", "true");
+        } else {
+          item.a.removeAttribute("aria-current");
+        }
+      });
+
+      panel.querySelectorAll(".seam-rail__item").forEach((el) => el.classList.remove("is-open"));
+      let openEl: HTMLElement | null = items[currentIndex].item;
+      const chainDepths: number[] = [];
+      while (openEl) {
+        openEl.classList.add("is-open");
+        const depthAttr = openEl.querySelector(":scope > .seam-rail__link")?.getAttribute("data-depth");
+        if (depthAttr) chainDepths.unshift(Number(depthAttr));
+        openEl = openEl.parentElement?.closest<HTMLElement>(".seam-rail__item") ?? null;
+      }
+
+      rail.classList.toggle("is-scrolled", window.scrollY > 200);
+
+      let topPos = 0;
+      for (let i = 0; i <= currentIndex; i++) {
+        if (items[i].item.classList.contains("seam-rail__item--top")) topPos++;
+      }
+      const pos = topPos || 1;
+      if (countEl) countEl.textContent = `${pos} / ${topItems.length}`;
+      if (indicator) {
+        indicator.setAttribute("aria-label", `Contents, section ${pos} of ${topItems.length}`);
+      }
+      if (barsEl) {
+        barsEl.innerHTML = chainDepths
+          .map((d) => `<span class="seam-rail__bar" data-depth="${d}"></span>`)
+          .join("");
+      }
+    };
+
+    onScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(update);
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onResize = () => {
+      // Crossing the rail breakpoint hides the sheet's subtree; release the
+      // scroll lock and focus rather than leaving them trapped in it.
+      if (window.innerWidth >= 1160) closeSheet(rail);
+      update();
+    };
+    window.addEventListener("resize", onResize);
+
+    update();
+    rail.classList.add("is-enhanced");
+    requestAnimationFrame(() => rail.classList.add("is-ready"));
+  }
+
+  let sheetBound = false;
+  let lastFocused: HTMLElement | null = null;
+
+  function openSheet(rail: HTMLElement) {
+    const sheet = rail.querySelector<HTMLElement>(".seam-rail__sheet");
+    if (!sheet) return;
+    lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    sheet.hidden = false;
+    sheet.setAttribute("data-open", "true");
+    document.body.style.overflow = "hidden";
+    sheet.querySelector<HTMLElement>("a[href], button")?.focus();
+  }
+
+  function closeSheet(rail: HTMLElement) {
+    const sheet = rail.querySelector<HTMLElement>(".seam-rail__sheet");
+    if (!sheet || sheet.hidden) return;
+    sheet.hidden = true;
+    sheet.removeAttribute("data-open");
+    document.body.style.overflow = "";
+    // Safari doesn't focus buttons on click, leaving body as the last-focused
+    // element; the indicator is the right landing spot in that case.
+    const target =
+      lastFocused && lastFocused !== document.body
+        ? lastFocused
+        : rail.querySelector<HTMLElement>(".seam-rail__indicator");
+    target?.focus();
+  }
+
+  function initSheetInteraction() {
+    if (sheetBound) return;
+    sheetBound = true;
+
+    document.addEventListener("click", (e) => {
+      if (!(e.target instanceof Element)) return;
+      const rail = e.target.closest<HTMLElement>(".seam-rail");
+      if (!rail) return;
+
+      if (e.target.closest(".seam-rail__indicator")) {
+        openSheet(rail);
+        return;
+      }
+      const inSheet = e.target.closest(".seam-rail__sheet");
+      if (
+        inSheet &&
+        (e.target.closest(".seam-rail__sheet-backdrop") ||
+          e.target.closest(".seam-rail__sheet-close") ||
+          e.target.closest(".seam-rail__link"))
+      ) {
+        closeSheet(rail);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      const sheet = document.querySelector<HTMLElement>(".seam-rail__sheet[data-open='true']");
+      if (!sheet) return;
+      const rail = sheet.closest<HTMLElement>(".seam-rail");
+      if (!rail) return;
+
+      if (e.key === "Escape") {
+        closeSheet(rail);
+        return;
+      }
+      if (e.key === "Tab") {
+        const focusable = Array.from(sheet.querySelectorAll<HTMLElement>("a[href], button"));
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    });
+
+    document.addEventListener("astro:before-swap", () => {
+      document.body.style.overflow = "";
+    });
+  }
+
+  document.addEventListener("astro:page-load", () => {
+    initSeamRail();
+    initSheetInteraction();
+  });
+</script>
+
+<style is:global>
+  .seam-rail {
+    display: block;
+    font-family: inherit;
+  }
+
+  .seam-rail__panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .seam-rail__title {
+    display: block;
+    font-weight: 600;
+    font-size: 0.85rem;
+    line-height: 1.3;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .seam-rail__title:hover {
+    color: var(--peach);
+  }
+
+  .seam-rail__top {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--subtext);
+    text-decoration: none;
+  }
+  .seam-rail__top:hover {
+    color: var(--peach);
+  }
+  .seam-rail.is-enhanced .seam-rail__top {
+    display: none;
+  }
+  .seam-rail.is-enhanced.is-scrolled .seam-rail__top {
+    display: flex;
+  }
+
+  .seam-rail__list,
+  .seam-rail__sublist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .seam-rail__item {
+    margin: 0;
+  }
+
+  .seam-rail__link {
+    display: block;
+    color: var(--subtext);
+    text-decoration: none;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    padding: 0.3rem 0 0.3rem 0.7rem;
+    border-left: 2px solid rgb(var(--text-rgb) / 0.15);
+    transition:
+      color 200ms var(--ease-out-cubic),
+      border-left-color 200ms var(--ease-out-cubic),
+      text-shadow 200ms var(--ease-out-cubic);
+  }
+  .seam-rail__sublist .seam-rail__link {
+    font-size: 0.76rem;
+    padding-left: 1.1rem;
+  }
+  .seam-rail__sublist .seam-rail__sublist .seam-rail__link {
+    padding-left: 1.5rem;
+  }
+  .seam-rail__link:hover {
+    color: var(--text);
+  }
+  .seam-rail__link[data-dist="0"] {
+    color: var(--peach);
+    border-left-color: var(--peach);
+    text-shadow: 0 0 8px rgb(var(--peach-rgb) / 0.4);
+  }
+  .seam-rail__link[data-dist="1"] {
+    color: var(--rosewater);
+    border-left-color: var(--rosewater);
+  }
+  .seam-rail__link[data-dist="2"] {
+    color: var(--subtext);
+    border-left-color: rgb(var(--text-rgb) / 0.3);
+  }
+
+  /* collapsible group — the rail is an inset shadow on this grid container so
+     it spans the full animating track height; the sublist itself doesn't
+     stretch to fill the track mid-transition, which would gap the rail. */
+  .seam-rail__sub {
+    display: grid;
+    grid-template-rows: 1fr;
+    box-shadow: inset 2px 0 0 rgb(var(--text-rgb) / 0.12);
+  }
+  .seam-rail__sublist {
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  /* collapse-to-current-branch is an enhancement; scoped to the panel copy so
+     the mobile sheet's duplicate list stays fully expanded. */
+  .seam-rail.is-enhanced .seam-rail__panel .seam-rail__sub {
+    grid-template-rows: 0fr;
+  }
+  .seam-rail.is-enhanced .seam-rail__panel .seam-rail__item.is-open > .seam-rail__sub {
+    grid-template-rows: 1fr;
+  }
+  .seam-rail.is-ready .seam-rail__panel .seam-rail__sub {
+    transition: grid-template-rows 240ms var(--ease-out-cubic);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .seam-rail.is-ready .seam-rail__panel .seam-rail__sub {
+      transition: none;
+    }
+  }
+
+  .seam-rail__mobile {
+    display: none;
+  }
+
+  @media (min-width: 1160px) {
+    .seam-rail {
+      position: sticky;
+      top: 40px;
+      align-self: start;
+      justify-self: end;
+      width: 170px;
+      margin-top: 0.5rem;
+    }
+  }
+
+  /* Below the rail breakpoint the panel stays in flow for the no-JS reader;
+     enhancement swaps it for the edge indicator + sheet. */
+  @media (max-width: 1159.98px) {
+    .seam-rail.is-enhanced .seam-rail__panel {
+      display: none;
+    }
+    .seam-rail.is-enhanced .seam-rail__mobile {
+      display: block;
+    }
+    .seam-rail:not(.is-enhanced) .seam-rail__panel {
+      margin-bottom: 2rem;
+    }
+  }
+
+  .seam-rail__indicator {
+    position: fixed;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.6rem 0.5rem 0.6rem 0.4rem;
+    border: 1px solid rgb(var(--text-rgb) / 0.15);
+    border-left: none;
+    border-radius: 0 6px 6px 0;
+    background: var(--surface);
+    cursor: pointer;
+    z-index: 20;
+  }
+  .seam-rail__bars {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .seam-rail__bar {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--peach);
+  }
+  .seam-rail__bar[data-depth="2"] {
+    width: 20px;
+  }
+  .seam-rail__bar[data-depth="3"] {
+    width: 14px;
+    margin-left: 6px;
+  }
+  .seam-rail__bar[data-depth="4"] {
+    width: 9px;
+    margin-left: 11px;
+  }
+  .seam-rail__count {
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+    color: var(--subtext);
+  }
+
+  .seam-rail__sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+  }
+  .seam-rail__sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgb(0 0 0 / 0.5);
+  }
+  .seam-rail__sheet-panel {
+    position: relative;
+    height: 100%;
+    width: min(86vw, 340px);
+    overflow-y: auto;
+    background: var(--mantle);
+    padding: 1.25rem 1.1rem;
+    box-shadow: 4px 0 24px rgb(0 0 0 / 0.35);
+  }
+  .seam-rail__sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .seam-rail__sheet-close {
+    border: 0;
+    background: transparent;
+    color: var(--subtext);
+    font-size: 1rem;
+    cursor: pointer;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .seam-rail__sheet-close:hover {
+    color: var(--peach);
+  }
+  /* sheet links meet the 44px touch floor; the desktop panel keeps its density */
+  .seam-rail__sheet-panel .seam-rail__link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+</style>

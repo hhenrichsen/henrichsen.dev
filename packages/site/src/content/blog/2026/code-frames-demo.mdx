@@ -155,3 +155,69 @@ const foldedE = 7;
 const foldedF = 8;
 const tail = 9;
 ```
+
+## Heading hierarchy
+
+Testbed for the seam rail — H2s with H3 and H4 children, enough prose between
+each to make scroll-spy and the collapse-to-branch behavior exercisable in
+dev.
+
+### Section one, first child
+
+Motion Canvas scenes describe animation as a sequence of generator steps.
+Each `yield*` pauses the generator until the tween it wraps finishes, so a
+scene reads top to bottom like a script even though it compiles down to a
+frame-by-frame playback timeline. The player advances that timeline either
+by request-animation-frame in the live preview, or by direct frame seeks
+when scrubbing.
+
+#### Section one, first grandchild
+
+Signals are the reactive primitive underneath most of this: a signal is a
+function that both reads and writes a value, and tweening a signal just
+means driving that same function with interpolated values across a
+duration. Because everything downstream (layout, rendering) reads through
+signals, changing one during a tween invalidates only the parts of the
+scene graph that actually depend on it.
+
+#### Section one, second grandchild
+
+Refs give you a stable handle to a node before it exists in the tree yet,
+which matters because JSX in Motion Canvas is data describing the scene
+graph rather than components that run immediately. The scene function
+receives the root view and builds the tree by calling `view.add`, and refs
+are how later code reaches back into that tree to animate a specific node.
+
+### Section one, second child
+
+Slides split a scene into named checkpoints with `beginSlide`, and a
+presentation player can jump straight to any of them without replaying the
+generator from scratch — the player fast-forwards through skipped slides
+at effectively unlimited speed, applying signal writes without waiting on
+their durations.
+
+## Section two, standalone
+
+This section has no children, which the rail's tree-builder has to handle
+the same way it handles a heading that's the very first one in the
+document: as a new top-level entry, whatever its nominal depth.
+
+Padding paragraph so there's enough scroll distance between this heading
+and the next one for the scroll-spy's 150px trigger line to clearly land
+on one heading at a time rather than several in the same viewport.
+
+Another padding paragraph, same reason — scroll-spy distance buckets
+(0, 1, 2, 3+) need enough vertical separation that the heat glow visibly
+cools as you scroll away from the active heading instead of all links
+sitting at distance 0 or 1 simultaneously.
+
+### Section two, only child
+
+A single H3 under a childless-sibling H2, to confirm the collapse
+mechanics reopen exactly one branch at a time rather than leaking open
+state across sibling H2s when you scroll from one section into the next.
+
+More padding prose. The `is-ready` class gates the grid-template-rows
+transition until a frame after first paint specifically so the *initial*
+open/closed state — which mirrors wherever the page happens to load
+scrolled to — never visibly animates into place.

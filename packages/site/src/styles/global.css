@@ -11,6 +11,8 @@
   --yellow: var(--ctp-latte-yellow);
   --red: var(--ctp-latte-red);
   --peach: var(--ctp-latte-peach);
+  --rosewater: var(--ctp-latte-rosewater);
+  --peach-rgb: var(--ctp-latte-peach-rgb);
   --text-rgb: var(--ctp-latte-text-rgb);
 
   --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1);
@@ -46,6 +48,8 @@
   --yellow: var(--ctp-mocha-yellow);
   --red: var(--ctp-mocha-red);
   --peach: var(--ctp-mocha-peach);
+  --rosewater: var(--ctp-mocha-rosewater);
+  --peach-rgb: var(--ctp-mocha-peach-rgb);
   --text-rgb: var(--ctp-mocha-text-rgb);
 }
 
@@ -376,6 +380,7 @@ tr {
   --yellow: var(--ctp-mocha-yellow);
   --red: var(--ctp-mocha-red);
   --peach: var(--ctp-mocha-peach);
+  --rosewater: var(--ctp-mocha-rosewater);
   --text-rgb: var(--ctp-mocha-text-rgb);
   --frame-line: var(--ctp-mocha-surface0);
   --frame-line-dim: rgb(var(--ctp-mocha-overlay0-rgb) / 0.32);

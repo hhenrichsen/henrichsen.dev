@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../core/BaseLayout.astro";
 import Date from "../core/Date.astro";
+import SeamRail from "./SeamRail.astro";
 import { getReadingTime } from "../../util/ReadingTime";
 import { render } from "astro:content";
 import { heatIcons } from "../../util/heat";
@@ -10,45 +11,70 @@ const { post } = Astro.props;
 
 const frontmatter = post.data;
 const readingTime = getReadingTime(post.body);
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
+const title = displayTitle(frontmatter, post.id);
+const hasSeamRail = headings.some((h) => h.depth >= 2 && h.depth <= 4);
 ---
 
 <BaseLayout title={frontmatter.title} description={frontmatter.description} image={frontmatter.image}>
-  <article class="container shadow">
-    <a href={collectionIndexPath(post.collection)}>{`< ${frontmatter.type}`}</a>
-    <h1>{displayTitle(frontmatter, post.id)}</h1>
-    {frontmatter.link && (
-      <a class="external-link" href={frontmatter.link}>{frontmatter.link} ↗</a>
-    )}
-    <div class="details">
-      {frontmatter.heat && (
-        <>
-          <svg class="icon">
-            <use href={`/img/icons.svg#${heatIcons[frontmatter.heat]}`} />
-          </svg>
-          <span class="heat">{frontmatter.heat}</span>
-        </>
-        <span class="separator">⋄</span>
+  <div class:list={["post-layout", { "post-layout--rail": hasSeamRail }]}>
+    {hasSeamRail && <SeamRail headings={headings} title={title} />}
+    <article id="top" class="container shadow">
+      <a href={collectionIndexPath(post.collection)}>{`< ${frontmatter.type}`}</a>
+      <h1>{title}</h1>
+      {frontmatter.link && (
+        <a class="external-link" href={frontmatter.link}>{frontmatter.link} ↗</a>
       )}
-      <span class="date">posted <Date date={frontmatter.date} /></span>
-      {frontmatter.updated && (
-        <>
+      <div class="details">
+        {frontmatter.heat && (
+          <>
+            <svg class="icon">
+              <use href={`/img/icons.svg#${heatIcons[frontmatter.heat]}`} />
+            </svg>
+            <span class="heat">{frontmatter.heat}</span>
+          </>
           <span class="separator">⋄</span>
-          <span class="updated">last updated <Date date={frontmatter.updated} /></span>
-        </>
-      )}
-      {readingTime && (
-        <span class="separator">⋄</span>
-        <span class="reading-time">{readingTime}</span>
-      )}
-    </div>
-    <Content />
-  </article>
+        )}
+        <span class="date">posted <Date date={frontmatter.date} /></span>
+        {frontmatter.updated && (
+          <>
+            <span class="separator">⋄</span>
+            <span class="updated">last updated <Date date={frontmatter.updated} /></span>
+          </>
+        )}
+        {readingTime && (
+          <span class="separator">⋄</span>
+          <span class="reading-time">{readingTime}</span>
+        )}
+      </div>
+      <Content />
+    </article>
+  </div>
 </BaseLayout>
 
 <style>
   h1 {
     font-size: 2rem;
+  }
+
+  /* contents: the wrapper doesn't box its own layout below 1160px, so
+     the article centers exactly as it did before the rail existed. */
+  .post-layout {
+    display: contents;
+  }
+
+  @media (min-width: 1160px) {
+    .post-layout--rail {
+      display: grid;
+      width: 100%;
+      grid-template-columns: 1fr minmax(auto, 80ch) 1fr;
+    }
+    .post-layout--rail > :global(.seam-rail) {
+      grid-column: 1;
+    }
+    .post-layout--rail > article {
+      grid-column: 2;
+    }
   }
 
   article {
