@@ -81,4 +81,66 @@ describe("createPlayerNode", () => {
       node.attributes.find((a) => a.name === "data-autoplay"),
     ).toBeUndefined();
   });
+
+  it("omits the poster img when no poster is passed", () => {
+    const node = createPlayerNode(makeBlock());
+    expect(node.children.some((c) => c.type === "mdxJsxFlowElement" && c.name === "img")).toBe(
+      false,
+    );
+  });
+
+  it("adds a poster img as the first child when a poster is passed", () => {
+    const node = createPlayerNode(makeBlock({ caption: "Example" }), {
+      src: "/posters/abc123-def456.png",
+      width: 800,
+      height: 600,
+    });
+    const img = node.children[0]!;
+    expect(img.type).toBe("mdxJsxFlowElement");
+    if (img.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    expect(img.name).toBe("img");
+    expect(img.attributes.find((a) => a.name === "class")?.value).toBe("mc-poster");
+    expect(img.attributes.find((a) => a.name === "src")?.value).toBe(
+      "/posters/abc123-def456.png",
+    );
+    expect(img.attributes.find((a) => a.name === "width")?.value).toBe("800");
+    expect(img.attributes.find((a) => a.name === "height")?.value).toBe("600");
+    expect(img.attributes.find((a) => a.name === "loading")?.value).toBe("lazy");
+    expect(img.attributes.find((a) => a.name === "decoding")?.value).toBe("async");
+    // figcaption still follows the poster img.
+    expect(node.children[1]?.type).toBe("mdxJsxFlowElement");
+  });
+
+  it("uses the block title as poster alt text when set", () => {
+    const withTitle = createPlayerNode(makeBlock({ title: "My Anim", caption: "A caption" }), {
+      src: "/posters/x.png",
+      width: 100,
+      height: 100,
+    });
+    const imgWithTitle = withTitle.children[0]!;
+    if (imgWithTitle.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    expect(imgWithTitle.attributes.find((a) => a.name === "alt")?.value).toBe("My Anim");
+  });
+
+  it("falls back to the caption as poster alt text when there is no title", () => {
+    const withCaption = createPlayerNode(makeBlock({ caption: "A caption" }), {
+      src: "/posters/x.png",
+      width: 100,
+      height: 100,
+    });
+    const img = withCaption.children[0]!;
+    if (img.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    expect(img.attributes.find((a) => a.name === "alt")?.value).toBe("A caption");
+  });
+
+  it("uses an explicit empty (decorative) alt when neither title nor caption is set", () => {
+    const withNeither = createPlayerNode(makeBlock(), {
+      src: "/posters/x.png",
+      width: 100,
+      height: 100,
+    });
+    const img = withNeither.children[0]!;
+    if (img.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    expect(img.attributes.find((a) => a.name === "alt")?.value).toBe("");
+  });
 });

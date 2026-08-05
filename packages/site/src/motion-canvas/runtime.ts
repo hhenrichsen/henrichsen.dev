@@ -62,6 +62,11 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
   const width = animationData.width || 1920;
   const height = animationData.height || 1080;
 
+  // The poster stays in the DOM through init and the first render: if
+  // hydration or the first frame fails, the poster is still there to fall
+  // back to. The caption is detached now and re-appended after the canvas
+  // and controls so it renders last regardless of outcome.
+  const poster = container.querySelector<HTMLImageElement>(".mc-poster");
   const existingCaption = container.querySelector<HTMLElement>(".mc-caption");
   if (existingCaption) {
     existingCaption.remove();
@@ -71,7 +76,7 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
   canvas.width = width;
   canvas.height = height;
   canvas.style.aspectRatio = `${width} / ${height}`;
-  container.innerHTML = "";
+  canvas.hidden = true;
   container.appendChild(canvas);
 
   const presenter = new MotionCanvasPresenter();
@@ -92,8 +97,21 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
     );
   } catch (error) {
     console.error("[motion-canvas] Failed to initialize:", hash, error);
+    canvas.remove();
+    if (existingCaption) {
+      container.appendChild(existingCaption);
+    }
     return false;
   }
+
+  let revealed = false;
+  const revealCanvas = (): void => {
+    if (revealed) return;
+    revealed = true;
+    poster?.remove();
+    canvas.hidden = false;
+  };
+  const unsubscribeReveal = presenter.onRender(() => revealCanvas());
 
   const instance: AnimationInstance = { container, presenter };
 
@@ -203,6 +221,7 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
 
     instance.controls = controls;
     instance.unsubscribeRender = () => {
+      unsubscribeReveal();
       unsubscribeFrame();
       unsubscribeSegments();
     };
@@ -232,6 +251,7 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
 
     instance.controls = controls;
     instance.unsubscribeRender = () => {
+      unsubscribeReveal();
       unsubscribeFrame();
       unsubscribeDuration();
       unsubscribeState();
@@ -242,7 +262,23 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
     container.appendChild(existingCaption);
   }
 
-  await presenter.start();
+  try {
+    await presenter.start();
+  } catch (error) {
+    console.error("[motion-canvas] Failed to start:", hash, error);
+    unsubscribeReveal();
+    instance.unsubscribeRender?.();
+    instance.controls?.remove();
+    canvas.remove();
+    presenter.dispose();
+    return false;
+  }
+
+  // start() resolving is itself evidence the scene is running even if
+  // onRender hasn't fired yet (e.g. a paused, non-autoplay scene).
+  revealCanvas();
+  unsubscribeReveal();
+
   instances.push(instance);
   if (import.meta.env.DEV) {
     (window as unknown as { __mcInstances?: AnimationInstance[] }).__mcInstances = instances;

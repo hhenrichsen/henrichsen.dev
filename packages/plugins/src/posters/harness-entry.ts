@@ -1,0 +1,158 @@
+import {
+  Player,
+  Stage,
+  ProjectMetadata,
+  createSettingsMetadata,
+  createSceneMetadata,
+  Logger,
+  LogLevel,
+  Vector2,
+  ValueDispatcher,
+} from "@canvas-commons/core";
+import type {
+  Project,
+  SceneDescription,
+  FullSceneDescription,
+  LogPayload,
+  Versions,
+} from "@canvas-commons/core";
+// Replaced by the harness's esbuild plugin with the compiled scene fence.
+// @ts-expect-error virtual module, resolved at bundle time
+import sceneDescription from "virtual:poster-scene";
+
+export type PosterSpec =
+  | { kind: "seconds"; value: number }
+  | { kind: "fraction"; value: number };
+
+declare global {
+  interface Window {
+    __renderPoster?: (
+      spec: PosterSpec,
+      width: number,
+      height: number,
+      fps: number,
+    ) => Promise<string>;
+  }
+}
+
+const VERSIONS: Versions = {
+  core: "0.3.1",
+  two: "0.3.1",
+  ui: null,
+  vitePlugin: null,
+};
+
+const RENDER_TIMEOUT_MS = 20000;
+
+function buildProject(
+  scene: SceneDescription,
+  name: string,
+  logger: Logger,
+): Project {
+  const fullScene = scene as unknown as FullSceneDescription;
+  fullScene.onReplaced = new ValueDispatcher(fullScene);
+  fullScene.name = name;
+  const project = {
+    name,
+    scenes: [fullScene],
+    plugins: [],
+    logger,
+    meta: undefined as unknown as ProjectMetadata,
+    settings: createSettingsMetadata(),
+    versions: VERSIONS,
+    experimentalFeatures: true,
+    variables: {},
+  } satisfies Project;
+  project.meta = new ProjectMetadata(project);
+  return project;
+}
+
+window.__renderPoster = (spec, width, height, fps) => {
+  return new Promise<string>((resolve, reject) => {
+    let settled = false;
+    const finish = (run: () => void): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      run();
+    };
+
+    const timer = setTimeout(() => {
+      finish(() => reject(new Error("Timed out rendering poster frame")));
+    }, RENDER_TIMEOUT_MS);
+
+    const logger = new Logger();
+    logger.onLogged.subscribe((payload: LogPayload) => {
+      if (payload.level === LogLevel.Error) {
+        finish(() => reject(new Error(payload.message)));
+      }
+    });
+
+    const meta = sceneDescription.meta ?? createSceneMetadata();
+    const project = buildProject(
+      { ...sceneDescription, meta },
+      "poster-scene",
+      logger,
+    );
+    const size = new Vector2(width, height);
+    const player = new Player(project, { size, fps });
+    const stage = new Stage();
+    stage.configure({ size });
+
+    let targetFrame: number | null = null;
+    let seekRequested = false;
+    let renderCount = 0;
+
+    const unsubscribe = player.onRender.subscribe(async () => {
+      if (settled) return;
+
+      if (targetFrame === null) {
+        renderCount++;
+        const duration = player.playback.duration;
+        // Duration may not have settled from recalculation on the very first
+        // render — wait one more tick before trusting it. A genuinely
+        // zero-duration scene still resolves after that, and captures frame 0
+        // instead of hanging until the timeout.
+        if (renderCount < 2 && duration <= 0) return;
+
+        const rawTarget =
+          spec.kind === "seconds"
+            ? Math.round(spec.value * fps)
+            : Math.round(duration * spec.value);
+        targetFrame = Math.max(0, Math.min(rawTarget, duration));
+      }
+
+      if (!seekRequested) {
+        seekRequested = true;
+        player.requestSeek(targetFrame);
+        return;
+      }
+
+      if (player.playback.frame !== targetFrame) return;
+
+      try {
+        await stage.render(
+          player.playback.currentScene,
+          player.playback.previousScene,
+        );
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("2d canvas context unavailable");
+        ctx.drawImage(stage.finalBuffer, 0, 0);
+        const dataUrl = canvas.toDataURL("image/png");
+        finish(() => {
+          unsubscribe();
+          resolve(dataUrl);
+        });
+      } catch (error) {
+        finish(() =>
+          reject(error instanceof Error ? error : new Error(String(error))),
+        );
+      }
+    });
+
+    player.togglePlayback(false);
+  });
+};

@@ -4,7 +4,8 @@
   "version": "0.0.1",
   "scripts": {
     "dev": "astro dev --host",
-    "build": "astro build",
+    "posters": "bun ../plugins/scripts/render-posters.ts .",
+    "build": "MC_POSTERS_REQUIRED=1 bun run posters && astro build",
     "preview": "astro preview",
     "astro": "astro"
   },

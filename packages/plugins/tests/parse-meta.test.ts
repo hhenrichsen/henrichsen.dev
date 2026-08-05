@@ -53,4 +53,28 @@ describe("parseMeta", () => {
       autoplay: true,
     });
   });
+
+  it("parses poster as an integer seconds value", () => {
+    expect(parseMeta("poster=3")).toEqual({ poster: 3 });
+  });
+
+  it("parses poster as a decimal seconds value", () => {
+    expect(parseMeta("poster=1.5")).toEqual({ poster: 1.5 });
+  });
+
+  it("does not set poster when absent", () => {
+    expect(parseMeta('title="Test"')).toEqual({ title: "Test" });
+  });
+
+  it("throws for a non-numeric poster value", () => {
+    expect(() => parseMeta("poster=.")).toThrow(/Invalid poster/);
+  });
+
+  it("throws for a negative poster value", () => {
+    expect(() => parseMeta("poster=-1")).toThrow(/Invalid poster/);
+  });
+
+  it("parses poster=0 as a valid zero-second value", () => {
+    expect(parseMeta("poster=0")).toEqual({ poster: 0 });
+  });
 });

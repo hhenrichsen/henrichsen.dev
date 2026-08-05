@@ -205,11 +205,23 @@ tr {
   box-sizing: border-box;
 }
 
-.motion-canvas-container:not(:has(canvas))::before {
+.motion-canvas-container:not(:has(canvas)):not(:has(.mc-poster))::before {
   content: "";
   display: block;
   width: 100%;
   aspect-ratio: var(--mc-ar, 16 / 9);
+  border-radius: 0.5em;
+}
+
+.mc-poster {
+  display: block;
+  width: 100%;
+  /* The width/height attributes reserve layout, but the attribute height
+     would otherwise win over aspect-ratio (which needs height: auto). */
+  height: auto;
+  aspect-ratio: var(--mc-ar, 16 / 9);
+  object-fit: contain;
+  margin: 0 auto;
   border-radius: 0.5em;
 }
 
