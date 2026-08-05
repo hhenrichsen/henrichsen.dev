@@ -262,6 +262,17 @@ export function createPlayerNode(
 
   const children: MdxJsxFlowElement["children"] = [];
 
+  children.push({
+    type: "mdxJsxFlowElement",
+    name: "button",
+    attributes: [
+      { type: "mdxJsxAttribute", name: "class", value: "mc-activate" },
+      { type: "mdxJsxAttribute", name: "type", value: "button" },
+      { type: "mdxJsxAttribute", name: "aria-label", value: "Play animation" },
+    ],
+    children: [{ type: "text", value: "▶" }],
+  });
+
   if (poster) {
     children.push({
       type: "mdxJsxFlowElement",

@@ -49,10 +49,28 @@ describe("createPlayerNode", () => {
     expect(node.attributes.find((a) => a.name === "data-title")).toBeUndefined();
   });
 
-  it("includes figcaption child when caption is set", () => {
+  it("includes a play button as the first child", () => {
+    const node = createPlayerNode(makeBlock());
+    const button = node.children[0]!;
+    expect(button.type).toBe("mdxJsxFlowElement");
+    if (button.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    expect(button.name).toBe("button");
+    expect(button.attributes.find((a) => a.name === "class")?.value).toBe(
+      "mc-activate",
+    );
+    expect(button.attributes.find((a) => a.name === "type")?.value).toBe(
+      "button",
+    );
+    expect(button.attributes.find((a) => a.name === "aria-label")?.value).toBe(
+      "Play animation",
+    );
+    expect(button.children[0]).toEqual({ type: "text", value: "▶" });
+  });
+
+  it("includes figcaption child after the button when caption is set", () => {
     const node = createPlayerNode(makeBlock({ caption: "Example" }));
-    expect(node.children).toHaveLength(1);
-    const figcaption = node.children[0]!;
+    expect(node.children).toHaveLength(2);
+    const figcaption = node.children[1]!;
     expect(figcaption.type).toBe("mdxJsxFlowElement");
     if (figcaption.type === "mdxJsxFlowElement") {
       expect(figcaption.name).toBe("figcaption");
@@ -63,9 +81,9 @@ describe("createPlayerNode", () => {
     }
   });
 
-  it("omits figcaption when caption is not set", () => {
+  it("only includes the button when caption is not set", () => {
     const node = createPlayerNode(makeBlock());
-    expect(node.children).toHaveLength(0);
+    expect(node.children).toHaveLength(1);
   });
 
   it("includes data-autoplay when autoplay is true", () => {
@@ -89,13 +107,13 @@ describe("createPlayerNode", () => {
     );
   });
 
-  it("adds a poster img as the first child when a poster is passed", () => {
+  it("adds a poster img after the button when a poster is passed", () => {
     const node = createPlayerNode(makeBlock({ caption: "Example" }), {
       src: "/posters/abc123-def456.png",
       width: 800,
       height: 600,
     });
-    const img = node.children[0]!;
+    const img = node.children[1]!;
     expect(img.type).toBe("mdxJsxFlowElement");
     if (img.type !== "mdxJsxFlowElement") throw new Error("expected element");
     expect(img.name).toBe("img");
@@ -108,7 +126,7 @@ describe("createPlayerNode", () => {
     expect(img.attributes.find((a) => a.name === "loading")?.value).toBe("lazy");
     expect(img.attributes.find((a) => a.name === "decoding")?.value).toBe("async");
     // figcaption still follows the poster img.
-    expect(node.children[1]?.type).toBe("mdxJsxFlowElement");
+    expect(node.children[2]?.type).toBe("mdxJsxFlowElement");
   });
 
   it("uses the block title as poster alt text when set", () => {
@@ -117,7 +135,7 @@ describe("createPlayerNode", () => {
       width: 100,
       height: 100,
     });
-    const imgWithTitle = withTitle.children[0]!;
+    const imgWithTitle = withTitle.children[1]!;
     if (imgWithTitle.type !== "mdxJsxFlowElement") throw new Error("expected element");
     expect(imgWithTitle.attributes.find((a) => a.name === "alt")?.value).toBe("My Anim");
   });
@@ -128,7 +146,7 @@ describe("createPlayerNode", () => {
       width: 100,
       height: 100,
     });
-    const img = withCaption.children[0]!;
+    const img = withCaption.children[1]!;
     if (img.type !== "mdxJsxFlowElement") throw new Error("expected element");
     expect(img.attributes.find((a) => a.name === "alt")?.value).toBe("A caption");
   });
@@ -139,7 +157,7 @@ describe("createPlayerNode", () => {
       width: 100,
       height: 100,
     });
-    const img = withNeither.children[0]!;
+    const img = withNeither.children[1]!;
     if (img.type !== "mdxJsxFlowElement") throw new Error("expected element");
     expect(img.attributes.find((a) => a.name === "alt")?.value).toBe("");
   });

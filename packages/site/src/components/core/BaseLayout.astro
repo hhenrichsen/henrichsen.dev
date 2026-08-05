@@ -69,6 +69,11 @@ const img = new URL("/img/" + image, Astro.url).toString();
         .terminal__copy {
           display: none !important;
         }
+        /* No JS: nothing can activate the player, so the poster is the
+           permanent representation and the button would just be dead. */
+        .mc-activate {
+          display: none !important;
+        }
       </style>
     </noscript>
     <CodeFold />
@@ -109,5 +114,31 @@ const img = new URL("/img/" + image, Astro.url).toString();
     }
   });
 
-  import("../../motion-canvas/runtime");
+  // Click-to-activate: the motion-canvas runtime chunk only loads once a
+  // reader actually activates a player, never on page load. A real <button>
+  // gets Enter/Space for free via its native click event.
+  let bound = false;
+  let runtime: Promise<typeof import("../../motion-canvas/runtime")> | null =
+    null;
+
+  async function activateMotionCanvas(container: HTMLElement) {
+    if (container.dataset.motionCanvasInitialized) return;
+    if (container.dataset.motionCanvasActivating) return;
+    container.dataset.motionCanvasActivating = "true";
+    runtime ??= import("../../motion-canvas/runtime");
+    await (await runtime).activateContainer(container);
+    delete container.dataset.motionCanvasActivating;
+  }
+
+  function initMotionCanvasActivator() {
+    if (bound) return;
+    bound = true;
+    document.addEventListener("click", (e) => {
+      if (!(e.target instanceof Element)) return;
+      const container = e.target.closest<HTMLElement>("[data-motion-canvas]");
+      if (container) activateMotionCanvas(container);
+    });
+  }
+
+  document.addEventListener("astro:page-load", initMotionCanvasActivator);
 </script>

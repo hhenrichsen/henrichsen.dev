@@ -1,14 +1,30 @@
 ---
-import Search from "astro-pagefind/components/Search";
+import { join } from "node:path/posix";
 import BaseLayout from "../components/core/BaseLayout.astro";
+
+const bundlePath = join(import.meta.env.BASE_URL, "pagefind/");
+const uiOptions = { showImages: false };
 ---
 
 <BaseLayout title="Search">
-  <Search
+  <div
     id="search"
-    className="pagefind-ui"
-    uiOptions={{ showImages: false }}
-  />
+    class="pagefind-ui search-shell"
+    data-pagefind-mount
+    data-bundle-path={bundlePath}
+    data-ui-options={JSON.stringify(uiOptions)}
+  >
+    <input
+      type="text"
+      class="search-shell__input"
+      placeholder="Search..."
+      aria-label="Search"
+      autocomplete="off"
+    />
+  </div>
+  <noscript>
+    <p>Search requires JavaScript.</p>
+  </noscript>
 </BaseLayout>
 
 <style>
@@ -19,4 +35,79 @@ import BaseLayout from "../components/core/BaseLayout.astro";
   .pagefind-ui {
     width: 100%;
   }
+  .search-shell__input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.6rem 0.8rem;
+    font-size: 1rem;
+    font-family: inherit;
+    color: var(--text);
+    background-color: var(--base);
+    border: 1px solid var(--surface);
+    border-radius: 0.375rem;
+  }
 </style>
+
+<script>
+  type PagefindUIModule = {
+    PagefindUI: new (options: Record<string, unknown>) => { destroy(): void };
+  };
+
+  // Click-to-activate: the pagefind UI bundle (and its CSS) only loads once a
+  // reader actually focuses or clicks the search shell, never on page load.
+  let bound = false;
+  let activeInstance: { destroy(): void } | null = null;
+
+  async function activateSearch(mount: HTMLElement) {
+    if (mount.dataset.pagefindActivated) return;
+    mount.dataset.pagefindActivated = "true";
+    // `?url` (typed generically by astro/client.d.ts) gives back a hashed
+    // asset URL instead of the file's contents, so linking it as a
+    // stylesheet can wait for activation same as the JS below — a bare
+    // `.css` specifier would have Vite eagerly inject the `<link>` on any
+    // page that reaches it through a dynamic import, defeating the point.
+    const [pagefindModule, { default: cssUrl }] = await Promise.all([
+      // @ts-expect-error @pagefind/default-ui ships no type declarations
+      import("@pagefind/default-ui") as Promise<PagefindUIModule>,
+      import("@pagefind/default-ui/css/ui.css?url"),
+    ]);
+    const { PagefindUI } = pagefindModule;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = cssUrl;
+    document.head.appendChild(link);
+    mount.innerHTML = "";
+    const opts = JSON.parse(mount.dataset.uiOptions ?? "{}") as Record<
+      string,
+      unknown
+    >;
+    activeInstance = new PagefindUI({
+      ...opts,
+      element: mount,
+      bundlePath: mount.dataset.bundlePath,
+      autofocus: true,
+    });
+  }
+
+  function initSearchActivator() {
+    if (bound) return;
+    bound = true;
+    document.addEventListener("focusin", (e) => {
+      if (!(e.target instanceof Element)) return;
+      const mount = e.target.closest<HTMLElement>("[data-pagefind-mount]");
+      if (mount) activateSearch(mount);
+    });
+    document.addEventListener("click", (e) => {
+      if (!(e.target instanceof Element)) return;
+      const mount = e.target.closest<HTMLElement>("[data-pagefind-mount]");
+      if (mount) activateSearch(mount);
+    });
+  }
+
+  document.addEventListener("astro:before-swap", () => {
+    activeInstance?.destroy();
+    activeInstance = null;
+  });
+
+  document.addEventListener("astro:page-load", initSearchActivator);
+</script>

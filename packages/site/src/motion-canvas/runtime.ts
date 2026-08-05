@@ -55,6 +55,10 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
   const hash = container.dataset.motionCanvas;
   if (!hash) return false;
 
+  // The activate button represents pre-activation state only — remove it as
+  // soon as activation starts, regardless of how initialization turns out.
+  container.querySelector(".mc-activate")?.remove();
+
   const { getAnimation } = await import("virtual:motion-canvas-registry");
   const animationData = await getAnimation(hash);
   if (!animationData?.scene) return false;
@@ -274,6 +278,11 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
     return false;
   }
 
+  // Activation is the play action: a click/keypress reached this point on
+  // intent, so non-slide scenes start regardless of the `autoplay` meta or
+  // prefers-reduced-motion (a no-op on slide scenes, which have no player).
+  presenter.togglePlayback(true);
+
   // start() resolving is itself evidence the scene is running even if
   // onRender hasn't fired yet (e.g. a paused, non-autoplay scene).
   revealCanvas();
@@ -286,17 +295,33 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
   return true;
 }
 
-async function initAll(): Promise<void> {
-  const containers = document.querySelectorAll<HTMLElement>(
-    "[data-motion-canvas]",
-  );
-  for (const container of containers) {
-    if (container.dataset.motionCanvasInitialized) continue;
-    const success = await initializeContainer(container);
-    if (success) {
-      container.dataset.motionCanvasInitialized = "true";
-    }
+let setupDone = false;
+
+function ensureSetup(): void {
+  if (setupDone) return;
+  setupDone = true;
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
+  document.addEventListener("astro:before-swap", () => {
+    preserveMotionCanvasFrame();
+    disposeAll();
+  });
+  document.addEventListener("astro:page-load", restoreMotionCanvasFrame);
+}
+
+// Initializes exactly one container, on user activation. Previously-activated
+// containers don't survive a view-transition swap (new DOM), and they're not
+// reactivated automatically — they come back as facades (poster + button).
+export async function activateContainer(container: HTMLElement): Promise<boolean> {
+  ensureSetup();
+  if (container.dataset.motionCanvasInitialized) return false;
+  const success = await initializeContainer(container);
+  if (success) {
+    container.dataset.motionCanvasInitialized = "true";
   }
+  return success;
 }
 
 function disposeAll(): void {
@@ -317,20 +342,3 @@ const themeObserver = new MutationObserver(() => {
     instance.presenter.updateColors(colors);
   }
 });
-
-themeObserver.observe(document.documentElement, {
-  attributes: true,
-  attributeFilter: ["class"],
-});
-
-document.addEventListener("astro:before-swap", () => {
-  preserveMotionCanvasFrame();
-  disposeAll();
-});
-
-document.addEventListener("astro:page-load", () => {
-  restoreMotionCanvasFrame();
-  initAll();
-});
-
-initAll();

@@ -197,12 +197,49 @@ tr {
 }
 
 .motion-canvas-container {
+  position: relative;
   background-color: var(--mantle);
   margin: 1em 0;
   border-radius: 1em;
   padding: 1em;
   width: 100%;
   box-sizing: border-box;
+}
+
+.mc-activate {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  border-radius: 50%;
+  background-color: rgb(var(--text-rgb) / 0.2);
+  color: var(--text);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(2px);
+  transition:
+    background-color 0.15s,
+    transform 0.15s;
+}
+
+.mc-activate:hover {
+  background-color: rgb(var(--text-rgb) / 0.3);
+  transform: translate(-50%, -50%) scale(1.05);
+}
+
+.mc-activate:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
 }
 
 .motion-canvas-container:not(:has(canvas)):not(:has(.mc-poster))::before {
