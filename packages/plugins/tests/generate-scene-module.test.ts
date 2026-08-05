@@ -38,15 +38,15 @@ describe("generateSceneModule", () => {
   it("preserves non-color imports", () => {
     const result = generateSceneModule(
       makeBlock({
-        code: 'import { makeScene2D } from "@motion-canvas/2d";\nimport { getColors } from "../colors";',
+        code: 'import { makeScene2D } from "@canvas-commons/2d";\nimport { getColors } from "../colors";',
       }),
     );
-    expect(result).toContain('from "@motion-canvas/2d"');
+    expect(result).toContain('from "@canvas-commons/2d"');
     expect(result).toContain('from "virtual:motion-canvas-colors"');
   });
 
   it("preserves code that has no color imports", () => {
-    const code = 'import { Rect } from "@motion-canvas/2d";\nexport default 1;';
+    const code = 'import { Rect } from "@canvas-commons/2d";\nexport default 1;';
     const result = generateSceneModule(makeBlock({ code }));
     expect(result).toContain(code);
   });

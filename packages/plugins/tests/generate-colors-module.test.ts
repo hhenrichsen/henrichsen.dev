@@ -13,9 +13,9 @@ describe("generateColorsModule", () => {
     }
   });
 
-  it("imports from @motion-canvas/core", () => {
+  it("imports from @canvas-commons/core", () => {
     const code = generateColorsModule(SITE_COLORS);
-    expect(code).toContain("@motion-canvas/core");
+    expect(code).toContain("@canvas-commons/core");
     expect(code).toContain("Color");
     expect(code).toContain("createSignal");
     expect(code).toContain("useScene");
@@ -50,8 +50,8 @@ describe("generateColorConfigModule", () => {
     }
   });
 
-  it("does not import from @motion-canvas/core", () => {
+  it("does not import from @canvas-commons/core", () => {
     const code = generateColorConfigModule(SITE_COLORS);
-    expect(code).not.toContain("@motion-canvas/core");
+    expect(code).not.toContain("@canvas-commons/core");
   });
 });

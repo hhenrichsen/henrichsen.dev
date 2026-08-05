@@ -25,7 +25,7 @@ describe("validateCompiledOutput", () => {
 
   it("passes on normal code with no yield", () => {
     const code = `
-      import { jsx } from "@motion-canvas/2d/lib/jsx-runtime";
+      import { jsx } from "@canvas-commons/2d/jsx-runtime";
       const rect = jsx("rect", {});
     `;
     expect(() => validateCompiledOutput(code, makeBlock())).not.toThrow();

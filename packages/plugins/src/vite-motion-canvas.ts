@@ -66,6 +66,7 @@ export function getAllHashes() { return []; }
     autoplay: ${block.autoplay ?? false},
     width: ${block.width ?? 0},
     height: ${block.height ?? 0},
+    hasSlides: ${block.hasSlides ?? false},
   }]`,
     )
     .join(",\n");
@@ -87,6 +88,7 @@ export async function getAnimation(hash) {
     autoplay: entry.autoplay,
     width: entry.width,
     height: entry.height,
+    hasSlides: entry.hasSlides,
   };
 }
 
@@ -113,7 +115,7 @@ export function generateColorsModule(colors: ColorConfig[]): string {
     .join(",\n");
 
   return `
-import { Color, createSignal, useScene } from "@motion-canvas/core";
+import { Color, createSignal, useScene } from "@canvas-commons/core";
 
 export const defaultColors = {
 ${defaultColorsObj}
@@ -214,11 +216,11 @@ export async function compileScene(
   const result = await transformWithEsbuild(sceneCode, fakePath, {
     loader: "tsx",
     jsx: "automatic",
-    jsxImportSource: "@motion-canvas/2d/lib",
+    jsxImportSource: "@canvas-commons/2d",
     tsconfigRaw: {
       compilerOptions: {
         jsx: "react-jsx",
-        jsxImportSource: "@motion-canvas/2d/lib",
+        jsxImportSource: "@canvas-commons/2d",
       },
     },
   });

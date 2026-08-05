@@ -1,5 +1,6 @@
 import "./slide-controls";
 import { MotionCanvasPresenter } from "./presenter";
+import type { Segment } from "./presenter";
 import { colorConfig } from "virtual:motion-canvas-color-config";
 import type { McSlideControls } from "./slide-controls";
 
@@ -77,15 +78,19 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
     await presenter.initializeWithScene(
       animationData.scene,
       canvas,
-      { fps: 60, width, height },
+      {
+        fps: 60,
+        width,
+        height,
+        hasSlides: animationData.hasSlides,
+        variables: getCurrentColors(),
+      },
       hash,
     );
   } catch (error) {
     console.error("[motion-canvas] Failed to initialize:", hash, error);
     return false;
   }
-
-  presenter.updateColors(getCurrentColors());
 
   const instance: AnimationInstance = { container, presenter };
 
@@ -95,7 +100,11 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
     ) as McSlideControls;
     container.appendChild(controls);
 
-    const segments = presenter.getSegments();
+    // hasSlides is known up front (compile-time detection), but segment
+    // timings only exist after the Presenter's first recalculation, which
+    // happens inside start(). The controls appear immediately; the segment
+    // bar populates once onSegmentsAvailable fires.
+    let segments: Segment[] = [];
     let pendingAdvance = false;
 
     const unsubscribeFrame = presenter.onRender(() => {
@@ -112,45 +121,77 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
       controls.setWaiting(pendingAdvance ? activeIdx + 1 : -1);
     });
 
-    controls.configure(
-      segments.map((s) => ({ slideName: s.slideName })),
-      (targetIndex: number, currentIndex: number) => {
-        const seg = segments[targetIndex];
-        if (!seg) return;
+    const unsubscribeSegments = presenter.onSegmentsAvailable(
+      (availableSegments) => {
+        segments = availableSegments;
+        controls.configure(
+          segments.map((s) => ({ slideName: s.slideName })),
+          (targetIndex: number, currentIndex: number) => {
+            const seg = segments[targetIndex];
+            if (!seg) return;
 
-        if (targetIndex === currentIndex + 1) {
-          if (presenter.isWaiting()) {
-            presenter.resumeSlide();
-          } else if (pendingAdvance) {
-            pendingAdvance = false;
-            const targetSeg = segments[targetIndex];
-            if (targetSeg?.slideId) {
-              presenter.seekToSlide(targetSeg.slideId).then(() => {
+            if (targetIndex === currentIndex + 1) {
+              if (presenter.isWaiting()) {
                 presenter.resumeSlide();
-                controls.setActive(targetIndex);
-              });
+              } else if (pendingAdvance) {
+                pendingAdvance = false;
+                const targetSeg = segments[targetIndex];
+                if (targetSeg?.slideId) {
+                  presenter
+                    .seekToSlide(targetSeg.slideId)
+                    .then(() => {
+                      presenter.resumeSlide();
+                      controls.setActive(targetIndex);
+                    })
+                    .catch((error: unknown) => {
+                      console.error(
+                        "[motion-canvas] Failed to seek to slide:",
+                        error,
+                      );
+                    });
+                }
+              } else {
+                pendingAdvance = true;
+              }
+              return;
             }
-          } else {
-            pendingAdvance = true;
-          }
-          return;
-        }
 
-        if (!seg.slideId) {
-          presenter.seekToBeginning().then(() => {
-            controls.setActive(targetIndex);
-          });
-        } else {
-          presenter.seekToSlide(seg.slideId).then(() => {
-            presenter.resumeSlide();
-            controls.setActive(targetIndex);
-          });
-        }
+            if (!seg.slideId) {
+              presenter
+                .seekToBeginning()
+                .then(() => {
+                  controls.setActive(targetIndex);
+                })
+                .catch((error: unknown) => {
+                  console.error(
+                    "[motion-canvas] Failed to seek to beginning:",
+                    error,
+                  );
+                });
+            } else {
+              presenter
+                .seekToSlide(seg.slideId)
+                .then(() => {
+                  presenter.resumeSlide();
+                  controls.setActive(targetIndex);
+                })
+                .catch((error: unknown) => {
+                  console.error(
+                    "[motion-canvas] Failed to seek to slide:",
+                    error,
+                  );
+                });
+            }
+          },
+        );
       },
     );
 
     instance.controls = controls;
-    instance.unsubscribeRender = unsubscribeFrame;
+    instance.unsubscribeRender = () => {
+      unsubscribeFrame();
+      unsubscribeSegments();
+    };
   }
 
   if (existingCaption) {
@@ -159,6 +200,9 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
 
   await presenter.start();
   instances.push(instance);
+  if (import.meta.env.DEV) {
+    (window as unknown as { __mcInstances?: AnimationInstance[] }).__mcInstances = instances;
+  }
   return true;
 }
 

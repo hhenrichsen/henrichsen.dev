@@ -13,6 +13,7 @@ export {
   createPlayerNode,
   generateHash,
   getBlockLanguage,
+  detectSlideUsage,
 } from "./remark-motion-canvas";
 export type { MotionCanvasOptions, ParsedMeta } from "./remark-motion-canvas";
 

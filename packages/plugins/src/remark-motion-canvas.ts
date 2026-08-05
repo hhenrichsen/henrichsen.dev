@@ -42,6 +42,19 @@ export function generateHash(content: string): string {
   return createHash("sha256").update(content).digest("hex").slice(0, 16);
 }
 
+// Strips block/line comments and string/template literals so a plain regex
+// can check for an actual beginSlide() call without matching the word inside
+// a comment or a string. Not a real parser — good enough for detecting
+// intent in scene source, not for validating syntax.
+const STRIP_COMMENTS_AND_STRINGS =
+  /\/\*[\s\S]*?\*\/|\/\/.*$|`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/gm;
+const BEGIN_SLIDE_CALL = /\bbeginSlide\s*\(/;
+
+export function detectSlideUsage(code: string): boolean {
+  const stripped = code.replace(STRIP_COMMENTS_AND_STRINGS, "");
+  return BEGIN_SLIDE_CALL.test(stripped);
+}
+
 export function parseMeta(meta: string | null | undefined): ParsedMeta {
   if (!meta) return {};
 
@@ -217,6 +230,7 @@ export const remarkMotionCanvas: Plugin<[MotionCanvasOptions?], Root> = (
         width: metaOptions.width,
         height: metaOptions.height,
         sourceFile: file.path,
+        hasSlides: detectSlideUsage(code),
       };
 
       extractedBlocks.push(block);

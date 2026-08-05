@@ -1,21 +1,23 @@
 import {
-  PlaybackManager,
-  PlaybackState,
-  PlaybackStatus,
-  SharedWebGLContext,
+  Player,
+  Presenter as ScenePresenter,
   Stage,
+  ProjectMetadata,
+  createSettingsMetadata,
   Logger,
-  ValueDispatcher,
-  Vector2,
   LogLevel,
+  Vector2,
+  ValueDispatcher,
   createSceneMetadata,
-} from "@motion-canvas/core";
+} from "@canvas-commons/core";
 import type {
+  Project,
   SceneDescription,
   FullSceneDescription,
   LogPayload,
-} from "@motion-canvas/core";
-import { ReadOnlyTimeEvents } from "@motion-canvas/core/lib/scenes/timeEvents";
+  Versions,
+  Slide,
+} from "@canvas-commons/core";
 
 export interface Segment {
   start: number;
@@ -29,35 +31,122 @@ export interface PresenterSettings {
   width?: number;
   height?: number;
   background?: string | null;
+  hasSlides?: boolean;
+  variables?: Record<string, unknown>;
 }
 
-const DEFAULT_SETTINGS: Required<PresenterSettings> = {
+const DEFAULT_SETTINGS: Required<
+  Omit<PresenterSettings, "variables">
+> & { variables: Record<string, unknown> } = {
   fps: 30,
   width: 1920,
   height: 1080,
   background: null,
+  hasSlides: false,
+  variables: {},
 };
 
-const FPS_HEADROOM = 5;
+const VERSIONS: Versions = {
+  core: "0.3.1",
+  two: "0.3.1",
+  ui: null,
+  vitePlugin: null,
+};
+
+const ENGINE_EVENT_TIMEOUT_MS = 5000;
+
+function buildProject(
+  scene: SceneDescription,
+  name: string,
+  logger: Logger,
+  variables: Record<string, unknown>,
+): Project {
+  // makeScene2D() only returns a SceneDescription; Player/Presenter fill in
+  // the remaining runtime fields (size, playback, logger, ...) before
+  // instantiating the scene. onReplaced is the exception: Presenter reads
+  // scene config through `description.onReplaced.current`, so the dispatcher
+  // must exist up front (Player merely optional-chains a subscription to it).
+  // name is likewise required on FullSceneDescription: Slides.toId() uses
+  // `${scene.name}:${slideName}`, so a missing name produces "undefined:*"
+  // slide ids.
+  const fullScene = scene as unknown as FullSceneDescription;
+  fullScene.onReplaced = new ValueDispatcher(fullScene);
+  fullScene.name = name;
+  const project = {
+    name,
+    scenes: [fullScene],
+    plugins: [],
+    logger,
+    meta: undefined as unknown as ProjectMetadata,
+    settings: createSettingsMetadata(),
+    versions: VERSIONS,
+    experimentalFeatures: true,
+    variables,
+  } satisfies Project;
+  // ProjectMetadata's constructor takes the owning project, so it can only be
+  // built after the rest of the project exists.
+  project.meta = new ProjectMetadata(project);
+  return project;
+}
+
+// Awaits `promise`, but rejects early if the logger reports an error or the
+// timeout elapses. Player/Presenter catch recalculation and run-loop errors
+// internally and never fire their success events afterwards, so a bare await
+// on those events would otherwise hang forever on a broken scene.
+function raceWithTimeout<T>(
+  promise: Promise<T>,
+  logger: Logger,
+  timeoutMs = ENGINE_EVENT_TIMEOUT_MS,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const finish = (run: () => void): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      unsubscribeError();
+      run();
+    };
+    const timer = setTimeout(() => {
+      finish(() =>
+        reject(new Error("Timed out waiting for motion canvas engine event")),
+      );
+    }, timeoutMs);
+    const unsubscribeError = logger.onLogged.subscribe(
+      (payload: LogPayload) => {
+        if (payload.level === LogLevel.Error) {
+          finish(() => reject(new Error(payload.message)));
+        }
+      },
+    );
+    promise.then(
+      (value) => finish(() => resolve(value)),
+      (error: unknown) =>
+        finish(() =>
+          reject(error instanceof Error ? error : new Error(String(error))),
+        ),
+    );
+  });
+}
 
 export class MotionCanvasPresenter {
-  private playback: PlaybackManager | null = null;
-  private status: PlaybackStatus | null = null;
+  private player: Player | null = null;
+  private scenePresenter: ScenePresenter | null = null;
   private stage: Stage | null = null;
-  private sharedWebGLContext: SharedWebGLContext | null = null;
   private logger: Logger | null = null;
   private canvas: HTMLCanvasElement | null = null;
-  private settings: Required<PresenterSettings>;
+  private settings: typeof DEFAULT_SETTINGS;
 
   private isInitialized = false;
-  private renderLoopId: number | null = null;
-  private isRendering = false;
   private hasSlides = false;
-  private isPresentationMode = false;
-  private lastRenderTime = 0;
-  private isSeeking = false;
+  private slides: Slide[] = [];
+  private duration = 0;
+  private segmentsReady = false;
+  private segmentsCallbacks: Array<(segments: Segment[]) => void> = [];
   private renderCallbacks: Array<() => void> = [];
-  private abortController: AbortController | null = null;
+  private pollLoopId: number | null = null;
+  private unsubscribePlayerRender: (() => void) | null = null;
+  private unsubscribeSlidesChanged: (() => void) | null = null;
 
   constructor() {
     this.settings = { ...DEFAULT_SETTINGS };
@@ -72,7 +161,12 @@ export class MotionCanvasPresenter {
     if (this.isInitialized) return;
 
     this.canvas = canvas;
-    this.settings = { ...DEFAULT_SETTINGS, ...settings };
+    this.settings = {
+      ...DEFAULT_SETTINGS,
+      ...settings,
+      variables: settings.variables ?? DEFAULT_SETTINGS.variables,
+    };
+    this.hasSlides = this.settings.hasSlides;
 
     this.logger = new Logger();
     this.logger.onLogged.subscribe((payload: LogPayload) => {
@@ -80,209 +174,200 @@ export class MotionCanvasPresenter {
         console.error(
           "[MotionCanvasPresenter] Runtime error:",
           payload.message,
+          payload.stack ?? "",
         );
       }
     });
 
-    this.playback = new PlaybackManager();
-    this.status = new PlaybackStatus(this.playback);
-    this.sharedWebGLContext = new SharedWebGLContext(this.logger);
-
-    const size = new Vector2(this.settings.width, this.settings.height);
     const name =
       sceneId || `scene-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
-    const meta = sceneDescription.meta?.clone() ?? createSceneMetadata();
-
-    const fullDescription: FullSceneDescription = {
-      ...sceneDescription,
+    const meta = sceneDescription.meta ?? createSceneMetadata();
+    const project = buildProject(
+      { ...sceneDescription, meta },
       name,
-      meta,
-      size,
-      resolutionScale: 1,
-      playback: this.status,
-      logger: this.logger,
-      onReplaced: new ValueDispatcher<FullSceneDescription>(
-        {} as FullSceneDescription,
-      ),
-      timeEventsClass: ReadOnlyTimeEvents,
-      sharedWebGLContext: this.sharedWebGLContext,
-      experimentalFeatures: true,
-    };
+      this.logger,
+      this.settings.variables,
+    );
 
-    fullDescription.onReplaced.current = fullDescription;
+    const size = new Vector2(this.settings.width, this.settings.height);
 
-    const scene = new sceneDescription.klass(fullDescription);
-    this.playback.setup([scene]);
+    if (this.hasSlides) {
+      // Presenter is the fork's only public class that sets
+      // PlaybackState.Presenting, which is what makes beginSlide()'s
+      // wait-for-resume gate engage. Player plays straight through slides
+      // instead, so slide scenes must use Presenter, never Player.
+      this.scenePresenter = new ScenePresenter(project);
+      // Segment timings only exist once the Presenter has recalculated,
+      // which happens inside present() — there is no synchronous snapshot to
+      // read before start(). onSlidesChanged fires once, right after that
+      // recalculation, with the project's own duration already populated.
+      this.unsubscribeSlidesChanged = this.scenePresenter.onSlidesChanged.subscribe(
+        (slides) => {
+          this.slides = slides;
+          this.duration = this.scenePresenter?.playback.duration ?? 0;
+          this.segmentsReady = true;
+          const segments = this.getSegments();
+          for (const cb of this.segmentsCallbacks) cb(segments);
+        },
+        false,
+      );
+    } else {
+      this.player = new Player(project, {
+        size,
+        fps: this.settings.fps,
+      });
+      this.player.toggleLoop(true);
+      this.unsubscribePlayerRender = this.player.onRender.subscribe(() =>
+        this.blitPlayerFrame(),
+      );
+    }
 
-    this.stage = new Stage();
-    this.stage.configure({ size });
-
-    this.playback.fps = this.settings.fps;
-
-    await this.recalculate();
-
-    this.hasSlides = this.playback.slides.length > 0;
     this.isInitialized = true;
   }
 
-  private async recalculate(): Promise<void> {
-    if (!this.playback) return;
-
-    this.playback.state = PlaybackState.Playing;
-    await this.playback.recalculate();
-    this.playback.state = PlaybackState.Presenting;
-    await this.playback.reset();
+  private blitToCanvas(source: HTMLCanvasElement): void {
+    if (!this.canvas) return;
+    const ctx = this.canvas.getContext("2d");
+    if (!ctx) return;
+    this.canvas.width = source.width;
+    this.canvas.height = source.height;
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.drawImage(source, 0, 0);
   }
 
-  private startRenderLoop(): void {
-    if (this.renderLoopId !== null) return;
-
-    this.abortController = new AbortController();
-    const targetFrameTime = 1000 / (this.settings.fps + FPS_HEADROOM);
-
-    const loop = async (time: number): Promise<void> => {
-      if (this.abortController?.signal.aborted) return;
-
-      if (!this.isRendering && time - this.lastRenderTime >= targetFrameTime) {
-        this.lastRenderTime = time;
-        this.isRendering = true;
-        await this.renderFrame();
-      }
-      this.renderLoopId = requestAnimationFrame(loop);
-    };
-
-    this.renderLoopId = requestAnimationFrame(loop);
-  }
-
-  private async renderFrame(): Promise<void> {
-    if (!this.playback || !this.stage || !this.canvas) return;
-
+  private async blitPlayerFrame(): Promise<void> {
+    if (!this.player || !this.canvas) return;
+    if (!this.stage) {
+      this.stage = new Stage();
+      this.stage.configure({
+        size: new Vector2(this.settings.width, this.settings.height),
+      });
+    }
     try {
-      if (this.isPresentationMode && !this.isSeeking) {
-        this.playback.state = PlaybackState.Presenting;
-        await this.playback.progress();
-      } else if (!this.isPresentationMode && !this.isSeeking) {
-        if (this.playback.finished) {
-          await this.playback.reset();
-          this.playback.finished = false;
-        }
-        this.playback.state = PlaybackState.Playing;
-        await this.playback.progress();
-      }
-
-      for (const cb of this.renderCallbacks) {
-        cb();
-      }
-
       await this.stage.render(
-        this.playback.currentScene,
-        this.playback.previousScene,
+        this.player.playback.currentScene,
+        this.player.playback.previousScene,
       );
-
-      if (this.stage.finalBuffer) {
-        const ctx = this.canvas.getContext("2d");
-        if (ctx) {
-          this.canvas.width = this.stage.finalBuffer.width;
-          this.canvas.height = this.stage.finalBuffer.height;
-          ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-          ctx.drawImage(this.stage.finalBuffer, 0, 0);
-        }
-      }
-    } catch (error: unknown) {
+      this.blitToCanvas(this.stage.finalBuffer);
+    } catch (error) {
       console.error("[MotionCanvasPresenter] Render error:", error);
-    } finally {
-      this.isRendering = false;
     }
   }
 
-  private stopRenderLoop(): void {
-    this.abortController?.abort();
-    this.abortController = null;
-    if (this.renderLoopId !== null) {
-      cancelAnimationFrame(this.renderLoopId);
-      this.renderLoopId = null;
+  private blitPresenterFrame(): void {
+    if (!this.scenePresenter || !this.canvas) return;
+    this.blitToCanvas(this.scenePresenter.stage.finalBuffer);
+    for (const cb of this.renderCallbacks) {
+      cb();
+    }
+  }
+
+  private startPollLoop(tick: () => void): void {
+    if (this.pollLoopId !== null) return;
+    const loop = (): void => {
+      tick();
+      this.pollLoopId = requestAnimationFrame(loop);
+    };
+    this.pollLoopId = requestAnimationFrame(loop);
+  }
+
+  private stopPollLoop(): void {
+    if (this.pollLoopId !== null) {
+      cancelAnimationFrame(this.pollLoopId);
+      this.pollLoopId = null;
     }
   }
 
   async start(): Promise<void> {
-    if (!this.playback) return;
+    if (this.player) {
+      this.player.togglePlayback(true);
+      return;
+    }
 
-    if (this.hasSlides) {
-      this.isPresentationMode = true;
-      this.playback.state = PlaybackState.Presenting;
-      await this.playback.reset();
-      this.startRenderLoop();
-    } else {
-      this.isPresentationMode = false;
-      this.playback.state = PlaybackState.Playing;
-      await this.playback.reset();
-      this.startRenderLoop();
+    if (this.scenePresenter) {
+      const size = new Vector2(this.settings.width, this.settings.height);
+      // Presenter has no paused state to defer into; presenting begins as
+      // soon as present() is called.
+      void this.scenePresenter.present({
+        name: "presentation",
+        fps: this.settings.fps,
+        slide: null,
+        size,
+        resolutionScale: 1,
+        colorSpace: "srgb",
+        background: this.settings.background,
+      });
+      this.startPollLoop(() => this.blitPresenterFrame());
     }
   }
 
   stop(): void {
-    this.isPresentationMode = false;
-    this.stopRenderLoop();
+    this.stopPollLoop();
+    this.scenePresenter?.abort();
+    if (this.player) {
+      this.player.togglePlayback(false);
+    }
   }
 
   resumeSlide(): void {
-    if (!this.playback) return;
-
-    const scene = this.playback.currentScene;
-    if (scene?.slides) {
-      scene.slides.resume();
-    }
+    this.scenePresenter?.resume();
   }
 
   async seekToBeginning(): Promise<void> {
-    if (!this.playback) return;
-
-    this.isSeeking = true;
-    try {
-      this.playback.state = PlaybackState.Paused;
-      await this.playback.reset();
-    } finally {
-      if (this.isPresentationMode) {
-        this.playback.state = PlaybackState.Presenting;
-      }
-      this.isSeeking = false;
-    }
+    if (!this.scenePresenter) return;
+    // The Presenter run loop is a continuous rAF loop (loop() ends by
+    // re-requesting itself even when playback is finished), so playback state
+    // reset here is consumed on the next iteration. The published package has
+    // no request-shaped reset yet — the fork's source gained requestReset()
+    // after the 0.3.1 release; switch to it once published.
+    await this.scenePresenter.playback.reset();
   }
 
   async seekToSlide(slideId: string): Promise<void> {
-    if (!this.playback) return;
+    if (!this.scenePresenter || !this.logger) return;
+    const presenter = this.scenePresenter;
+    const logger = this.logger;
 
-    this.isSeeking = true;
-    try {
-      this.playback.state = PlaybackState.Playing;
-      await this.playback.goTo(slideId);
-    } finally {
-      if (this.isPresentationMode) {
-        this.playback.state = PlaybackState.Presenting;
-      }
-      this.isSeeking = false;
-    }
+    if (this.getCurrentSlideId() === slideId) return;
+
+    presenter.requestSlide(slideId);
+    // requestSlide() only queues the request; Presenter's loop() consumes it
+    // asynchronously (and consumes any queued resume() before it, in the
+    // same tick). Resolving on request instead of arrival is what let
+    // resumeSlide() land on the still-current slide instead of the target
+    // one. Wait for the onInfoChanged dispatch that actually reflects the
+    // requested slide as current.
+    await raceWithTimeout(
+      new Promise<void>((resolve) => {
+        const unsubscribe = presenter.onInfoChanged.subscribe((info) => {
+          if (info.currentSlideId === slideId) {
+            unsubscribe();
+            resolve();
+          }
+        }, false);
+      }),
+      logger,
+    );
   }
 
   getSlides(): string[] {
-    if (!this.playback) return [];
-    return this.playback.slides.map((s) => s.id);
+    if (!this.scenePresenter) return [];
+    return this.scenePresenter.playback.slides.map((s) => s.id);
   }
 
   getCurrentSlideId(): string | null {
-    if (!this.playback) return null;
-    return this.playback.currentScene?.slides?.getCurrent()?.id ?? null;
+    if (!this.scenePresenter) return null;
+    return this.scenePresenter.playback.currentScene?.slides?.getCurrent()?.id ?? null;
   }
 
   isWaiting(): boolean {
-    if (!this.playback) return false;
-    return this.playback.currentScene?.slides?.isWaiting() ?? false;
+    if (!this.scenePresenter) return false;
+    return this.scenePresenter.playback.currentScene?.slides?.isWaiting() ?? false;
   }
 
   getCurrentSlideIndex(): number {
-    if (!this.playback) return 0;
-    const { frame, slides } = this.playback;
+    if (!this.scenePresenter) return 0;
+    const { frame, slides } = this.scenePresenter.playback;
     for (let i = slides.length - 1; i >= 0; i--) {
       const slideFrame = slides[i].time * this.settings.fps;
       if (frame >= slideFrame) {
@@ -293,10 +378,10 @@ export class MotionCanvasPresenter {
   }
 
   getSlideTimings(): { id: string; startFrame: number; duration: number }[] {
-    if (!this.playback) return [];
-    const slides = this.playback.slides;
+    if (!this.segmentsReady) return [];
+    const slides = this.slides;
     const fps = this.settings.fps;
-    const totalDurationFrames = this.playback.duration;
+    const totalDurationFrames = this.duration;
 
     return slides.map((slide, i) => {
       const startFrame = Math.round(slide.time * fps);
@@ -321,11 +406,24 @@ export class MotionCanvasPresenter {
     };
   }
 
+  // Fires once segment timings become available (after the Presenter's
+  // first recalculation), and immediately if they already are by the time of
+  // subscription. Callers configure <mc-slide-controls> in this callback
+  // instead of reading getSegments() synchronously after initialization.
+  onSegmentsAvailable(callback: (segments: Segment[]) => void): () => void {
+    this.segmentsCallbacks.push(callback);
+    if (this.segmentsReady) callback(this.getSegments());
+    return () => {
+      const idx = this.segmentsCallbacks.indexOf(callback);
+      if (idx >= 0) this.segmentsCallbacks.splice(idx, 1);
+    };
+  }
+
   getSegments(): Segment[] {
-    if (!this.playback) return [];
-    const slides = this.playback.slides;
+    if (!this.segmentsReady) return [];
+    const slides = this.slides;
     const fps = this.settings.fps;
-    const totalDuration = this.playback.duration;
+    const totalDuration = this.duration;
     const segments: Segment[] = [];
     for (let i = 0; i <= slides.length; i++) {
       const start = i === 0 ? 0 : Math.round(slides[i - 1].time * fps);
@@ -339,11 +437,17 @@ export class MotionCanvasPresenter {
   }
 
   get currentFrame(): number {
-    return this.playback?.frame ?? 0;
+    return (
+      this.player?.playback.frame ?? this.scenePresenter?.playback.frame ?? 0
+    );
   }
 
   get totalFrames(): number {
-    return this.playback?.duration ?? 0;
+    return (
+      this.player?.playback.duration ??
+      this.scenePresenter?.playback.duration ??
+      0
+    );
   }
 
   get fps(): number {
@@ -359,23 +463,33 @@ export class MotionCanvasPresenter {
   }
 
   updateColors(colors: Record<string, string>): void {
-    if (!this.playback) return;
+    const playback = this.player?.playback ?? this.scenePresenter?.playback;
+    if (!playback) return;
 
-    for (const scene of this.playback.onScenesRecalculated.current) {
+    for (const scene of playback.onScenesRecalculated.current) {
       scene.variables.updateSignals(colors);
     }
   }
 
   dispose(): void {
-    this.stopRenderLoop();
-    this.sharedWebGLContext?.dispose();
-    this.playback = null;
-    this.status = null;
+    this.stopPollLoop();
+    this.unsubscribePlayerRender?.();
+    this.unsubscribePlayerRender = null;
+    this.unsubscribeSlidesChanged?.();
+    this.unsubscribeSlidesChanged = null;
+    this.player?.deactivate();
+    this.scenePresenter?.abort();
+    this.player = null;
+    this.scenePresenter = null;
     this.stage = null;
-    this.sharedWebGLContext = null;
     this.logger = null;
     this.canvas = null;
     this.isInitialized = false;
+    this.hasSlides = false;
+    this.slides = [];
+    this.duration = 0;
+    this.segmentsReady = false;
+    this.segmentsCallbacks = [];
     this.renderCallbacks = [];
   }
 }

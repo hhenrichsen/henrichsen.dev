@@ -1,5 +1,5 @@
 declare module "virtual:motion-canvas-registry" {
-  import type { SceneDescription } from "@motion-canvas/core";
+  import type { SceneDescription } from "@canvas-commons/core";
   export function getAnimation(hash: string): Promise<{
     scene: SceneDescription;
     title: string;
@@ -7,13 +7,14 @@ declare module "virtual:motion-canvas-registry" {
     autoplay: boolean;
     width: number;
     height: number;
+    hasSlides: boolean;
   } | null>;
   export function hasAnimation(hash: string): boolean;
   export function getAllHashes(): string[];
 }
 
 declare module "virtual:motion-canvas-colors" {
-  import type { Color } from "@motion-canvas/core";
+  import type { Color } from "@canvas-commons/core";
   export const defaultColors: Record<string, string>;
   export const colorConfig: Array<{
     name: string;
@@ -34,7 +35,7 @@ declare module "virtual:motion-canvas-color-config" {
 }
 
 declare module "virtual:motion-canvas-scene/*" {
-  import type { SceneDescription } from "@motion-canvas/core";
+  import type { SceneDescription } from "@canvas-commons/core";
   const scene: SceneDescription;
   export default scene;
 }

@@ -8,4 +8,5 @@ export interface MotionCanvasBlock {
   width?: number;
   height?: number;
   sourceFile?: string;
+  hasSlides?: boolean;
 }

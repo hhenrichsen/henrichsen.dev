@@ -61,4 +61,22 @@ describe("generateRegistryModule", () => {
     expect(code).toContain("width: 0");
     expect(code).toContain("height: 0");
   });
+
+  it("includes hasSlides in entries", () => {
+    registerMotionCanvasBlocks([makeBlock({ hash: "h1", hasSlides: true })]);
+    const code = generateRegistryModule();
+    expect(code).toContain("hasSlides: true");
+  });
+
+  it("defaults hasSlides to false", () => {
+    registerMotionCanvasBlocks([makeBlock({ hash: "h1" })]);
+    const code = generateRegistryModule();
+    expect(code).toContain("hasSlides: false");
+  });
+
+  it("threads hasSlides through the getAnimation entry object", () => {
+    registerMotionCanvasBlocks([makeBlock({ hash: "h1", hasSlides: true })]);
+    const code = generateRegistryModule();
+    expect(code).toContain("hasSlides: entry.hasSlides");
+  });
 });
