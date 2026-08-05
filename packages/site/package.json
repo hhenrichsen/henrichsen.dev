@@ -7,7 +7,8 @@
     "posters": "bun ../plugins/scripts/render-posters.ts .",
     "build": "MC_POSTERS_REQUIRED=1 bun run posters && astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@astrojs/mdx": "^4.2.6",
@@ -36,6 +37,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
+    "@playwright/test": "1.58.2",
     "typescript": "^7.0.2"
   }
 }

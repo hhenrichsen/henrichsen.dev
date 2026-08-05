@@ -16,6 +16,11 @@ logs
 _.log
 report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
+# playwright
+playwright-report
+test-results
+blob-report
+
 # dotenv environment variable files
 .env
 .env.development.local

@@ -89,14 +89,13 @@ export function collectionIndexPath(collection: keyof typeof collections) {
   return canonicalPrefixes[collection];
 }
 
-/** Fetches a collection, dropping drafts outside of dev. */
+/** Fetches a collection, dropping drafts outside of dev (or the e2e build). */
 export async function getPublishedCollection<
   C extends keyof typeof collections,
 >(name: C) {
   const entries = await getCollection(name);
-  return import.meta.env.DEV
-    ? entries
-    : entries.filter((post) => !post.data.draft);
+  const includeDrafts = import.meta.env.DEV || process.env.INCLUDE_DRAFTS === "1";
+  return includeDrafts ? entries : entries.filter((post) => !post.data.draft);
 }
 
 /** Every published entry across all collections. */
