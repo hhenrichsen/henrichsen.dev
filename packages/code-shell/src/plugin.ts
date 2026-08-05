@@ -3,11 +3,19 @@ import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import type { Root, Code, Parent } from 'mdast';
 import type { Plugin } from 'unified';
 import { visit } from 'unist-util-visit';
-import { codeToHtml, bundledLanguages, type BundledLanguage } from 'shiki';
+import { codeToHtml } from 'shiki';
 import { codeShellShiki } from './theme';
 import { syntaxCollapse } from './collapse';
 import { buildDiff } from './diff';
 import { resolveLanguage } from './languages';
+import {
+    escapeHtml,
+    extractLineSpans,
+    maskQuoted,
+    parseString,
+    resolveLang,
+    stripWrappers,
+} from './shared';
 
 export interface FenceMeta {
     title?: string;
@@ -56,12 +64,6 @@ export function isReservedFence(node: Code): boolean {
     );
 }
 
-// Quoted values are opaque to every scan except parseString — a title like
-// "demo {7}" or "fiddle notes" must not read as a highlight or a reserved fence.
-function maskQuoted(raw: string): string {
-    return raw.replace(/"[^"]*"/g, '""');
-}
-
 function parseRanges(spec: string): Set<number> {
     const out = new Set<number>();
     for (const part of spec.split(',')) {
@@ -85,11 +87,6 @@ function parseNamed(raw: string, key: string): Set<number> {
 
 function hasNamed(raw: string, key: string): boolean {
     return new RegExp(`(?:^|\\s)${key}=\\{[\\d,\\-\\s]+\\}`).test(raw);
-}
-
-function parseString(raw: string, key: string): string | undefined {
-    const match = raw.match(new RegExp(`\\b${key}\\s*=\\s*"([^"]+)"`));
-    return match ? match[1] : undefined;
 }
 
 export function parseMeta(raw: string | null | undefined): FenceMeta {
@@ -136,26 +133,6 @@ export function parseMeta(raw: string | null | undefined): FenceMeta {
     }
 
     return meta;
-}
-
-function escapeHtml(input: string): string {
-    return input
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
-
-const PRE_OPEN = /^<pre\b[^>]*>/;
-const CODE_OPEN = /^<code\b[^>]*>/;
-const SUPPORTED_LANGS = new Set<string>(Object.keys(bundledLanguages));
-
-function resolveLang(lang: string | null | undefined): BundledLanguage | 'text' {
-    if (!lang) return 'text';
-    const normalized = lang.toLowerCase();
-    if (SUPPORTED_LANGS.has(normalized)) return normalized as BundledLanguage;
-    return 'text';
 }
 
 function normalizeSource(content: string): string {
@@ -302,27 +279,6 @@ function processLines(inner: string, meta: FenceMeta): string {
     }
     if (open) out += FOLD_CLOSE;
     return out;
-}
-
-function stripWrappers(html: string): string {
-    let inner = html;
-    const preMatch = inner.match(PRE_OPEN);
-    if (preMatch) inner = inner.slice(preMatch[0].length);
-    if (inner.endsWith('</pre>')) inner = inner.slice(0, -'</pre>'.length);
-    const codeMatch = inner.match(CODE_OPEN);
-    if (codeMatch) inner = inner.slice(codeMatch[0].length);
-    if (inner.endsWith('</code>')) inner = inner.slice(0, -'</code>'.length);
-    return inner;
-}
-
-/** Splits a Shiki body into its per-line `<span class="line">` strings, one per source line. */
-function extractLineSpans(inner: string): string[] {
-    const spans: string[] = [];
-    for (const part of inner.split(/(?=<span class="line")/)) {
-        if (!part.startsWith('<span class="line"')) continue;
-        spans.push(part.replace(/\s+$/, ''));
-    }
-    return spans;
 }
 
 async function renderShell(node: Code, baseDir: string, root: string): Promise<string> {
