@@ -1,0 +1,31 @@
+{
+  "name": "@henrichsen.dev/code-shell",
+  "version": "0.0.1",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "types": "./index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "update-languages": "node scripts/update-languages.mjs"
+  },
+  "dependencies": {
+    "diff": "^7.0.0",
+    "shiki": "^4.2.0",
+    "tree-sitter-wasms": "^0.1.13",
+    "unist-util-visit": "^5.1.0",
+    "web-tree-sitter": "0.20.8"
+  },
+  "devDependencies": {
+    "@types/diff": "^7.0.0",
+    "@types/mdast": "^4.0.4",
+    "remark-mdx": "^3.0.0",
+    "remark-parse": "^11.0.0",
+    "typescript": "^5.7.3",
+    "unified": "^11.0.5",
+    "vitest": "^3.1.4",
+    "yaml": "^2.9.0"
+  }
+}
