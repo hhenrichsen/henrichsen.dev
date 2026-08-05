@@ -70,8 +70,9 @@ const img = new URL("/img/" + image, Astro.url).toString();
           display: none !important;
         }
         /* No JS: nothing can activate the player, so the poster is the
-           permanent representation and the button would just be dead. */
-        .mc-activate {
+           permanent representation and the static chrome's buttons would
+           just be dead. */
+        .mc-controls[data-mc-static] button {
           display: none !important;
         }
       </style>
@@ -100,6 +101,8 @@ const img = new URL("/img/" + image, Astro.url).toString();
 </style>
 
 <script>
+  import { ENGINE_VERSION } from "../../motion-canvas/engine-version";
+
   document.addEventListener("astro:before-swap", (e) => {
     const theme = document.documentElement.classList.contains("dark")
       ? "dark"
@@ -115,8 +118,10 @@ const img = new URL("/img/" + image, Astro.url).toString();
   });
 
   // Click-to-activate: the motion-canvas runtime chunk only loads once a
-  // reader actually activates a player, never on page load. A real <button>
-  // gets Enter/Space for free via its native click event.
+  // reader actually activates a player, never on page load (unless the fast
+  // path below fires first). Real <button>s in the static chrome get
+  // Enter/Space for free via their native click event; the click delegate
+  // below also covers clicks on the poster itself.
   let bound = false;
   let runtime: Promise<typeof import("../../motion-canvas/runtime")> | null =
     null;
@@ -140,5 +145,27 @@ const img = new URL("/img/" + image, Astro.url).toString();
     });
   }
 
+  // Fast path: the runtime module stamps its pinned engine version into
+  // localStorage once it loads. A matching stamp here means the engine
+  // chunk is already cached from a previous activation, so every container
+  // hydrates immediately with its original autoplay semantics instead of
+  // waiting for a click.
+  function initEagerMotionCanvas() {
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem("mc-engine");
+    } catch {
+      return;
+    }
+    if (stored !== ENGINE_VERSION) return;
+    runtime ??= import("../../motion-canvas/runtime");
+    void runtime.then((mod) => mod.initializeAllContainers());
+  }
+
+  // astro:page-load can fire before this module evaluates on a fresh load,
+  // so run once immediately as well — both inits are idempotent.
   document.addEventListener("astro:page-load", initMotionCanvasActivator);
+  document.addEventListener("astro:page-load", initEagerMotionCanvas);
+  initMotionCanvasActivator();
+  initEagerMotionCanvas();
 </script>

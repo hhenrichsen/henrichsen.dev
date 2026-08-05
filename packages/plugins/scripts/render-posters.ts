@@ -152,15 +152,23 @@ class MissingChromiumError extends Error {}
 // Chromium never completes its handshake (the browser process launches, but
 // the CDP connection hangs indefinitely). Node's child_process doesn't hit
 // this, so the actual browser automation happens in a Node subprocess.
+interface RenderedPoster {
+  png: Buffer;
+  durationFrames: number;
+  fps: number;
+  slides: { name: string; time: number }[];
+}
+
 async function renderPosterPng(
   bundle: string,
   block: MotionCanvasBlock,
   width: number,
   height: number,
-): Promise<Buffer> {
+): Promise<RenderedPoster> {
   const tmpId = `mc-poster-${block.hash}-${process.pid}-${Date.now()}`;
   const bundlePath = join(tmpdir(), `${tmpId}.js`);
   const outputPath = join(tmpdir(), `${tmpId}.png`);
+  const metaPath = `${outputPath}.meta.json`;
   writeFileSync(bundlePath, bundle);
 
   const spec: PosterSpec =
@@ -212,10 +220,17 @@ async function renderPosterPng(
       );
     }
 
-    return readFileSync(outputPath);
+    const png = readFileSync(outputPath);
+    const meta = JSON.parse(readFileSync(metaPath, "utf8")) as {
+      durationFrames: number;
+      fps: number;
+      slides: { name: string; time: number }[];
+    };
+    return { png, ...meta };
   } finally {
     rmSync(bundlePath, { force: true });
     rmSync(outputPath, { force: true });
+    rmSync(metaPath, { force: true });
   }
 }
 
@@ -258,11 +273,18 @@ async function main(): Promise<void> {
     const outputPath = join(outputDir, fileName);
     const relSource = relative(siteRoot, sourceFile);
 
-    if (existsSync(outputPath)) {
+    const persistentMetaPath = `${outputPath}.meta.json`;
+
+    if (existsSync(outputPath) && existsSync(persistentMetaPath)) {
       cached++;
+      const meta = JSON.parse(readFileSync(persistentMetaPath, "utf8")) as {
+        durationFrames: number;
+        fps: number;
+        slides: { name: string; time: number }[];
+      };
       results.push({
         variantId,
-        entry: { src: `/posters/${fileName}`, width, height },
+        entry: { src: `/posters/${fileName}`, width, height, ...meta },
       });
       continue;
     }
@@ -270,12 +292,21 @@ async function main(): Promise<void> {
     try {
       const compiled = await compileScene(block, PLUGINS_ROOT, registry);
       const bundle = await buildHarnessBundle(compiled.code);
-      const png = await renderPosterPng(bundle, block, width, height);
+      const { png, durationFrames, fps, slides } = await renderPosterPng(
+        bundle,
+        block,
+        width,
+        height,
+      );
       writeFileSync(outputPath, png);
+      writeFileSync(
+        persistentMetaPath,
+        JSON.stringify({ durationFrames, fps, slides }),
+      );
       rendered++;
       results.push({
         variantId,
-        entry: { src: `/posters/${fileName}`, width, height },
+        entry: { src: `/posters/${fileName}`, width, height, durationFrames, fps, slides },
       });
       console.log(`[render-posters] Rendered ${fileName} (${relSource})`);
     } catch (error) {

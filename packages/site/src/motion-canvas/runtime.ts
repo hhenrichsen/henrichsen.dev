@@ -5,7 +5,18 @@ import type { Segment } from "./presenter";
 import { colorConfig } from "virtual:motion-canvas-color-config";
 import type { McSlideControls } from "./slide-controls";
 import type { McPlayerControls } from "./player-controls";
+import { ENGINE_VERSION } from "./engine-version";
 
+// Stamped as soon as this module loads (facade activation or eager fast
+// path): a matching stamp on the next page load tells BaseLayout's boot
+// script the engine chunk is already cached, so it can import and hydrate
+// eagerly instead of waiting for a click.
+try {
+  localStorage.setItem("mc-engine", ENGINE_VERSION);
+} catch {
+  // Storage disabled (private browsing, etc.) — the fast path just never
+  // engages; facade mode still works.
+}
 
 interface AnimationInstance {
   container: HTMLElement;
@@ -51,13 +62,20 @@ function restoreMotionCanvasFrame(): void {
   preservedFrame = null;
 }
 
-async function initializeContainer(container: HTMLElement): Promise<boolean> {
+interface InitializeOptions {
+  // Facade activation (a click) always starts non-slide playback, matching
+  // the pre-existing click-to-play behavior. The eager fast path instead
+  // wants presenter.start()'s own autoplay/prefers-reduced-motion logic to
+  // decide, so it passes false here.
+  forcePlay: boolean;
+}
+
+async function initializeContainer(
+  container: HTMLElement,
+  options: InitializeOptions,
+): Promise<boolean> {
   const hash = container.dataset.motionCanvas;
   if (!hash) return false;
-
-  // The activate button represents pre-activation state only — remove it as
-  // soon as activation starts, regardless of how initialization turns out.
-  container.querySelector(".mc-activate")?.remove();
 
   const { getAnimation } = await import("virtual:motion-canvas-registry");
   const animationData = await getAnimation(hash);
@@ -123,6 +141,10 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
     const controls = document.createElement(
       "mc-slide-controls",
     ) as McSlideControls;
+    // Same classes as the static chrome (`mc-controls`), so swapping it out
+    // right before insertion is a no-op visually — no overlay button, no
+    // layout jump.
+    container.querySelector(".mc-controls[data-mc-static]")?.remove();
     container.appendChild(controls);
 
     // hasSlides is known up front (compile-time detection), but segment
@@ -233,6 +255,7 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
     const controls = document.createElement(
       "mc-player-controls",
     ) as McPlayerControls;
+    container.querySelector(".mc-controls[data-mc-static]")?.remove();
     container.appendChild(controls);
 
     controls.configure(presenter.fps, container, {
@@ -278,10 +301,14 @@ async function initializeContainer(container: HTMLElement): Promise<boolean> {
     return false;
   }
 
-  // Activation is the play action: a click/keypress reached this point on
-  // intent, so non-slide scenes start regardless of the `autoplay` meta or
-  // prefers-reduced-motion (a no-op on slide scenes, which have no player).
-  presenter.togglePlayback(true);
+  // Facade activation is itself the play action: a click/keypress reached
+  // this point on intent, so non-slide scenes start regardless of the
+  // `autoplay` meta or prefers-reduced-motion (a no-op on slide scenes,
+  // which have no player). The eager fast path passes forcePlay: false and
+  // instead relies on presenter.start()'s own autoplay/reduced-motion logic.
+  if (options.forcePlay) {
+    presenter.togglePlayback(true);
+  }
 
   // start() resolving is itself evidence the scene is running even if
   // onRender hasn't fired yet (e.g. a paused, non-autoplay scene).
@@ -313,15 +340,36 @@ function ensureSetup(): void {
 
 // Initializes exactly one container, on user activation. Previously-activated
 // containers don't survive a view-transition swap (new DOM), and they're not
-// reactivated automatically — they come back as facades (poster + button).
+// reactivated automatically — they come back as facades (static chrome +
+// poster) unless the fast path (below) kicks in.
 export async function activateContainer(container: HTMLElement): Promise<boolean> {
   ensureSetup();
   if (container.dataset.motionCanvasInitialized) return false;
-  const success = await initializeContainer(container);
+  const success = await initializeContainer(container, { forcePlay: true });
   if (success) {
     container.dataset.motionCanvasInitialized = "true";
   }
   return success;
+}
+
+// Fast path: the engine chunk is already cached (BaseLayout's boot script
+// checked the `mc-engine` localStorage stamp before importing this module),
+// so every container on the page hydrates immediately with its original
+// autoplay semantics instead of waiting for a click.
+export function initializeAllContainers(): void {
+  ensureSetup();
+  const containers = document.querySelectorAll<HTMLElement>("[data-motion-canvas]");
+  for (const container of containers) {
+    if (container.dataset.motionCanvasInitialized) continue;
+    if (container.dataset.motionCanvasActivating) continue;
+    container.dataset.motionCanvasActivating = "true";
+    void initializeContainer(container, { forcePlay: false }).then((success) => {
+      delete container.dataset.motionCanvasActivating;
+      if (success) {
+        container.dataset.motionCanvasInitialized = "true";
+      }
+    });
+  }
 }
 
 function disposeAll(): void {

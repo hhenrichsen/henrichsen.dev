@@ -23,6 +23,20 @@ export default defineConfig({
   },
   vite: {
     plugins: [viteMotionCanvasPlugin()],
+    build: {
+      rollupOptions: {
+        output: {
+          // Isolates the engine into its own chunk so its content hash only
+          // changes when @canvas-commons itself changes — a site-only deploy
+          // must not bust the reader's already-cached engine chunk.
+          manualChunks(id) {
+            if (id.includes("node_modules/@canvas-commons")) {
+              return "canvas-commons";
+            }
+          },
+        },
+      },
+    },
   },
   markdown: {
     syntaxHighlight: false,

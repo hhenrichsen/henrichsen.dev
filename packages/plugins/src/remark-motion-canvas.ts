@@ -4,7 +4,12 @@ import { visit } from "unist-util-visit";
 import { createHash } from "crypto";
 import { readFileSync, statSync } from "fs";
 import { resolve } from "path";
-import type { MotionCanvasBlock, PosterManifest, PosterManifestEntry } from "./types";
+import type {
+  MotionCanvasBlock,
+  PosterManifest,
+  PosterManifestEntry,
+  PosterManifestSlide,
+} from "./types";
 import type { MotionCanvasRegistry } from "./registry";
 import { registerMotionCanvasBlocks } from "./vite-motion-canvas";
 
@@ -195,6 +200,249 @@ export function posterVariantId(
   return `${hash}:${width}x${height}:${posterSelector(poster)}`;
 }
 
+function formatStaticTime(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+interface StaticSegment {
+  start: number;
+  end: number;
+  slideName: string | null;
+}
+
+// Mirrors MotionCanvasPresenter.getSegments() in the site runtime exactly:
+// segment boundaries fall at Math.round(time * fps), and any zero-length
+// segment (typically a leading one, when the first slide starts at time 0)
+// is dropped.
+function computeStaticSegments(
+  slides: PosterManifestSlide[],
+  fps: number,
+  durationFrames: number,
+): StaticSegment[] {
+  const segments: StaticSegment[] = [];
+  for (let i = 0; i <= slides.length; i++) {
+    const start = i === 0 ? 0 : Math.round(slides[i - 1]!.time * fps);
+    const end =
+      i === slides.length ? durationFrames : Math.round(slides[i]!.time * fps);
+    const slideName = i === 0 ? null : slides[i - 1]!.name;
+    segments.push({ start, end, slideName });
+  }
+  return segments.filter((s) => s.end > s.start);
+}
+
+// Static, pre-hydration player chrome for a non-slide scene. Mirrors the
+// structure McPlayerControls builds at runtime (mc-ctrl-btn play button,
+// mc-scrub-wrapper > mc-scrub-track > mc-scrub-fill, mc-time label) so
+// global.css styles both identically and activation can swap one for the
+// other with no layout jump.
+function createStaticPlayerControls(
+  entry: PosterManifestEntry | null,
+): MdxJsxFlowElement {
+  const durationFrames = entry?.durationFrames ?? 0;
+  const fps = entry?.fps ?? 30;
+  const durationLabel = formatStaticTime(durationFrames / fps);
+
+  return {
+    type: "mdxJsxFlowElement",
+    name: "div",
+    attributes: [
+      { type: "mdxJsxAttribute", name: "class", value: "mc-controls" },
+      { type: "mdxJsxAttribute", name: "data-mc-static", value: "true" },
+    ],
+    children: [
+      {
+        type: "mdxJsxFlowElement",
+        name: "button",
+        attributes: [
+          {
+            type: "mdxJsxAttribute",
+            name: "class",
+            value: "mc-ctrl-btn mc-play-btn mc-play",
+          },
+          { type: "mdxJsxAttribute", name: "type", value: "button" },
+          { type: "mdxJsxAttribute", name: "aria-label", value: "Play" },
+        ],
+        children: [{ type: "text", value: "▶" }],
+      },
+      {
+        type: "mdxJsxFlowElement",
+        name: "div",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "mc-scrub-wrapper" },
+        ],
+        children: [
+          {
+            type: "mdxJsxFlowElement",
+            name: "div",
+            attributes: [
+              { type: "mdxJsxAttribute", name: "class", value: "mc-scrub-track" },
+              { type: "mdxJsxAttribute", name: "role", value: "slider" },
+              { type: "mdxJsxAttribute", name: "aria-label", value: "Seek" },
+              { type: "mdxJsxAttribute", name: "aria-valuemin", value: "0" },
+              {
+                type: "mdxJsxAttribute",
+                name: "aria-valuemax",
+                value: String(durationFrames),
+              },
+              { type: "mdxJsxAttribute", name: "aria-valuenow", value: "0" },
+            ],
+            children: [
+              {
+                type: "mdxJsxFlowElement",
+                name: "div",
+                attributes: [
+                  { type: "mdxJsxAttribute", name: "class", value: "mc-scrub-fill" },
+                  { type: "mdxJsxAttribute", name: "style", value: "width: 0%" },
+                ],
+                children: [],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        type: "mdxJsxFlowElement",
+        name: "span",
+        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-time" }],
+        children: [{ type: "text", value: `0:00 / ${durationLabel}` }],
+      },
+    ],
+  };
+}
+
+// Static, pre-hydration player chrome for a slide scene. Mirrors the
+// structure McSlideControls builds at runtime (prev/next mc-ctrl-btn,
+// mc-progress-bar of mc-segment > mc-segment-rail > mc-segment-fill,
+// mc-label-row of mc-segment-label) using the same segment math the runtime
+// uses once it hydrates, so segment count/names/order match exactly.
+function createStaticSlideControls(
+  entry: PosterManifestEntry | null,
+): MdxJsxFlowElement {
+  const durationFrames = entry?.durationFrames ?? 0;
+  const fps = entry?.fps ?? 30;
+  const segments = computeStaticSegments(entry?.slides ?? [], fps, durationFrames);
+
+  const segmentNodes: MdxJsxFlowElement[] = segments.map((seg, index) => {
+    const attributes: MdxJsxAttribute[] = [
+      {
+        type: "mdxJsxAttribute",
+        name: "class",
+        value: index === 0 ? "mc-segment mc-segment-active" : "mc-segment",
+      },
+    ];
+    if (seg.slideName) {
+      attributes.push({ type: "mdxJsxAttribute", name: "title", value: seg.slideName });
+    }
+    return {
+      type: "mdxJsxFlowElement",
+      name: "div",
+      attributes,
+      children: [
+        {
+          type: "mdxJsxFlowElement",
+          name: "div",
+          attributes: [
+            { type: "mdxJsxAttribute", name: "class", value: "mc-segment-rail" },
+          ],
+          children: [
+            {
+              type: "mdxJsxFlowElement",
+              name: "div",
+              attributes: [
+                { type: "mdxJsxAttribute", name: "class", value: "mc-segment-fill" },
+                { type: "mdxJsxAttribute", name: "style", value: "width: 0%" },
+              ],
+              children: [],
+            },
+          ],
+        },
+      ],
+    };
+  });
+
+  const hasLabels = segments.some((s) => s.slideName !== null);
+  const progressWrapperChildren: MdxJsxFlowElement[] = [
+    {
+      type: "mdxJsxFlowElement",
+      name: "div",
+      attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-progress-bar" }],
+      children: segmentNodes,
+    },
+  ];
+  if (hasLabels) {
+    progressWrapperChildren.push({
+      type: "mdxJsxFlowElement",
+      name: "div",
+      attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-label-row" }],
+      children: segments.map((seg, index) => ({
+        type: "mdxJsxFlowElement",
+        name: "span",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "mc-segment-label" },
+        ],
+        children: [
+          { type: "text", value: index === 0 ? "Start" : (seg.slideName ?? "") },
+        ],
+      })),
+    });
+  }
+
+  return {
+    type: "mdxJsxFlowElement",
+    name: "div",
+    attributes: [
+      { type: "mdxJsxAttribute", name: "class", value: "mc-controls" },
+      { type: "mdxJsxAttribute", name: "data-mc-static", value: "true" },
+    ],
+    children: [
+      {
+        type: "mdxJsxFlowElement",
+        name: "button",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "mc-ctrl-btn" },
+          { type: "mdxJsxAttribute", name: "type", value: "button" },
+          { type: "mdxJsxAttribute", name: "disabled", value: null },
+          { type: "mdxJsxAttribute", name: "aria-label", value: "Previous slide" },
+        ],
+        children: [{ type: "text", value: "«" }],
+      },
+      {
+        type: "mdxJsxFlowElement",
+        name: "div",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "mc-progress-wrapper" },
+        ],
+        children: progressWrapperChildren,
+      },
+      {
+        type: "mdxJsxFlowElement",
+        name: "button",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "mc-ctrl-btn" },
+          { type: "mdxJsxAttribute", name: "type", value: "button" },
+          ...(segments.length <= 1
+            ? [{ type: "mdxJsxAttribute" as const, name: "disabled", value: null }]
+            : []),
+          { type: "mdxJsxAttribute", name: "aria-label", value: "Next slide" },
+        ],
+        children: [{ type: "text", value: "»" }],
+      },
+    ],
+  };
+}
+
+function createControlsNode(
+  block: MotionCanvasBlock,
+  poster: PosterManifestEntry | null,
+): MdxJsxFlowElement {
+  return block.hasSlides
+    ? createStaticSlideControls(poster)
+    : createStaticPlayerControls(poster);
+}
+
 export function createPlayerNode(
   block: MotionCanvasBlock,
   poster?: PosterManifestEntry | null,
@@ -262,17 +510,6 @@ export function createPlayerNode(
 
   const children: MdxJsxFlowElement["children"] = [];
 
-  children.push({
-    type: "mdxJsxFlowElement",
-    name: "button",
-    attributes: [
-      { type: "mdxJsxAttribute", name: "class", value: "mc-activate" },
-      { type: "mdxJsxAttribute", name: "type", value: "button" },
-      { type: "mdxJsxAttribute", name: "aria-label", value: "Play animation" },
-    ],
-    children: [{ type: "text", value: "▶" }],
-  });
-
   if (poster) {
     children.push({
       type: "mdxJsxFlowElement",
@@ -301,6 +538,8 @@ export function createPlayerNode(
       children: [],
     });
   }
+
+  children.push(createControlsNode(block, poster ?? null));
 
   if (block.caption) {
     children.push({

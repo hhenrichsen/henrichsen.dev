@@ -57,7 +57,16 @@ describe("remark-motion-canvas poster manifest", () => {
   it("emits a poster img when the manifest has a matching entry", () => {
     const manifest: PosterManifest = {
       version: 1,
-      entries: { [VARIANT_ID]: { src: "/posters/x.png", width: 1920, height: 1080 } },
+      entries: {
+        [VARIANT_ID]: {
+          src: "/posters/x.png",
+          width: 1920,
+          height: 1080,
+          durationFrames: 90,
+          fps: 30,
+          slides: [],
+        },
+      },
     };
     const tree = process(manifest);
     const figure = figureOf(tree);
@@ -74,6 +83,9 @@ describe("remark-motion-canvas poster manifest", () => {
           src: "/posters/x.png",
           width: 800,
           height: 600,
+          durationFrames: 90,
+          fps: 30,
+          slides: [],
         },
       },
     };
@@ -91,7 +103,16 @@ describe("remark-motion-canvas poster manifest", () => {
   it("does not throw when posters are required and the manifest has a matching entry", () => {
     const manifest: PosterManifest = {
       version: 1,
-      entries: { [VARIANT_ID]: { src: "/posters/x.png", width: 1920, height: 1080 } },
+      entries: {
+        [VARIANT_ID]: {
+          src: "/posters/x.png",
+          width: 1920,
+          height: 1080,
+          durationFrames: 90,
+          fps: 30,
+          slides: [],
+        },
+      },
     };
     expect(() => process(manifest, { postersRequired: true })).not.toThrow();
   });

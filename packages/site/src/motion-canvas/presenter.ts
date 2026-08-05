@@ -18,6 +18,7 @@ import type {
   Versions,
   Slide,
 } from "@canvas-commons/core";
+import { ENGINE_VERSION } from "./engine-version";
 
 export interface Segment {
   start: number;
@@ -57,8 +58,8 @@ function prefersReducedMotion(): boolean {
 }
 
 const VERSIONS: Versions = {
-  core: "0.3.1",
-  two: "0.3.1",
+  core: ENGINE_VERSION,
+  two: ENGINE_VERSION,
   ui: null,
   vitePlugin: null,
 };

@@ -40,13 +40,21 @@ try {
   await page.addScriptTag({ content: bundle });
   await page.waitForFunction(() => typeof window.__renderPoster === "function");
 
-  const dataUrl = await page.evaluate(
+  const result = await page.evaluate(
     ([spec, width, height, fps]) => window.__renderPoster(spec, width, height, fps),
     [spec, width, height, fps],
   );
 
-  const base64 = dataUrl.replace(/^data:image\/png;base64,/, "");
+  const base64 = result.dataUrl.replace(/^data:image\/png;base64,/, "");
   writeFileSync(outputPath, Buffer.from(base64, "base64"));
+  writeFileSync(
+    `${outputPath}.meta.json`,
+    JSON.stringify({
+      durationFrames: result.durationFrames,
+      fps: result.fps,
+      slides: result.slides,
+    }),
+  );
 } finally {
   await browser.close();
 }

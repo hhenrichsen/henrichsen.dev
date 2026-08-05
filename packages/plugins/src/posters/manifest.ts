@@ -10,7 +10,7 @@ export function writeManifestAtomic(
   entries: Record<string, PosterManifestEntry>,
 ): void {
   mkdirSync(dirname(manifestPath), { recursive: true });
-  const manifest: PosterManifest = { version: 1, entries };
+  const manifest: PosterManifest = { version: 2, entries };
   const tmpPath = `${manifestPath}.${process.pid}.tmp`;
   writeFileSync(tmpPath, JSON.stringify(manifest, null, 2) + "\n");
   renameSync(tmpPath, manifestPath);

@@ -15,12 +15,25 @@ export interface MotionCanvasBlock {
   poster?: number;
 }
 
+export interface PosterManifestSlide {
+  name: string;
+  // Seconds into the scene, matching @canvas-commons/core's Slide.time.
+  time: number;
+}
+
 export interface PosterManifestEntry {
   src: string;
   width: number;
   height: number;
   // Reserved for a future animated (GIF/WebP) poster tier.
   animated?: string;
+  // Total scene length in frames, at `fps`.
+  durationFrames: number;
+  // The fps the poster harness rendered at (not necessarily the fps the
+  // hydrated runtime plays at).
+  fps: number;
+  // Empty for non-slide scenes.
+  slides: PosterManifestSlide[];
 }
 
 export interface PosterManifest {

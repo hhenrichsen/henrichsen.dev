@@ -24,6 +24,13 @@ export type PosterSpec =
   | { kind: "seconds"; value: number }
   | { kind: "fraction"; value: number };
 
+export interface PosterRenderResult {
+  dataUrl: string;
+  durationFrames: number;
+  fps: number;
+  slides: { name: string; time: number }[];
+}
+
 declare global {
   interface Window {
     __renderPoster?: (
@@ -31,7 +38,7 @@ declare global {
       width: number,
       height: number,
       fps: number,
-    ) => Promise<string>;
+    ) => Promise<PosterRenderResult>;
   }
 }
 
@@ -68,7 +75,7 @@ function buildProject(
 }
 
 window.__renderPoster = (spec, width, height, fps) => {
-  return new Promise<string>((resolve, reject) => {
+  return new Promise<PosterRenderResult>((resolve, reject) => {
     let settled = false;
     const finish = (run: () => void): void => {
       if (settled) return;
@@ -142,9 +149,18 @@ window.__renderPoster = (spec, width, height, fps) => {
         if (!ctx) throw new Error("2d canvas context unavailable");
         ctx.drawImage(stage.finalBuffer, 0, 0);
         const dataUrl = canvas.toDataURL("image/png");
+        const slides = player.playback.slides.map((slide) => ({
+          name: slide.name,
+          time: slide.time,
+        }));
         finish(() => {
           unsubscribe();
-          resolve(dataUrl);
+          resolve({
+            dataUrl,
+            durationFrames: player.playback.duration,
+            fps,
+            slides,
+          });
         });
       } catch (error) {
         finish(() =>

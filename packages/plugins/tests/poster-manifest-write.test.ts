@@ -16,11 +16,18 @@ describe("writeManifestAtomic", () => {
     root = mkdtempSync(join(tmpdir(), "mc-manifest-"));
     const manifestPath = join(root, "posters", "manifest.json");
     writeManifestAtomic(manifestPath, {
-      "abc:1920x1080:f0.2": { src: "/posters/abc.png", width: 1920, height: 1080 },
+      "abc:1920x1080:f0.2": {
+        src: "/posters/abc.png",
+        width: 1920,
+        height: 1080,
+        durationFrames: 90,
+        fps: 30,
+        slides: [],
+      },
     });
 
     const written = JSON.parse(readFileSync(manifestPath, "utf8")) as PosterManifest;
-    expect(written.version).toBe(1);
+    expect(written.version).toBe(2);
     expect(written.entries["abc:1920x1080:f0.2"]?.src).toBe("/posters/abc.png");
   });
 
@@ -36,12 +43,16 @@ describe("writeManifestAtomic", () => {
 
 describe("resolveManifestWrite", () => {
   it("returns the entries to write when there are no failures", () => {
-    const entries = { a: { src: "/posters/a.png", width: 100, height: 100 } };
+    const entries = {
+      a: { src: "/posters/a.png", width: 100, height: 100, durationFrames: 90, fps: 30, slides: [] },
+    };
     expect(resolveManifestWrite(entries, 0)).toBe(entries);
   });
 
   it("returns null when there are failures", () => {
-    const entries = { a: { src: "/posters/a.png", width: 100, height: 100 } };
+    const entries = {
+      a: { src: "/posters/a.png", width: 100, height: 100, durationFrames: 90, fps: 30, slides: [] },
+    };
     expect(resolveManifestWrite(entries, 1)).toBeNull();
   });
 });
@@ -59,14 +70,28 @@ describe("atomic manifest on simulated failure", () => {
     const manifestPath = join(root, "posters", "manifest.json");
 
     writeManifestAtomic(manifestPath, {
-      "good:1920x1080:f0.2": { src: "/posters/good.png", width: 1920, height: 1080 },
+      "good:1920x1080:f0.2": {
+        src: "/posters/good.png",
+        width: 1920,
+        height: 1080,
+        durationFrames: 90,
+        fps: 30,
+        slides: [],
+      },
     });
     const before = readFileSync(manifestPath, "utf8");
 
     // Simulates the render-posters.ts control flow: a run with one failure
     // never calls writeManifestAtomic at all.
     const newEntries = {
-      "good:1920x1080:f0.2": { src: "/posters/good.png", width: 1920, height: 1080 },
+      "good:1920x1080:f0.2": {
+        src: "/posters/good.png",
+        width: 1920,
+        height: 1080,
+        durationFrames: 90,
+        fps: 30,
+        slides: [],
+      },
     };
     const outcome = resolveManifestWrite(newEntries, 1);
     expect(outcome).toBeNull();
