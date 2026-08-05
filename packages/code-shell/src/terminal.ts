@@ -55,7 +55,7 @@ function renderTerminal(node: Code): string {
     return [
         '<figure class="terminal">',
         '<header class="terminal__bar">',
-        '<span class="terminal__tag">[ SHELL ]</span>',
+        '<span class="terminal__tag">SHELL</span>',
         titleHtml,
         '<span class="terminal__rule" aria-hidden="true"></span>',
         copyHtml,

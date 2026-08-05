@@ -60,7 +60,7 @@ fn main() {
 And of course, you can make them required by just `unwrap`ing them, but that
 will crash your program:
 
-```rust title="main.rs" showLineNumbers
+```rust title="main.rs"
 std::env;
 use dotenv::dotenv;
 
@@ -79,7 +79,7 @@ called `Result::unwrap()` on an `Err` value: NotPresent
 
 You can instead print a helpful message:
 
-```rust title="main.rs" showLineNumbers
+```rust title="main.rs"
 std::env;
 use dotenv::dotenv;
 

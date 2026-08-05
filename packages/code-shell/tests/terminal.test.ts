@@ -116,7 +116,7 @@ describe("remarkTerminal", () => {
 
   it("leaves the SHELL tag and rule present regardless of prompt state", async () => {
     const html = await render("```terminal\njust output\n```");
-    expect(html).toContain('<span class="terminal__tag">[ SHELL ]</span>');
+    expect(html).toContain('<span class="terminal__tag">SHELL</span>');
     expect(html).toContain('terminal__rule');
   });
 });

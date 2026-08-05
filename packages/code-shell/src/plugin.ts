@@ -350,7 +350,7 @@ async function renderShell(node: Code, baseDir: string, root: string): Promise<s
     return [
         `<figure class="code-shell" data-lang="${escapeHtml(node.lang ?? 'text')}" style="--lang-color:${language.color}"${focusAttr}${collapseAttr}>`,
         `<header class="code-shell__bar">`,
-        `<span class="code-shell__tag">[ ${escapeHtml(language.name)} ]</span>`,
+        `<span class="code-shell__tag">${escapeHtml(language.name)}</span>`,
         titleHtml,
         `<span class="code-shell__rule" aria-hidden="true"></span>`,
         `<button class="code-shell__copy" type="button">Copy</button>`,

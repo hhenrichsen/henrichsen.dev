@@ -1,6 +1,8 @@
 ---
 import Header from "./Header.astro";
 import Footer from "./Footer.astro";
+import CodeFold from "./CodeFold.astro";
+import CopyCode from "./CopyCode.astro";
 
 import "../../styles/catppuccin.css";
 import "../../styles/global.css";
@@ -51,6 +53,26 @@ const img = new URL("/img/" + image, Astro.url).toString();
       )
     }
     <ClientRouter />
+    <noscript>
+      <style>
+        /* No JS: folded code has to be reachable, and copy buttons don't work. */
+        .code-fold__wrap,
+        .code-shell__fold {
+          grid-template-rows: 1fr !important;
+        }
+        .code-fold__lines {
+          user-select: text !important;
+        }
+        .code-shell__expand,
+        .code-fold__toggle,
+        .code-shell__copy,
+        .terminal__copy {
+          display: none !important;
+        }
+      </style>
+    </noscript>
+    <CodeFold />
+    <CopyCode />
   </head>
   <body>
     <Header />

@@ -79,11 +79,19 @@ const { Content } = await render(post);
     margin-bottom: 1rem;
   }
 
-  :global(.expressive-code) {
+  :global(.code-shell),
+  :global(.terminal),
+  :global(.stepwise),
+  :global(.code-result) {
     width: 100%;
   }
 
-  :global(.expressive-code:not(:last-child)) {
+  /* Direct children only — a shell nested in a result frame must stay joined
+     to its output pane. */
+  article > :global(.code-shell:not(:last-child)),
+  article > :global(.terminal:not(:last-child)),
+  article > :global(.stepwise:not(:last-child)),
+  article > :global(.code-result:not(:last-child)) {
     margin-bottom: 2rem;
   }
 

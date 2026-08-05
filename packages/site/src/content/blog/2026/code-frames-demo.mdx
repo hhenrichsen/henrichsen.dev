@@ -1,0 +1,157 @@
+---
+title: "Code Frames Demo"
+date: 2026-08-04T00:00:00-07:00
+type: "blog"
+draft: true
+---
+
+Testbed for `@henrichsen.dev/code-shell` — every frame type in one page. Draft-only,
+dev server visible, never built.
+
+## Plain block, title only
+
+```ts title="src/util/greet.ts"
+export function greet(name: string): string {
+    return `Hello, ${name}!`;
+}
+```
+
+## Gnarly content
+
+Braces, angle brackets, quotes, backticks — the raw-HTML-node escaping spike this
+component's emission strategy depends on.
+
+```tsx title="src/components/Gnarly.tsx"
+export function Gnarly({ label }: { label: string }) {
+    const attrs = { "data-x": "<script>", className: 'a & b "c"' };
+    return <div {...attrs}>{`${label} < 5 && ${label} > 1 ? "yes" : 'no'`}</div>;
+}
+```
+
+## Highlight, insert, delete markers
+
+```ts {2} ins={4} del={5}
+export function total(items: number[]): number {
+    return items.reduce((sum, n) => sum + n, 0);
+}
+// items.length === 0 ? 0 : total(items)
+// return 0; // dead branch, remove
+```
+
+## Diff block (before=/after=)
+
+```ts before="code-frames-demo-before.ts" after="code-frames-demo-after.ts"
+```
+
+## Collapsed block
+
+```ts title="src/config/defaults.ts" collapsed
+export const DEFAULTS = {
+    retries: 3,
+    timeoutMs: 5000,
+    baseUrl: "https://api.example.com",
+};
+```
+
+## Terminal session
+
+```terminal
+$ bun run build
+building client...
+building server...
+✓ done in 842ms
+```
+
+## Output-only terminal
+
+```terminal
+Listening on http://localhost:4321
+```
+
+## Stepwise pair
+
+:::stepwise{title="push — step 1"}
+```ts
+const stack = [1, 2];
+```
+```ts {2}
+function push(stack: number[], n: number) {
+    stack.push(n);
+}
+push(stack, 3);
+```
+:::
+
+:::stepwise{title="push — step 2"}
+```ts
+const stack = [1, 2, 3];
+```
+```ts {3}
+function push(stack: number[], n: number) {
+    stack.push(n);
+}
+push(stack, 3);
+```
+:::
+
+## Code/result split
+
+:::result{exit=101}
+```rust
+fn main() {
+    panic!("boom");
+}
+```
+```output
+thread 'main' panicked at src/main.rs:2:5:
+boom
+```
+:::
+
+## Motion Canvas, for coexistence
+
+```tsx motion-canvas caption="Example Presentation"
+import { createRef, loop, beginSlide, cancel } from "@motion-canvas/core";
+import { Circle, makeScene2D } from "@motion-canvas/2d";
+import { getColors } from "virtual:motion-canvas-colors";
+
+export default makeScene2D(function* (view) {
+    const circle = createRef<Circle>();
+    const colors = getColors();
+
+    view.add(<Circle ref={circle} size={320} fill={colors["--green"]} />);
+
+    yield* circle().scale(2, 2).to(1, 2);
+    const task = yield loop(() => circle().scale(2, 2).to(1, 2));
+
+    yield* beginSlide("Fill");
+
+    cancel(task);
+    yield* circle().scale(1, 1);
+    yield loop(() => circle().fill(colors["--sky"], 2).to(colors["--green"], 2));
+
+    yield* beginSlide("End");
+
+    yield* circle().fill(colors["--green"], 1);
+});
+```
+
+## Wide content
+
+Long lines force horizontal scroll; highlights, diff markers, and folds have to
+span the full scrolled width.
+
+```ts title="wide.ts" {2} ins={4} del={3} collapse={6-11}
+const short = 1;
+const highlighted = buildSomethingWithAVeryLongCallChain(alpha, beta, gamma, delta, epsilon, zeta).thenSomeMoreConfiguration({ retries: 3, timeout: 5000, baseUrl: "https://example.dev/api/v2" });
+const removedLine = legacyFactory(alpha, beta, gamma, delta, epsilon, zeta, eta, theta, iota, kappa, lambda).withEvenMoreChainedConfiguration();
+const insertedLine = modernFactory(alpha, beta, gamma, delta, epsilon, zeta, eta, theta, iota, kappa, lambda).withEvenMoreChainedConfiguration();
+const alsoShort = 2;
+const foldedA = 3;
+const foldedB = 4;
+const foldedC = 5;
+const foldedD = 6;
+const foldedE = 7;
+const foldedF = 8;
+const tail = 9;
+```

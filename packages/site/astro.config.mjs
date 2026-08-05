@@ -1,15 +1,19 @@
 // @ts-check
 import { defineConfig } from "astro/config";
 import mdx from "@astrojs/mdx";
-import astroExpressiveCode from "astro-expressive-code";
-import { pluginLineNumbers } from "@expressive-code/plugin-line-numbers";
-import { pluginCollapsibleSections } from "@expressive-code/plugin-collapsible-sections";
 import sitemap from "@astrojs/sitemap";
 import rehypeSlug from "rehype-slug";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
+import remarkDirective from "remark-directive";
 import pagefind from "astro-pagefind";
 import { remarkMotionCanvas } from "@henrichsen.dev/plugins/remark";
 import { viteMotionCanvasPlugin } from "@henrichsen.dev/plugins/vite";
+import {
+  remarkStepwise,
+  remarkResult,
+  remarkTerminal,
+  remarkCodeShell,
+} from "@henrichsen.dev/code-shell";
 
 // https://astro.build/config
 export default defineConfig({
@@ -21,7 +25,15 @@ export default defineConfig({
     plugins: [viteMotionCanvasPlugin()],
   },
   markdown: {
-    remarkPlugins: [remarkMotionCanvas],
+    syntaxHighlight: false,
+    remarkPlugins: [
+      remarkDirective,
+      remarkStepwise,
+      remarkResult,
+      remarkTerminal,
+      remarkMotionCanvas,
+      remarkCodeShell,
+    ],
     rehypePlugins: [
       rehypeSlug,
       [
@@ -40,21 +52,6 @@ export default defineConfig({
     ],
   },
   integrations: [
-    astroExpressiveCode({
-      themes: ["catppuccin-mocha", "catppuccin-latte"],
-      plugins: [pluginLineNumbers(), pluginCollapsibleSections()],
-      styleOverrides: {
-        codeFontFamily: "Ellograph CF, monospace",
-      },
-      defaultProps: {
-        showLineNumbers: true,
-        overridesByLang: {
-          "console,bash": {
-            showLineNumbers: false,
-          },
-        },
-      },
-    }),
     mdx(),
     sitemap({
       filter: (page) => {

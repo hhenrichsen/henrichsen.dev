@@ -13,6 +13,8 @@
   --peach: var(--ctp-latte-peach);
   --text-rgb: var(--ctp-latte-text-rgb);
 
+  --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1);
+
   font-size: 16px;
   font-family: "Addington CF", serif;
   color: var(--text);
@@ -348,4 +350,619 @@ tr {
   margin-top: 0.5em;
   font-style: italic;
   color: var(--subtext);
+}
+
+/* ============================================================
+   CODE FRAMES — code-shell, terminal, stepwise, code-result
+   (@henrichsen.dev/code-shell). Remark-emitted raw HTML, so
+   these live in global.css rather than a scoped component style.
+   Frame surfaces stay Mocha in both site themes: the semantic
+   vars the Shiki theme inlines (--text, --green, --red, ...) are
+   pinned to their Mocha values here, same as .ctp-mocha-override.
+   ============================================================ */
+.code-shell,
+.terminal,
+.stepwise,
+.code-result {
+  --text: var(--ctp-mocha-text);
+  --subtext: var(--ctp-mocha-subtext0);
+  --surface: var(--ctp-mocha-surface0);
+  --crust: var(--ctp-mocha-crust);
+  --mantle: var(--ctp-mocha-mantle);
+  --base: var(--ctp-mocha-base);
+  --green: var(--ctp-mocha-green);
+  --blue: var(--ctp-mocha-blue);
+  --sky: var(--ctp-mocha-sky);
+  --yellow: var(--ctp-mocha-yellow);
+  --red: var(--ctp-mocha-red);
+  --peach: var(--ctp-mocha-peach);
+  --text-rgb: var(--ctp-mocha-text-rgb);
+  --frame-line: var(--ctp-mocha-surface0);
+  --frame-line-dim: rgb(var(--ctp-mocha-overlay0-rgb) / 0.32);
+  --frame-mut: var(--ctp-mocha-overlay0);
+  --frame-font: "Ellograph CF", monospace;
+}
+
+/* ---- code-shell (remark-code-shell) ---- */
+.code-shell {
+  position: relative;
+  margin: 1.8em 0;
+  border: 1px solid var(--frame-line);
+  background: var(--crust);
+  font-family: var(--frame-font);
+  overflow: hidden;
+}
+/* frame chrome per mockup treatment C: flat bar on the frame surface, CRT
+   scanlines on the chrome only, no rule across, lowercase filenames. */
+.code-shell__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 13px;
+  border-bottom: 1px solid var(--lang-color, var(--frame-line));
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgb(0 0 0 / 0.26) 0 1px,
+    transparent 1px 3px
+  );
+  color: var(--frame-mut);
+  font-family: var(--frame-font);
+  font-size: 0.7rem;
+}
+.code-shell__bar::before {
+  content: "";
+  width: 7px;
+  height: 9px;
+  background: var(--lang-color, var(--peach));
+  box-shadow: 0 0 7px var(--lang-color, var(--peach));
+  flex: none;
+}
+.code-shell__tag {
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--lang-color, var(--peach));
+}
+.code-shell__title { color: var(--subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.code-shell__rule { flex: 1; }
+.code-shell__copy {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--subtext);
+  font-family: var(--frame-font);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.25em 0;
+  cursor: pointer;
+  user-select: none;
+  transition: color 150ms ease;
+}
+.code-shell__copy::before { content: "⧉ "; }
+.code-shell__copy:hover,
+.code-shell__copy:focus-visible {
+  color: var(--peach);
+  outline: none;
+}
+.code-shell__copy[data-copied="true"],
+.code-shell__copy[data-copied="true"]:hover {
+  color: var(--green);
+}
+
+.code-shell__body {
+  margin: 0;
+  padding: 0.85em 0;
+  background: transparent;
+  overflow-x: auto;
+  counter-reset: code-line;
+}
+.code-shell__code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  font-family: var(--frame-font);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  padding: 0;
+  white-space: normal;
+}
+.code-shell__body .line {
+  display: block;
+  min-height: 1.55em;
+  padding: 0 1.25em 0 3.25em;
+  position: relative;
+  white-space: pre;
+  counter-increment: code-line;
+}
+.code-shell__body .line::before {
+  content: counter(code-line);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2.4em;
+  text-align: right;
+  color: var(--frame-mut);
+  user-select: none;
+  pointer-events: none;
+}
+.code-shell__body .line[data-highlighted="true"] {
+  background: rgb(var(--ctp-mocha-peach-rgb) / 0.1);
+  box-shadow: inset 3px 0 0 var(--peach);
+}
+
+/* diff markers — inserted (green) / deleted (red) */
+.code-shell__body .line[data-ins="true"] {
+  background: rgb(var(--ctp-mocha-green-rgb) / 0.1);
+  box-shadow: inset 3px 0 0 var(--green);
+}
+.code-shell__body .line[data-del="true"] {
+  background: rgb(var(--ctp-mocha-red-rgb) / 0.1);
+  box-shadow: inset 3px 0 0 var(--red);
+  user-select: none;
+}
+.code-shell__body .line[data-ins="true"]::before { content: "+"; color: var(--green); }
+.code-shell__body .line[data-del="true"]::before { content: "-"; color: var(--red); }
+
+/* focus — fade lines that aren't relevant, reveal on hover */
+.code-shell__body .line[data-faded="true"] { opacity: 0.32; transition: opacity 150ms ease; }
+.code-shell[data-has-focus] .code-shell__body:hover .line[data-faded="true"] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .code-shell__body .line[data-faded="true"] { transition: none; }
+}
+
+/* collapsible folds (collapse={…}) — start closed, click the bar to expand */
+.code-fold { display: block; }
+.code-fold__toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.7ch;
+  width: 100%;
+  padding: 0.35em 1.25em 0.35em 0.9em;
+  border: 0;
+  border-block: 2px solid var(--frame-line-dim);
+  background-color: transparent;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgb(var(--ctp-mocha-overlay0-rgb) / 0.18) 0 5px,
+    transparent 5px 11px
+  );
+  background-clip: padding-box;
+  color: var(--text);
+  font-family: var(--frame-font);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    color 150ms ease,
+    padding 200ms var(--ease-out-cubic);
+}
+.code-fold__toggle:hover,
+.code-fold__toggle:focus-visible {
+  color: var(--green);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgb(var(--ctp-mocha-green-rgb) / 0.18) 0 5px,
+    transparent 5px 11px
+  );
+  outline: none;
+}
+.code-fold__chev {
+  flex: none;
+  transition: transform 180ms var(--ease-out-cubic);
+}
+.code-fold[data-open="true"] .code-fold__chev { transform: rotate(90deg); }
+
+/* expanded: shrink the bar to a thin clickable seam between the code lines */
+.code-fold[data-open="true"] .code-fold__toggle {
+  padding-top: 0.2em;
+  padding-bottom: 0.2em;
+  border-top-color: transparent;
+  background: transparent;
+}
+.code-fold[data-open="true"] .code-fold__toggle:hover,
+.code-fold[data-open="true"] .code-fold__toggle:focus-visible {
+  background: rgb(var(--ctp-mocha-green-rgb) / 0.06);
+  border-bottom-color: var(--green);
+}
+.code-fold[data-open="true"] .code-fold__chev,
+.code-fold[data-open="true"] .code-fold__label { display: none; }
+
+.code-fold__wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms var(--ease-out-cubic);
+}
+.code-fold[data-open="true"] .code-fold__wrap { grid-template-rows: 1fr; }
+.code-fold__lines { overflow: hidden; min-height: 0; }
+/* collapsed hidden lines aren't part of the selectable code */
+.code-fold[data-open="false"] .code-fold__lines {
+  user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .code-fold__wrap,
+  .code-fold__chev { transition: none; }
+}
+
+/* whole-block fold (collapsed) — a toggle row beneath the header reveals the
+   body, then shrinks to a thin re-collapse seam once open. Mirrors the
+   line-range fold (collapse={…}) styling above. */
+.code-shell__expand {
+  display: flex;
+  align-items: center;
+  gap: 0.7ch;
+  width: 100%;
+  padding: 0.6em 1.25em 0.6em 0.9em;
+  border: 0;
+  background-color: transparent;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgb(var(--ctp-mocha-overlay0-rgb) / 0.18) 0 5px,
+    transparent 5px 11px
+  );
+  background-clip: padding-box;
+  color: var(--text);
+  font-family: var(--frame-font);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    color 150ms ease,
+    padding 200ms var(--ease-out-cubic);
+}
+.code-shell__expand:hover,
+.code-shell__expand:focus-visible {
+  color: var(--green);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgb(var(--ctp-mocha-green-rgb) / 0.18) 0 5px,
+    transparent 5px 11px
+  );
+  outline: none;
+}
+.code-shell__chev {
+  flex: none;
+  transition: transform 180ms var(--ease-out-cubic);
+}
+.code-shell[data-open="true"] .code-shell__chev { transform: rotate(90deg); }
+
+/* expanded: shrink the row to a thin clickable seam under the body */
+.code-shell[data-open="true"] .code-shell__expand {
+  padding-top: 0.2em;
+  padding-bottom: 0.2em;
+  background: transparent;
+  border-top: 2px solid var(--frame-line-dim);
+}
+.code-shell[data-open="true"] .code-shell__expand:hover,
+.code-shell[data-open="true"] .code-shell__expand:focus-visible {
+  background: rgb(var(--ctp-mocha-green-rgb) / 0.06);
+}
+.code-shell[data-open="true"] .code-shell__chev,
+.code-shell[data-open="true"] .code-shell__expand-label { display: none; }
+
+.code-shell__fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms var(--ease-out-cubic);
+}
+.code-shell[data-open="true"] .code-shell__fold { grid-template-rows: 1fr; }
+.code-shell__foldinner { overflow: hidden; min-height: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .code-shell__fold,
+  .code-shell__chev { transition: none; }
+}
+
+.code-shell__corners { display: none; }
+
+/* ---- terminal (remark-terminal) — shell session: command + output ---- */
+.terminal {
+  position: relative;
+  margin: 1.8em 0;
+  border: 1px solid var(--frame-line);
+  background: var(--crust);
+  font-family: var(--frame-font);
+  overflow: hidden;
+}
+.terminal__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 13px;
+  border-bottom: 1px solid var(--green);
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgb(0 0 0 / 0.26) 0 1px,
+    transparent 1px 3px
+  );
+  color: var(--frame-mut);
+  font-family: var(--frame-font);
+  font-size: 0.7rem;
+}
+.terminal__bar::before {
+  content: "";
+  width: 7px;
+  height: 9px;
+  background: var(--green);
+  box-shadow: 0 0 7px var(--green);
+  flex: none;
+}
+.terminal__tag {
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--green);
+}
+.terminal__title { color: var(--subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.terminal__rule { flex: 1; }
+.terminal__copy {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--subtext);
+  font-family: var(--frame-font);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.25em 0;
+  cursor: pointer;
+  user-select: none;
+  transition: color 150ms ease;
+}
+.terminal__copy::before { content: "⧉ "; }
+.terminal__copy:hover,
+.terminal__copy:focus-visible {
+  color: var(--green);
+  outline: none;
+}
+.terminal__copy[data-copied="true"],
+.terminal__copy[data-copied="true"]:hover {
+  color: var(--peach);
+}
+.terminal__body {
+  margin: 0;
+  padding: 0.85em 0;
+  background: transparent;
+  overflow-x: auto;
+}
+.terminal__code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  font-family: var(--frame-font);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  background: transparent;
+  color: var(--subtext);
+  border: 0;
+  padding: 0;
+  white-space: normal;
+  /* output isn't selectable; command lines opt back in below */
+  user-select: none;
+}
+.terminal__line {
+  display: block;
+  min-height: 1.55em;
+  padding: 0 1.25em;
+  white-space: pre;
+}
+/* command lines: prompt glyph in accent, command text bright */
+.terminal__line[data-cmd] {
+  color: var(--text);
+  user-select: text;
+}
+.terminal__line[data-cmd]::before,
+.terminal__cursorline::before {
+  content: attr(data-prompt) " ";
+  color: var(--green);
+  user-select: none;
+}
+/* a resting block cursor on a fresh prompt line below the output, seated level
+   with the prompt glyph (bottom on the baseline, height ~the glyph cap). */
+.terminal__cursor {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.9em;
+  vertical-align: -0.12em;
+  background: var(--green);
+  opacity: 0.55;
+  animation: terminal-blink 1.1s steps(1) infinite;
+}
+@keyframes terminal-blink {
+  50% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .terminal__cursor { animation: none; }
+}
+
+/* ---- stepwise (remark-stepwise) — two-pane state + execution frame ---- */
+.stepwise {
+  margin: 1.8em 0;
+  border: 1px solid var(--frame-line);
+  background: var(--crust);
+  font-family: var(--frame-font);
+  overflow: hidden;
+}
+.stepwise__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 13px;
+  border-bottom: 1px solid var(--frame-line);
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgb(0 0 0 / 0.26) 0 1px,
+    transparent 1px 3px
+  );
+  color: var(--subtext);
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+.stepwise__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.stepwise__pane {
+  margin: 0;
+  padding: 0.8em 0;
+  background: transparent;
+  overflow-x: auto;
+}
+.stepwise__pane code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  font-family: var(--frame-font);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  padding: 0;
+  white-space: normal;
+}
+.stepwise__pane .line {
+  display: block;
+  min-height: 1.55em;
+  padding: 0 1.25em 0 2.25em;
+  position: relative;
+  white-space: pre;
+}
+/* state pane sits above the source, raised and divided */
+.stepwise__state {
+  background: var(--base);
+  border-bottom: 1px solid var(--frame-line);
+}
+/* active (executing) line — peach bar + ▸ gutter, like a code highlight */
+.stepwise__src .line[data-active="true"] {
+  background: rgb(var(--ctp-mocha-peach-rgb) / 0.1);
+  box-shadow: inset 3px 0 0 var(--peach);
+}
+.stepwise__src .line[data-active="true"]::before {
+  content: "▸";
+  position: absolute;
+  left: 0.7em;
+  top: 0;
+  color: var(--peach);
+  pointer-events: none;
+}
+
+/* ---- code-result (remark-result) — code block + joined output pane ---- */
+.code-result {
+  margin: 1.8em 0;
+}
+.code-result .code-shell {
+  margin: 0;
+  border-bottom: 0;
+}
+.code-result__output {
+  border: 1px solid var(--frame-line);
+  background: var(--crust);
+  font-family: var(--frame-font);
+  overflow: hidden;
+}
+.code-result__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 13px;
+  border-top: 1px solid var(--frame-line-dim);
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgb(0 0 0 / 0.26) 0 1px,
+    transparent 1px 3px
+  );
+  color: var(--subtext);
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+.code-result__tag { font-weight: 500; }
+.code-result__exit { color: var(--frame-mut); }
+.code-result__output[data-failed="true"] {
+  border-color: var(--red);
+}
+.code-result__output[data-failed="true"] .code-result__bar {
+  color: var(--red);
+}
+.code-result__output[data-failed="true"] .code-result__exit {
+  color: var(--red);
+}
+.code-result__output pre {
+  margin: 0;
+  padding: 0.85em 1.25em;
+  overflow-x: auto;
+  font-family: var(--frame-font);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--text);
+  white-space: pre;
+}
+
+/* Expanded hit areas: the visual controls are small chrome, but the tap target
+   floor is 44px — a pseudo-element carries the difference without changing the
+   rendered size. */
+.code-shell__copy,
+.terminal__copy,
+.code-fold__toggle,
+.code-shell__expand {
+  position: relative;
+}
+.code-shell__copy::after,
+.terminal__copy::after,
+.code-fold__toggle::after,
+.code-shell__expand::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+
+/* frame scrollbars — thin, chrome-colored, themed with the frame */
+.code-shell__body,
+.terminal__body,
+.stepwise__pane,
+.code-result__output pre {
+  scrollbar-width: thin;
+  scrollbar-color: var(--frame-line) transparent;
+}
+.code-shell__body::-webkit-scrollbar,
+.terminal__body::-webkit-scrollbar,
+.stepwise__pane::-webkit-scrollbar,
+.code-result__output pre::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+.code-shell__body::-webkit-scrollbar-thumb,
+.terminal__body::-webkit-scrollbar-thumb,
+.stepwise__pane::-webkit-scrollbar-thumb,
+.code-result__output pre::-webkit-scrollbar-thumb {
+  background: var(--frame-line);
+  border: 3px solid var(--crust);
+}
+.code-shell__body::-webkit-scrollbar-thumb:hover,
+.terminal__body::-webkit-scrollbar-thumb:hover,
+.stepwise__pane::-webkit-scrollbar-thumb:hover,
+.code-result__output pre::-webkit-scrollbar-thumb:hover {
+  background: var(--frame-mut);
+}
+.code-shell__body::-webkit-scrollbar-track,
+.terminal__body::-webkit-scrollbar-track,
+.stepwise__pane::-webkit-scrollbar-track,
+.code-result__output pre::-webkit-scrollbar-track {
+  background: transparent;
 }

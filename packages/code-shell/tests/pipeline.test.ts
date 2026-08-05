@@ -24,7 +24,7 @@ describe("remarkCodeShell pipeline (.md)", () => {
   it("renders a plain code block as a code-shell figure", async () => {
     const html = await render('```ts\nconst x = 1;\n```');
     expect(html).toContain('<figure class="code-shell"');
-    expect(html).toContain('[ TypeScript ]');
+    expect(html).toContain('<span class="code-shell__tag">TypeScript</span>');
     expect(html).toContain('code-shell__copy');
     expect(html).toContain("const");
   });
