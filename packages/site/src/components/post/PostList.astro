@@ -1,10 +1,18 @@
 ---
-import { getCollection } from "astro:content";
 import BaseLayout from "../core/BaseLayout.astro";
 import Date from "../core/Date.astro";
 import ScreenGrid from "../layout/ScreenGrid.astro";
 import HoverItem from "../layout/HoverItem.astro";
 import { getReadingTime } from "../../util/ReadingTime";
+import { heatIcons } from "../../util/heat";
+import { canonicalPath, type CollectionKey } from "../../content.config";
+import { displayTitle } from "../../util/DisplayTitle";
+import type { CollectionEntry } from "astro:content";
+
+interface Props {
+  posts: CollectionEntry<CollectionKey>[];
+  title: string;
+}
 const { posts, title } = Astro.props;
 ---
 
@@ -15,22 +23,22 @@ const { posts, title } = Astro.props;
   <ScreenGrid>
     {
       posts.map((post) => (
-        <HoverItem href={`/${post.data.type}/${post.id}`}>
-            <h2>{post.data.title}</h2>
-            {post.data.description && <p>{post.data.description}</p>}
+        <HoverItem href={canonicalPath(post)}>
+            <h2>{displayTitle(post.data, post.id)}</h2>
+            {"description" in post.data && post.data.description && <p>{post.data.description}</p>}
             <div class="details">
-              {post.data.growth && (
+              {"heat" in post.data && post.data.heat && (
                 <>
                   <svg class="icon">
-                    <use href={`/img/icons.svg#${post.data.growth}-icon`} />
+                    <use href={`/img/icons.svg#${heatIcons[post.data.heat]}`} />
                   </svg>
-                  <span class="growth">{post.data.growth}</span>
+                  <span class="heat">{post.data.heat}</span>
                 </>
                 <span class="separator">⋄</span>
               )}
               <Date date={post.data.date} />
               <span class="separator">⋄</span>
-              <span class="reading-time">{getReadingTime(post.body)}</span>
+              <span class="reading-time">{getReadingTime(post.body ?? "")}</span>
             </div>
         </HoverItem>
       ))

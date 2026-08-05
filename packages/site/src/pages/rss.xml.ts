@@ -1,18 +1,17 @@
 import rss from "@astrojs/rss";
-import { getAllContent } from "../content.config";
+import { getAllContent, canonicalPath } from "../content.config";
 import type { AstroGlobal } from "astro";
 
 export async function GET(context: AstroGlobal) {
   const collections = await getAllContent();
 
   const items = collections
-    .filter((post) => !post.data.draft)
     .map((post) => ({
-      title: post.data.title,
+      title: post.data.title ?? post.id,
       pubDate: post.data.date,
       description:
         "description" in post.data ? post.data.description : undefined,
-      link: `/${post.data.type}/${post.id}/`,
+      link: canonicalPath(post),
     }))
     .sort((a, b) => b.pubDate.getTime() - a.pubDate.getTime());
 
@@ -20,6 +19,7 @@ export async function GET(context: AstroGlobal) {
     title: "Hunter Henrichsen",
     description: "A collection of unorganized thoughts and ideas",
     site: context.site ?? new URL("https://henrichsen.dev"),
+    trailingSlash: false,
     items,
   });
 }

@@ -1,23 +1,24 @@
 import rss from "@astrojs/rss";
 import type { AstroGlobal } from "astro";
-import { getCollection } from "astro:content";
+import { getPublishedCollection, canonicalPath } from "../../content.config";
 
 export async function GET(context: AstroGlobal) {
-  const collections = await getCollection("fiction");
+  const collections = await getPublishedCollection("snippets");
 
   const items = collections
-    .filter((post) => !post.data.draft)
     .map((post) => ({
-      title: post.data.title,
+      title: post.data.title ?? post.id,
       pubDate: post.data.date,
-      link: `/${post.data.type}/${post.id}/`,
+      description: post.data.description,
+      link: canonicalPath(post),
     }))
     .sort((a, b) => b.pubDate.getTime() - a.pubDate.getTime());
 
   return rss({
-    title: "Fiction | Hunter Henrichsen",
+    title: "Snippets | Hunter Henrichsen",
     description: "A collection of unorganized thoughts and ideas",
     site: context.site ?? new URL("https://henrichsen.dev"),
+    trailingSlash: false,
     items,
   });
 }

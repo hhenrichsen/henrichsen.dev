@@ -3,6 +3,9 @@ import BaseLayout from "../core/BaseLayout.astro";
 import Date from "../core/Date.astro";
 import { getReadingTime } from "../../util/ReadingTime";
 import { render } from "astro:content";
+import { heatIcons } from "../../util/heat";
+import { collectionIndexPath } from "../../content.config";
+import { displayTitle } from "../../util/DisplayTitle";
 const { post } = Astro.props;
 
 const frontmatter = post.data;
@@ -12,15 +15,18 @@ const { Content } = await render(post);
 
 <BaseLayout title={frontmatter.title} description={frontmatter.description} image={frontmatter.image}>
   <article class="container shadow">
-    <a href={`/${frontmatter.type}`}>{`< ${frontmatter.type}`}</a>
-    <h1>{frontmatter.title}</h1>
+    <a href={collectionIndexPath(post.collection)}>{`< ${frontmatter.type}`}</a>
+    <h1>{displayTitle(frontmatter, post.id)}</h1>
+    {frontmatter.link && (
+      <a class="external-link" href={frontmatter.link}>{frontmatter.link} ↗</a>
+    )}
     <div class="details">
-      {frontmatter.growth && (
+      {frontmatter.heat && (
         <>
           <svg class="icon">
-            <use href={`/img/icons.svg#${frontmatter.growth}-icon`} />
+            <use href={`/img/icons.svg#${heatIcons[frontmatter.heat]}`} />
           </svg>
-          <span class="growth">{frontmatter.growth}</span>
+          <span class="heat">{frontmatter.heat}</span>
         </>
         <span class="separator">⋄</span>
       )}

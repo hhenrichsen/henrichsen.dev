@@ -1,6 +1,7 @@
 import { glob } from "astro/loaders";
 // Import utilities from `astro:content`
 import { z, defineCollection, getCollection } from "astro:content";
+import type { CollectionEntry } from "astro:content";
 // Define a `loader` and `schema` for each collection
 const blog = defineCollection({
   loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/blog" }),
@@ -9,7 +10,7 @@ const blog = defineCollection({
     date: z.date(),
     updated: z.date().optional(),
     draft: z.boolean().optional().default(false),
-    tags: z.optional(z.array(z.string())),
+    tags: z.array(z.string()).default([]),
     description: z.optional(z.string()),
     image: z.optional(z.string()),
     type: z.enum(["blog"]),
@@ -23,24 +24,12 @@ const guides = defineCollection({
     title: z.string(),
     date: z.date(),
     updated: z.date().optional(),
-    tags: z.optional(z.array(z.string())),
+    tags: z.array(z.string()).default([]),
     description: z.optional(z.string()),
     type: z.enum(["guide", "cookbook"]),
-    growth: z.enum(["sprout", "bud", "bloom"]),
+    heat: z.enum(["molten", "cooling", "cast"]),
+    facet: z.enum(["tutorial", "how-to", "reference", "explanation"]),
     image: z.optional(z.string()),
-    draft: z.boolean().optional().default(false),
-    static: z.optional(z.string()),
-  }),
-});
-
-const fiction = defineCollection({
-  loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/fiction" }),
-  schema: z.object({
-    title: z.string(),
-    date: z.date(),
-    updated: z.date().optional(),
-    image: z.optional(z.string()),
-    type: z.enum(["fiction"]),
     draft: z.boolean().optional().default(false),
     static: z.optional(z.string()),
   }),
@@ -54,47 +43,68 @@ const lectures = defineCollection({
     updated: z.date().optional(),
     image: z.optional(z.string()),
     type: z.enum(["lecture"]),
+    tags: z.array(z.string()).default([]),
     draft: z.boolean().optional().default(false),
     static: z.optional(z.string()),
   }),
 });
 
-const reading = defineCollection({
-  loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/reading" }),
+const snippets = defineCollection({
+  loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/snippets" }),
   schema: z.object({
-    title: z.string(),
+    title: z.optional(z.string()),
     date: z.date(),
     updated: z.date().optional(),
+    link: z.optional(z.string().url()),
+    description: z.optional(z.string()),
+    tags: z.array(z.string()).default([]),
+    heat: z.optional(z.enum(["molten", "cooling", "cast"])),
     draft: z.boolean().optional().default(false),
-    type: z.enum(["reading"]),
-    image: z.optional(z.string()),
-    static: z.optional(z.string()),
-  }),
-});
-
-const scraps = defineCollection({
-  loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/scraps" }),
-  schema: z.object({
-    title: z.string(),
-    date: z.date(),
-    updated: z.date().optional(),
-    draft: z.boolean().optional().default(false),
-    type: z.enum(["scrap"]),
-    image: z.optional(z.string()),
+    type: z.enum(["snippet"]),
     static: z.optional(z.string()),
   }),
 });
 
 // Export a single `collections` object to register your collection(s)
-export const collections = { blog, guides, fiction, lectures, reading, scraps };
+export const collections = { blog, guides, lectures, snippets };
 
-export async function getAllContent(drafts = false) {
+export type CollectionKey = keyof typeof collections;
+
+const canonicalPrefixes: Record<keyof typeof collections, string> = {
+  blog: "/blog",
+  guides: "/guide",
+  lectures: "/lecture",
+  snippets: "/snippets",
+};
+
+/** Builds the canonical path for a content entry from its collection and id. */
+export function canonicalPath(
+  post: CollectionEntry<keyof typeof collections>
+) {
+  return `${canonicalPrefixes[post.collection]}/${post.id}`;
+}
+
+/** Path of the listing page for a collection. */
+export function collectionIndexPath(collection: keyof typeof collections) {
+  return canonicalPrefixes[collection];
+}
+
+/** Fetches a collection, dropping drafts outside of dev. */
+export async function getPublishedCollection<
+  C extends keyof typeof collections,
+>(name: C) {
+  const entries = await getCollection(name);
+  return import.meta.env.DEV
+    ? entries
+    : entries.filter((post) => !post.data.draft);
+}
+
+/** Every published entry across all collections. */
+export async function getAllContent() {
   const allContent = await Promise.all(
     Object.keys(collections).map((collection) =>
-      getCollection(collection as keyof typeof collections)
+      getPublishedCollection(collection as keyof typeof collections)
     )
   );
-  return drafts
-    ? allContent.flat()
-    : allContent.flat().filter((post) => !post.data.draft);
+  return allContent.flat();
 }

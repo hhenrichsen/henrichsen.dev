@@ -1,7 +1,7 @@
 ---
-import { getCollection } from "astro:content";
+import { getPublishedCollection } from "../content.config";
 import PostList from "../components/post/PostList.astro";
-const posts = (await getCollection("guides")).sort(
+const posts = (await getPublishedCollection("guides")).sort(
   (a, b) => b.data.date.getTime() - a.data.date.getTime()
 );
 ---

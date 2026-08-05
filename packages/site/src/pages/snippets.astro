@@ -1,0 +1,9 @@
+---
+import { getPublishedCollection } from "../content.config";
+import PostList from "../components/post/PostList.astro";
+const posts = (await getPublishedCollection("snippets")).sort(
+  (a, b) => b.data.date.getTime() - a.data.date.getTime()
+);
+---
+
+<PostList posts={posts} title="Snippets" />

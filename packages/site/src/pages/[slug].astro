@@ -1,6 +1,5 @@
 ---
-import { getAllContent } from "../content.config";
-import Post from "../components/post/Post.astro";
+import { getAllContent, canonicalPath } from "../content.config";
 
 export async function getStaticPaths() {
   const collections = await getAllContent();
@@ -14,6 +13,19 @@ export async function getStaticPaths() {
 }
 
 const { post } = Astro.props;
+const target = canonicalPath(post);
+const canonical = new URL(target, Astro.site ?? "https://henrichsen.dev");
 ---
 
-<Post post={post} />
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="refresh" content={`0;url=${target}`} />
+    <link rel="canonical" href={canonical} />
+    <meta name="robots" content="noindex" />
+    <title>{post.data.title ?? post.id}</title>
+  </head>
+  <body data-pagefind-ignore="all">
+    <a href={target}>{target}</a>
+  </body>
+</html>

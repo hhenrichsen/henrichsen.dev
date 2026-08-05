@@ -1,9 +1,9 @@
 ---
-import { getCollection, render } from "astro:content";
+import { getPublishedCollection } from "../../content.config";
 import Post from "../../components/post/Post.astro";
 
 export async function getStaticPaths() {
-  const posts = await getCollection("scraps");
+  const posts = await getPublishedCollection("snippets");
   return posts.map((post) => ({
     params: { slug: post.id },
     props: { post },

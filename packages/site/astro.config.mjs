@@ -56,7 +56,16 @@ export default defineConfig({
       },
     }),
     mdx(),
-    sitemap(),
+    sitemap({
+      filter: (page) => {
+        const path = new URL(page).pathname;
+        return (
+          path === "/" ||
+          path === "/search" ||
+          /^\/(blog|guide|lecture|snippets)(\/|$)/.test(path)
+        );
+      },
+    }),
     pagefind(),
   ],
 });
