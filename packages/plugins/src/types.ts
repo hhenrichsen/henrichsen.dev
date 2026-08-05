@@ -13,6 +13,11 @@ export interface MotionCanvasBlock {
   // of scene duration when unset (resolved at render time, since duration
   // isn't known statically).
   poster?: number;
+  // "fiddle" blocks compile through the same poster pipeline as
+  // "motion-canvas" ones, but the runtime activates an editable fiddle
+  // instead of a read-only player. Defaults to "motion-canvas" wherever
+  // unset (older callers, existing tests).
+  kind?: "motion-canvas" | "fiddle";
 }
 
 export interface PosterManifestSlide {

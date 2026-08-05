@@ -75,6 +75,11 @@ const img = new URL("/img/" + image, Astro.url).toString();
         .mc-controls[data-mc-static] button {
           display: none !important;
         }
+        /* No JS: the fiddle can't activate either — the hint would just
+           promise an editor that will never open. */
+        .fiddle-activate-hint {
+          display: none !important;
+        }
       </style>
     </noscript>
     <CodeFold />
@@ -125,6 +130,8 @@ const img = new URL("/img/" + image, Astro.url).toString();
   let bound = false;
   let runtime: Promise<typeof import("../../motion-canvas/runtime")> | null =
     null;
+  let fiddleRuntime: Promise<typeof import("../../fiddle/fiddle-runtime")> | null =
+    null;
 
   async function activateMotionCanvas(container: HTMLElement) {
     if (container.dataset.motionCanvasInitialized) return;
@@ -135,11 +142,38 @@ const img = new URL("/img/" + image, Astro.url).toString();
     delete container.dataset.motionCanvasActivating;
   }
 
+  // Fiddles never join the eager `mc-engine` fast path — an editor can't
+  // self-open, so there's no autoplay-equivalent that would justify
+  // hydrating one before a reader actually clicks it.
+  async function activateFiddle(container: HTMLElement) {
+    if (container.dataset.fiddleInitialized) return;
+    if (container.dataset.fiddleActivating) return;
+    container.dataset.fiddleActivating = "true";
+    try {
+      fiddleRuntime ??= import("../../fiddle/fiddle-runtime");
+      await (await fiddleRuntime).activateFiddle(container);
+    } catch (error) {
+      console.error("[fiddle] Failed to load the fiddle chunk:", error);
+      fiddleRuntime = null;
+    } finally {
+      delete container.dataset.fiddleActivating;
+    }
+  }
+
   function initMotionCanvasActivator() {
     if (bound) return;
     bound = true;
     document.addEventListener("click", (e) => {
       if (!(e.target instanceof Element)) return;
+      // Only the preview button activates a fiddle — the static view also
+      // contains a code-shell block (with its own copy button), and neither
+      // should launch the editor.
+      const previewButton = e.target.closest<HTMLElement>("button.fiddle-preview");
+      const fiddleContainer = previewButton?.closest<HTMLElement>("[data-fiddle]");
+      if (fiddleContainer) {
+        activateFiddle(fiddleContainer);
+        return;
+      }
       const container = e.target.closest<HTMLElement>("[data-motion-canvas]");
       if (container) activateMotionCanvas(container);
     });

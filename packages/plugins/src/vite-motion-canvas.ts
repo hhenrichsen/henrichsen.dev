@@ -10,6 +10,8 @@ const VIRTUAL_COLORS_ID = "virtual:motion-canvas-colors";
 const RESOLVED_COLORS_ID = "\0" + VIRTUAL_COLORS_ID;
 const VIRTUAL_COLOR_CONFIG_ID = "virtual:motion-canvas-color-config";
 const RESOLVED_COLOR_CONFIG_ID = "\0" + VIRTUAL_COLOR_CONFIG_ID;
+const VIRTUAL_FIDDLE_SOURCE_PREFIX = "virtual:fiddle-source/";
+const RESOLVED_FIDDLE_SOURCE_PREFIX = "\0" + VIRTUAL_FIDDLE_SOURCE_PREFIX;
 
 export function registerMotionCanvasBlocks(blocks: MotionCanvasBlock[]): void {
   defaultRegistry.registerBlocks(blocks);
@@ -73,6 +75,7 @@ export function generateRegistryModule(
     return `
 export const animations = new Map();
 export async function getAnimation(hash) { return null; }
+export async function getFiddleSource(hash) { return null; }
 export function hasAnimation(hash) { return false; }
 export function getAllHashes() { return []; }
 `;
@@ -82,12 +85,18 @@ export function getAllHashes() { return []; }
     .map(
       (block) => `  ["${block.hash}", {
     load: () => import("virtual:motion-canvas-scene/${block.hash}"),
+    ${
+      block.kind === "fiddle"
+        ? `loadSource: () => import("${VIRTUAL_FIDDLE_SOURCE_PREFIX}${block.hash}"),`
+        : ""
+    }
     title: ${JSON.stringify(block.title || "")},
     caption: ${JSON.stringify(block.caption || "")},
     autoplay: ${block.autoplay ?? false},
     width: ${block.width ?? 0},
     height: ${block.height ?? 0},
     hasSlides: ${block.hasSlides ?? false},
+    kind: ${JSON.stringify(block.kind ?? "motion-canvas")},
   }]`,
     )
     .join(",\n");
@@ -110,7 +119,18 @@ export async function getAnimation(hash) {
     width: entry.width,
     height: entry.height,
     hasSlides: entry.hasSlides,
+    kind: entry.kind,
   };
+}
+
+// Fiddle-kind entries only: the original fence source, imported lazily so it
+// never reaches an eagerly-loaded chunk. Null for motion-canvas entries and
+// unknown hashes alike — callers gate on \`kind\` first.
+export async function getFiddleSource(hash) {
+  const entry = animations.get(hash);
+  if (!entry || entry.kind !== "fiddle") return null;
+  const module = await entry.loadSource();
+  return module.default;
 }
 
 export function hasAnimation(hash) {
@@ -246,6 +266,12 @@ export async function compileScene(
       compilerOptions: {
         jsx: "react-jsx",
         jsxImportSource: "@canvas-commons/2d",
+        // Fiddle scenes (and any future motion-canvas one) can declare
+        // canvas-commons components with legacy `@signal`/`@initial`
+        // decorators on `declare` fields — esbuild only emits its
+        // decorator helpers with this on, matching the compiler.ts
+        // Babel path's `proposal-decorators` (version: "legacy") output.
+        experimentalDecorators: true,
       },
     },
   });
@@ -298,6 +324,11 @@ export function viteMotionCanvasPlugin(
         return `\0virtual:motion-canvas-scene/${hash}.tsx`;
       }
 
+      if (id.startsWith(VIRTUAL_FIDDLE_SOURCE_PREFIX)) {
+        const hash = id.slice(VIRTUAL_FIDDLE_SOURCE_PREFIX.length);
+        return `${RESOLVED_FIDDLE_SOURCE_PREFIX}${hash}`;
+      }
+
       return null;
     },
 
@@ -329,6 +360,12 @@ export function viteMotionCanvasPlugin(
 
         console.warn(`[vite-motion-canvas] Scene not found: ${hash}`);
         return `export default null;\n`;
+      }
+
+      if (id.startsWith(RESOLVED_FIDDLE_SOURCE_PREFIX)) {
+        const hash = id.slice(RESOLVED_FIDDLE_SOURCE_PREFIX.length);
+        const block = registry.getBlock(hash);
+        return `export default ${JSON.stringify(block?.code ?? "")};\n`;
       }
 
       return null;

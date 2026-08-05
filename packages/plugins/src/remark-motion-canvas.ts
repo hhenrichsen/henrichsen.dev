@@ -28,7 +28,10 @@ interface MdxJsxFlowElement {
   type: "mdxJsxFlowElement";
   name: string;
   attributes: MdxJsxAttribute[];
-  children: Array<MdxJsxFlowElement | MdxJsxTextNode>;
+  // A raw mdast `code` node is a legal child: it's how a fiddle figure hands
+  // its static view off to code-shell, which runs later in the same remark
+  // pipeline and replaces it in place.
+  children: Array<MdxJsxFlowElement | MdxJsxTextNode | Code>;
 }
 
 export interface MotionCanvasOptions {
@@ -118,6 +121,14 @@ function postersRequiredByDefault(): boolean {
 
 export function generateHash(content: string): string {
   return createHash("sha256").update(content).digest("hex").slice(0, 16);
+}
+
+// motion-canvas hashes are content-only (unprefixed) to keep every existing
+// poster's content address stable; fiddle hashes are prefixed so identical
+// source registered under both kinds (one fence a player, another a fiddle)
+// gets two independent registry/poster entries instead of colliding.
+export function blockHash(code: string, kind: "motion-canvas" | "fiddle"): string {
+  return generateHash(kind === "fiddle" ? `fiddle:${code}` : code);
 }
 
 // Strips block/line comments and string/template literals so a plain regex
@@ -564,6 +575,123 @@ export function createPlayerNode(
   };
 }
 
+// Static (pre-activation) preview half of a fiddle figure: the poster image
+// plus a click affordance. No scrub controls — a fiddle isn't playing yet,
+// it's an inert frame waiting for its editor.
+// Reuses `.motion-canvas-container`/`.mc-poster` for the frame + poster
+// sizing (border, rounded corners, --mc-ar aspect box) instead of duplicating
+// that CSS under a fiddle-specific name — `.fiddle-poster` stays as a second
+// class purely so the runtime can select "the poster inside a fiddle" without
+// also matching player posters elsewhere on the page.
+function createFiddleStaticPreview(
+  block: MotionCanvasBlock,
+  poster: PosterManifestEntry | null,
+): MdxJsxFlowElement {
+  const w = block.width || 1920;
+  const h = block.height || 1080;
+  const children: MdxJsxFlowElement["children"] = [];
+
+  if (poster) {
+    children.push({
+      type: "mdxJsxFlowElement",
+      name: "img",
+      attributes: [
+        { type: "mdxJsxAttribute", name: "class", value: "mc-poster fiddle-poster" },
+        { type: "mdxJsxAttribute", name: "src", value: poster.src },
+        {
+          type: "mdxJsxAttribute",
+          name: "alt",
+          value: block.title ?? block.caption ?? "",
+        },
+        { type: "mdxJsxAttribute", name: "width", value: String(poster.width) },
+        { type: "mdxJsxAttribute", name: "height", value: String(poster.height) },
+        { type: "mdxJsxAttribute", name: "loading", value: "lazy" },
+        { type: "mdxJsxAttribute", name: "decoding", value: "async" },
+      ],
+      children: [],
+    });
+  }
+
+  children.push({
+    type: "mdxJsxFlowElement",
+    name: "div",
+    attributes: [
+      { type: "mdxJsxAttribute", name: "class", value: "fiddle-activate-hint" },
+    ],
+    children: [{ type: "text", value: "Click to edit ▸" }],
+  });
+
+  return {
+    type: "mdxJsxFlowElement",
+    name: "button",
+    attributes: [
+      {
+        type: "mdxJsxAttribute",
+        name: "class",
+        value: "fiddle-preview motion-canvas-container",
+      },
+      { type: "mdxJsxAttribute", name: "type", value: "button" },
+      { type: "mdxJsxAttribute", name: "style", value: `--mc-ar: ${w} / ${h}` },
+      { type: "mdxJsxAttribute", name: "aria-label", value: "Edit this fiddle" },
+    ],
+    children,
+  };
+}
+
+// The fiddle figure's static view holds two things side by side: the fence
+// source rendered by code-shell (a plain `code` node handed off, not a
+// second rendering path) and the scene poster with an activation hint.
+// Activation replaces `.fiddle-static`'s contents with the split
+// editor/animation layout in place.
+export function createFiddleNode(
+  block: MotionCanvasBlock,
+  codeNode: Code,
+  poster?: PosterManifestEntry | null,
+): MdxJsxFlowElement {
+  const w = block.width || 1920;
+  const h = block.height || 1080;
+
+  const attributes: MdxJsxAttribute[] = [
+    { type: "mdxJsxAttribute", name: "class", value: "fiddle-figure" },
+    { type: "mdxJsxAttribute", name: "data-fiddle", value: "true" },
+    { type: "mdxJsxAttribute", name: "data-scene-hash", value: block.hash },
+    { type: "mdxJsxAttribute", name: "style", value: `--fiddle-ar: ${w} / ${h}` },
+  ];
+
+  if (block.title) {
+    attributes.push({ type: "mdxJsxAttribute", name: "data-title", value: block.title });
+  }
+  if (block.width) {
+    attributes.push({ type: "mdxJsxAttribute", name: "data-width", value: String(block.width) });
+  }
+  if (block.height) {
+    attributes.push({ type: "mdxJsxAttribute", name: "data-height", value: String(block.height) });
+  }
+
+  const children: MdxJsxFlowElement["children"] = [
+    {
+      type: "mdxJsxFlowElement",
+      name: "div",
+      attributes: [
+        { type: "mdxJsxAttribute", name: "class", value: "fiddle-static" },
+        { type: "mdxJsxAttribute", name: "data-fiddle-static", value: "true" },
+      ],
+      children: [codeNode, createFiddleStaticPreview(block, poster ?? null)],
+    },
+  ];
+
+  if (block.caption) {
+    children.push({
+      type: "mdxJsxFlowElement",
+      name: "figcaption",
+      attributes: [{ type: "mdxJsxAttribute", name: "class", value: "fiddle-caption" }],
+      children: [{ type: "text", value: block.caption }],
+    });
+  }
+
+  return { type: "mdxJsxFlowElement", name: "figure", attributes, children };
+}
+
 export function isMotionCanvasBlock(node: Code): boolean {
   if (node.lang === "motion-canvas") {
     return true;
@@ -572,6 +700,21 @@ export function isMotionCanvasBlock(node: Code): boolean {
     return true;
   }
   return false;
+}
+
+// A fiddle fence is always ```tsx fiddle``` — lang stays the real language
+// (so an unmodified fence still highlights correctly wherever it lands) and
+// the "fiddle" meta keyword is the activation marker, stripped back off
+// before the source reaches code-shell.
+export function isFiddleBlock(node: Code): boolean {
+  if ((node.lang ?? "").toLowerCase() !== "tsx") return false;
+  return !!node.meta && /(?:^|\s)fiddle(?:\s|$)/.test(node.meta);
+}
+
+function stripFiddleKeyword(meta: string | null | undefined): string | null {
+  if (!meta) return null;
+  const stripped = meta.replace(/(?:^|\s)fiddle(?:\s|$)/, " ").trim();
+  return stripped.length > 0 ? stripped : null;
 }
 
 export function getBlockLanguage(node: Code): string {
@@ -602,7 +745,11 @@ export const remarkMotionCanvas: Plugin<[MotionCanvasOptions?], Root> = (
     }> = [];
 
     visit(tree, "code", (node: Code, index, parent) => {
-      if (isMotionCanvasBlock(node) && index !== undefined && parent) {
+      if (
+        (isMotionCanvasBlock(node) || isFiddleBlock(node)) &&
+        index !== undefined &&
+        parent
+      ) {
         blocks.push({ node, index, parent });
       }
     });
@@ -611,22 +758,26 @@ export const remarkMotionCanvas: Plugin<[MotionCanvasOptions?], Root> = (
 
     for (let i = blocks.length - 1; i >= 0; i--) {
       const { node, index, parent } = blocks[i]!;
+      const isFiddle = isFiddleBlock(node);
       const code = node.value;
-      const hash = generateHash(code);
+      const hash = blockHash(code, isFiddle ? "fiddle" : "motion-canvas");
       const metaOptions = parseMeta(node.meta);
 
       const block: MotionCanvasBlock = {
         hash,
         code,
-        lang: getBlockLanguage(node),
+        lang: isFiddle ? "tsx" : getBlockLanguage(node),
         title: metaOptions.title,
         caption: metaOptions.caption,
         autoplay: metaOptions.autoplay ?? defaultAutoplay,
         width: metaOptions.width,
         height: metaOptions.height,
         sourceFile: file.path,
-        hasSlides: detectSlideUsage(code),
+        // Fiddles have no slide chrome — the poster harness always renders
+        // them as a single scene regardless of beginSlide() usage.
+        hasSlides: isFiddle ? false : detectSlideUsage(code),
         poster: metaOptions.poster,
+        kind: isFiddle ? "fiddle" : "motion-canvas",
       };
 
       const variantId = posterVariantId(
@@ -645,7 +796,17 @@ export const remarkMotionCanvas: Plugin<[MotionCanvasOptions?], Root> = (
       }
 
       extractedBlocks.push(block);
-      parent.children[index] = createPlayerNode(block, posterEntry);
+      if (isFiddle) {
+        const codeNode: Code = {
+          type: "code",
+          lang: "tsx",
+          meta: stripFiddleKeyword(node.meta),
+          value: code,
+        };
+        parent.children[index] = createFiddleNode(block, codeNode, posterEntry);
+      } else {
+        parent.children[index] = createPlayerNode(block, posterEntry);
+      }
     }
 
     if (extractedBlocks.length > 0) {

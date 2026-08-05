@@ -79,4 +79,29 @@ describe("generateRegistryModule", () => {
     const code = generateRegistryModule();
     expect(code).toContain("hasSlides: entry.hasSlides");
   });
+
+  it("defaults kind to motion-canvas", () => {
+    registerMotionCanvasBlocks([makeBlock({ hash: "h1" })]);
+    const code = generateRegistryModule();
+    expect(code).toContain('kind: "motion-canvas"');
+  });
+
+  it("includes a loadSource entry for fiddle-kind blocks", () => {
+    registerMotionCanvasBlocks([makeBlock({ hash: "h1", kind: "fiddle" })]);
+    const code = generateRegistryModule();
+    expect(code).toContain('kind: "fiddle"');
+    expect(code).toContain('loadSource: () => import("virtual:fiddle-source/h1")');
+  });
+
+  it("omits a per-entry loadSource for motion-canvas-kind blocks", () => {
+    registerMotionCanvasBlocks([makeBlock({ hash: "h1" })]);
+    const code = generateRegistryModule();
+    expect(code).not.toContain('loadSource: () => import("virtual:fiddle-source/h1")');
+  });
+
+  it("exposes getFiddleSource", () => {
+    registerMotionCanvasBlocks([makeBlock({ hash: "h1", kind: "fiddle" })]);
+    const code = generateRegistryModule();
+    expect(code).toContain("export async function getFiddleSource(hash)");
+  });
 });

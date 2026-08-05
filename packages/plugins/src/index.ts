@@ -10,8 +10,11 @@ export {
   remarkMotionCanvas,
   parseMeta,
   isMotionCanvasBlock,
+  isFiddleBlock,
   createPlayerNode,
+  createFiddleNode,
   generateHash,
+  blockHash,
   getBlockLanguage,
   detectSlideUsage,
 } from "./remark-motion-canvas";

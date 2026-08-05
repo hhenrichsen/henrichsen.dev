@@ -11,6 +11,9 @@
   "devDependencies": {
     "concurrently": "^9.1.2"
   },
+  "overrides": {
+    "@codemirror/state": "6.7.1"
+  },
   "workspaces": [
     "packages/*"
   ]

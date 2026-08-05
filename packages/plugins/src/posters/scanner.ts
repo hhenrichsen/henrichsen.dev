@@ -9,8 +9,9 @@ import { VFile } from "vfile";
 import { remarkStepwise, remarkResult, remarkTerminal } from "@henrichsen.dev/code-shell";
 import {
   isMotionCanvasBlock,
+  isFiddleBlock,
   parseMeta,
-  generateHash,
+  blockHash,
   getBlockLanguage,
   detectSlideUsage,
   posterVariantId,
@@ -84,22 +85,24 @@ export async function scanFile(
   const scenes: ScannedScene[] = [];
 
   visit(tree, "code", (node: Code) => {
-    if (!isMotionCanvasBlock(node)) return;
+    const isFiddle = isFiddleBlock(node);
+    if (!isMotionCanvasBlock(node) && !isFiddle) return;
     const code = node.value;
-    const hash = generateHash(code);
+    const hash = blockHash(code, isFiddle ? "fiddle" : "motion-canvas");
     const meta = parseMeta(node.meta);
     const block: MotionCanvasBlock = {
       hash,
       code,
-      lang: getBlockLanguage(node),
+      lang: isFiddle ? "tsx" : getBlockLanguage(node),
       title: meta.title,
       caption: meta.caption,
       autoplay: meta.autoplay ?? false,
       width: meta.width,
       height: meta.height,
       sourceFile: filePath,
-      hasSlides: detectSlideUsage(code),
+      hasSlides: isFiddle ? false : detectSlideUsage(code),
       poster: meta.poster,
+      kind: isFiddle ? "fiddle" : "motion-canvas",
     };
     scenes.push({ block, sourceFile: filePath });
   });

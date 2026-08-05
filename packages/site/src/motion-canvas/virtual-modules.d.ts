@@ -8,7 +8,9 @@ declare module "virtual:motion-canvas-registry" {
     width: number;
     height: number;
     hasSlides: boolean;
+    kind: "motion-canvas" | "fiddle";
   } | null>;
+  export function getFiddleSource(hash: string): Promise<string | null>;
   export function hasAnimation(hash: string): boolean;
   export function getAllHashes(): string[];
 }

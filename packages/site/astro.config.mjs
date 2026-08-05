@@ -21,8 +21,35 @@ export default defineConfig({
   build: {
     format: "file",
   },
+  // The sandboxed fiddle iframe (opaque origin, no allow-same-origin) fetches
+  // its vendor modules and frame.html from this origin — dev/preview need the
+  // same Access-Control-Allow-Origin production already needs for that fetch to
+  // resolve. Astro's own top-level `server.headers` (not `vite.server`/
+  // `vite.preview`) is the one config both the dev server and the static
+  // `astro preview` server actually read (the latter calls Vite's `preview()`
+  // with `configFile: false`, so vite.* config in this file never reaches it).
+  server: {
+    headers: { "Access-Control-Allow-Origin": "*" },
+  },
   vite: {
     plugins: [viteMotionCanvasPlugin()],
+    optimizeDeps: {
+      // Only ever reached via the fiddle's dynamic import() chain (worker
+      // construction, the editor chunk) — Vite's dev-time dependency scanner
+      // doesn't crawl those the way it does static imports, so without this
+      // the first fiddle activation on a fresh dev server triggers a
+      // mid-session "new dependencies optimized" full reload per package.
+      // Listing them lets Vite pre-bundle at startup instead.
+      include: [
+        "@canvas-commons/2d",
+        "@babel/standalone",
+        "@codemirror/state",
+        "@codemirror/view",
+        "@codemirror/language",
+        "@codemirror/lang-javascript",
+        "@codemirror/lint",
+      ],
+    },
     build: {
       rollupOptions: {
         output: {

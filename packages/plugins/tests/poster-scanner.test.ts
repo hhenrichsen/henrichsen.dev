@@ -47,6 +47,20 @@ describe("scanFile", () => {
   });
 });
 
+describe("scanFile fiddle fences", () => {
+  it("collects a top-level fiddle fence", async () => {
+    const text = `\`\`\`tsx fiddle\n${SCENE_CODE}\n\`\`\`\n`;
+    const scenes = await scanFile("test.mdx", text);
+    expect(scenes).toHaveLength(1);
+    expect(scenes[0]!.block.kind).toBe("fiddle");
+  });
+
+  it("marks a motion-canvas fence with kind: motion-canvas", async () => {
+    const scenes = await scanFile("test.mdx", FENCE());
+    expect(scenes[0]!.block.kind).toBe("motion-canvas");
+  });
+});
+
 describe("scanContent", () => {
   let root: string;
 

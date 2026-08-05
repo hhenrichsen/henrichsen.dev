@@ -179,6 +179,32 @@ export default makeScene2D(function* (view) {
 });
 ```
 
+## Fiddle — editable scene (compiled from a `declare` field + JSX)
+
+Static view: the fence source as a normal code block, plus the scene poster. First
+click loads the editor, the compile worker, and the sandboxed iframe; live edits
+recompile and hot-swap the running scene.
+
+```tsx fiddle caption="Editable pulse (fiddle)"
+import { initial, signal, Circle, makeScene2D } from "@canvas-commons/2d";
+import { createRef } from "@canvas-commons/core";
+import type { SimpleSignal } from "@canvas-commons/core";
+
+class Pulse extends Circle {
+    @initial(80)
+    @signal()
+    public declare readonly amount: SimpleSignal<number, this>;
+}
+
+export default makeScene2D(function* (view) {
+    const pulse = createRef<Pulse>();
+
+    view.add(<Pulse ref={pulse} size={280} fill={"#a6e3a1"} amount={80} />);
+
+    yield* pulse().scale(1.4, 1).to(1, 1);
+});
+```
+
 ## Wide content
 
 Long lines force horizontal scroll; highlights, diff markers, and folds have to

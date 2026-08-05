@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.0.1",
   "scripts": {
-    "dev": "astro dev --host",
+    "dev": "bun run fiddle-vendor && astro dev --host",
     "posters": "bun ../plugins/scripts/render-posters.ts .",
     "fiddle-vendor": "bun ../fiddle/scripts/build-vendor.ts .",
     "build": "MC_POSTERS_REQUIRED=1 bun run posters && bun run fiddle-vendor && astro build",
@@ -20,6 +20,7 @@
     "@canvas-commons/2d": "0.3.1",
     "@canvas-commons/core": "0.3.1",
     "@henrichsen.dev/code-shell": "workspace:*",
+    "@henrichsen.dev/fiddle": "workspace:*",
     "@henrichsen.dev/plugins": "workspace:*",
     "astro": "^5.7.14",
     "astro-pagefind": "^1.8.3",

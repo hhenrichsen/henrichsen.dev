@@ -7,7 +7,10 @@
     "./protocol": "./src/protocol.ts",
     "./harness": "./src/harness.ts",
     "./host": "./src/host.ts",
-    "./worker": "./src/worker.ts"
+    "./worker": "./src/worker.ts",
+    "./editor": "./src/editor.ts",
+    "./splitter": "./src/splitter.ts",
+    "./manifest": "./src/manifest.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -18,7 +21,15 @@
   "dependencies": {
     "@babel/standalone": "8.0.4",
     "@canvas-commons/2d": "0.3.1",
-    "@canvas-commons/core": "0.3.1"
+    "@canvas-commons/core": "0.3.1",
+    "@codemirror/autocomplete": "6.20.3",
+    "@codemirror/commands": "6.10.4",
+    "@codemirror/lang-javascript": "6.2.4",
+    "@codemirror/language": "6.12.1",
+    "@codemirror/lint": "6.9.0",
+    "@codemirror/state": "6.7.1",
+    "@codemirror/view": "6.39.13",
+    "@lezer/highlight": "1.2.1"
   },
   "devDependencies": {
     "@babel/types": "^7.28.4",
