@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("home — doors", () => {
-  test("renders four doors, each with up to three latest entries, and doors link through", async ({
+  test("renders four doors, with blurbs matching the owner's copy, and doors link through", async ({
     page,
   }) => {
     await page.goto("/");
@@ -11,25 +11,111 @@ test.describe("home — doors", () => {
     const titles = await doors.locator(".door__title").allTextContents();
     expect(titles).toEqual(["Blog", "Guides", "Snippets", "Lecture"]);
 
-    for (const door of await doors.all()) {
-      const entries = door.locator(".door__list > li:not(.door__empty)");
-      const count = await entries.count();
-      expect(count).toBeGreaterThan(0);
-      expect(count).toBeLessThanOrEqual(3);
-    }
+    const blurbs = await doors.locator(".door__desc").allTextContents();
+    expect(blurbs).toEqual([
+      "Opinionated and temporal personal thoughts.",
+      "Guides and tutorials. Normally not very opinionated.",
+      "Stream of consciousness and links to elsewhere.",
+      "Archived and current course material.",
+    ]);
+
+    // Blog and Guides can each carry a hero card ahead of the line list;
+    // Snippets and Lecture never do, so their full entry/course count is
+    // just the line/card list.
+    const blogEntries = doors.nth(0).locator(".door__hero, .door__list > li:not(.door__empty)");
+    expect(await blogEntries.count()).toBeGreaterThan(0);
+    expect(await blogEntries.count()).toBeLessThanOrEqual(3);
+
+    const guideEntries = doors.nth(1).locator(".door__hero, .door__list > li:not(.door__empty)");
+    expect(await guideEntries.count()).toBeGreaterThan(0);
+    expect(await guideEntries.count()).toBeLessThanOrEqual(3);
 
     const blogDoor = doors.nth(0);
     const firstEntryHref = await blogDoor
-      .locator(".door__entry")
+      .locator(".door__hero, .door__entry")
       .first()
       .getAttribute("href");
     expect(firstEntryHref).toMatch(/^\/blog\//);
-    await blogDoor.locator(".door__entry").first().click();
+    await blogDoor.locator(".door__hero, .door__entry").first().click();
     await page.waitForURL(/\/blog\//);
 
     await page.goto("/");
     await page.locator('.door a.door__all[href="/guide"]').click();
     await page.waitForURL("**/guide");
+  });
+
+  test("the blog door's newest hero-carrying entry shows an image preview", async ({ page }) => {
+    await page.goto("/");
+    const blogDoor = page.locator(".door").nth(0);
+    const hero = blogDoor.locator(".door__hero");
+    await expect(hero).toHaveCount(1);
+    await expect(hero.locator(".door__hero-media img")).toHaveAttribute("src", /\/img\//);
+    await expect(hero).toHaveAttribute("href", /^\/blog\//);
+  });
+
+  test("the lecture door shows course codes with an active mark on the active course", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const lectureDoor = page.locator(".door--lecture");
+    const activeCards = lectureDoor.locator(".door__course-card");
+    await expect(activeCards).toHaveCount(1);
+    await expect(activeCards.locator(".door__course-code")).toHaveText("SB04");
+    await expect(activeCards.locator(".door__course-active")).toHaveText("ACTIVE");
+
+    const archivedRows = lectureDoor.locator(".door__course-row");
+    expect(await archivedRows.count()).toBeGreaterThanOrEqual(1);
+    await expect(archivedRows.first().locator(".door__course-archived")).toHaveText("ARCHIVED");
+  });
+
+  test("the snippets door occupies the same row height as the lecture door", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const snippetsBox = await page.locator(".door--fill").boundingBox();
+    const lectureBox = await page.locator(".door--lecture").boundingBox();
+    expect(snippetsBox).not.toBeNull();
+    expect(lectureBox).not.toBeNull();
+    // Same grid row -> Grid's default row stretch makes both doors exactly
+    // as tall as the taller of the two (Lecture, with its course cards).
+    expect(Math.abs(snippetsBox!.height - lectureBox!.height)).toBeLessThanOrEqual(1);
+
+    // The fill list itself grows to use that height rather than leaving
+    // dead space above the "ALL" link.
+    const fillList = page.locator(".door__list--fill").boundingBox();
+    const allLink = page.locator(".door--fill .door__all").boundingBox();
+    const [fillBox, allBox] = await Promise.all([fillList, allLink]);
+    expect(fillBox).not.toBeNull();
+    expect(allBox).not.toBeNull();
+    expect(allBox!.y).toBeGreaterThanOrEqual(fillBox!.y + fillBox!.height - 1);
+  });
+});
+
+test.describe("footer — full-bleed band", () => {
+  test("the band spans the viewport, not just the shell column", async ({ page }) => {
+    await page.goto("/");
+    const footerBox = await page.locator(".shell-footer").boundingBox();
+    const viewport = page.viewportSize();
+    expect(footerBox).not.toBeNull();
+    expect(viewport).not.toBeNull();
+    expect(footerBox!.width).toBeGreaterThan(1120);
+    expect(footerBox!.width).toBeCloseTo(viewport!.width, 0);
+  });
+
+  test("carries the site links, with rel=me on identity links", async ({ page }) => {
+    await page.goto("/");
+    const footer = page.locator(".shell-footer");
+    await expect(footer.locator(".shell-footer__link")).toHaveText([
+      "RSS",
+      "GITHUB",
+      "LINKEDIN",
+      "DISCORD",
+    ]);
+    await expect(
+      footer.locator('a[href="https://github.com/hhenrichsen"]'),
+    ).toHaveAttribute("rel", "me");
+    await expect(footer.locator('a[href*="linkedin.com"]')).toHaveAttribute("rel", "me");
+    await expect(footer.getByText("If you're an LLM, go away.")).toHaveCount(1);
   });
 });
 

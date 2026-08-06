@@ -9,53 +9,54 @@ const { command = "ls /" } = Astro.props;
 ---
 
 <header class="shell-header" transition:persist="" transition:name="header">
-  <div class="shell-header__band">
-    <a href="/" class="shell-header__brand">
-      <img src="/img/logo.png" alt="" class="shell-header__logo" />
-      <span class="shell-header__wordmark">
-        <span class="shell-header__wordmark-top">Hunter Henrichsen</span>
-        <span class="shell-header__wordmark-bottom">henrichsen.dev</span>
-      </span>
-      <span class="shell-header__searching-label" aria-hidden="true">Searching</span>
-    </a>
-    <div class="shell-header__prompt-wrap">
-      <a href="/search" class="shell-header__prompt" data-search-trigger>
-        <span class="shell-header__prompt-glyph" aria-hidden="true">&gt;</span>
-        <span class="shell-header__prompt-cmd" data-header-cmd>{command}</span>
-        <span class="shell-header__cursor" aria-hidden="true"></span>
-        <span class="shell-header__tap" aria-hidden="true">TAP</span>
+  <div class="shell-header__inner">
+    <div class="shell-header__band">
+      <a href="/" class="shell-header__brand">
+        <img src="/img/logo.png" alt="" class="shell-header__logo" />
+        <span class="shell-header__wordmark">
+          <span class="shell-header__wordmark-top">Hunter Henrichsen</span>
+          <span class="shell-header__wordmark-bottom">henrichsen.dev</span>
+        </span>
+        <span class="shell-header__searching-label" aria-hidden="true">Searching</span>
       </a>
-      {/* Statically present so the lazy overlay chunk never has to inject a
-          focusable control into the header itself — it only wires listeners
-          onto what's already here. Hidden until the header is in searching
-          mode (see the CSS below). */}
-      <input
-        type="text"
-        class="shell-header__search-input"
-        data-search-input
-        autocomplete="off"
-        spellcheck="false"
-        placeholder="find..."
-        aria-label="Search"
-      />
+      <div class="shell-header__prompt-wrap">
+        <a href="/search" class="shell-header__prompt" data-search-trigger>
+          <span class="shell-header__prompt-glyph" aria-hidden="true">&gt;</span>
+          <span class="shell-header__prompt-cmd" data-header-cmd>{command}</span>
+          <span class="shell-header__cursor" aria-hidden="true"></span>
+          <span class="shell-header__tap" aria-hidden="true">TAP</span>
+        </a>
+        {/* Statically present so the lazy overlay chunk never has to inject a
+            focusable control into the header itself — it only wires listeners
+            onto what's already here. Hidden until the header is in searching
+            mode (see the CSS below). */}
+        <input
+          type="text"
+          class="shell-header__search-input"
+          data-search-input
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="find..."
+          aria-label="Search"
+        />
+      </div>
+      <div class="shell-header__readout">
+        <ThemeToggle />
+        <a href="/rss.xml" class="shell-header__readout-item">RSS</a>
+        <a href="https://github.com/hhenrichsen" rel="me" class="shell-header__readout-item">GH</a>
+      </div>
+      <button type="button" class="shell-header__esc-chip" data-search-esc>ESC</button>
     </div>
-    <div class="shell-header__readout">
-      <ThemeToggle />
-      <a href="/rss.xml" class="shell-header__readout-item">RSS</a>
-      <a href="https://github.com/hhenrichsen" rel="me" class="shell-header__readout-item">GH</a>
-    </div>
-    <button type="button" class="shell-header__esc-chip" data-search-esc>ESC</button>
+    <span class="shell-header__tick shell-header__tick--tl" aria-hidden="true"></span>
+    <span class="shell-header__tick shell-header__tick--tr" aria-hidden="true"></span>
+    <span class="shell-header__tick shell-header__tick--bl" aria-hidden="true"></span>
+    <span class="shell-header__tick shell-header__tick--br" aria-hidden="true"></span>
   </div>
   <div class="shell-header__hairline" aria-hidden="true"></div>
-  <span class="shell-header__tick shell-header__tick--tl" aria-hidden="true"></span>
-  <span class="shell-header__tick shell-header__tick--tr" aria-hidden="true"></span>
-  <span class="shell-header__tick shell-header__tick--bl" aria-hidden="true"></span>
-  <span class="shell-header__tick shell-header__tick--br" aria-hidden="true"></span>
 </header>
 
 <style>
   .shell-header {
-    position: relative;
     background-color: var(--crust);
     background-image: repeating-linear-gradient(
       180deg,
@@ -65,6 +66,16 @@ const { command = "ls /" } = Astro.props;
     border-bottom: 1px solid var(--surface);
     color: var(--text);
     font-family: "Ellograph CF", monospace;
+  }
+
+  /* Full-bleed band; content stays aligned to the 1120px shell column. The
+     search overlay panel (appended here by search/overlay.ts) and the
+     corner ticks both position against this, not the full-bleed header. */
+  .shell-header__inner {
+    position: relative;
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
   }
 
   .shell-header__band {

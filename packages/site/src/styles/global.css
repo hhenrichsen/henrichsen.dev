@@ -1537,7 +1537,7 @@ html::-webkit-scrollbar-track,
    open — see BaseLayout.astro's activator) and appended into the
    (transition:persist'd) header, so it styles from here rather than a
    scoped Astro component style block. The dim sits under the header/panel
-   in the stacking order; the panel is a child of .shell-header itself, so
+   in the stacking order; the panel is a child of .shell-header__inner, so
    `top: 100%` drops it directly under the band with no height math. */
 .search-overlay__dim {
   position: fixed;

@@ -136,19 +136,21 @@ const img = new URL("/img/" + image, Astro.url).toString();
     <CopyCode />
   </head>
   <body>
-    <div class="shell">
-      <Header command={command} />
+    <Header command={command} />
 
+    <div class="shell">
       <main transition:animate="fade">
         <slot />
       </main>
-
-      <Footer class="container col footer" />
     </div>
+
+    <Footer />
   </body>
 </html>
 
 <style>
+  /* Header and footer are full-bleed bands (own styles); only the page
+     body between them is constrained to the 1120px column. */
   .shell {
     display: flex;
     flex-direction: column;

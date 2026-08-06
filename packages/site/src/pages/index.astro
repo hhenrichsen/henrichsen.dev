@@ -1,10 +1,12 @@
 ---
+import type { CollectionEntry } from "astro:content";
 import BaseLayout from "../components/core/BaseLayout.astro";
 import HeatFill from "../components/post/HeatFill.astro";
 import { getPublishedCollection, canonicalPath, collectionIndexPath } from "../content.config";
 import { displayTitle } from "../util/DisplayTitle";
 import { formatDotDate } from "../util/formatDate";
-import { courseOf, sessionLabel } from "../util/lecture";
+import { courseOf, sessionNumber, sessionLabel } from "../util/lecture";
+import { courseInfo } from "../data/courses";
 
 function sortDesc<T extends { data: { date: Date } }>(list: T[]): T[] {
   return [...list].sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
@@ -17,36 +19,56 @@ const [blogPosts, guidePosts, lecturePosts, snippetPosts] = await Promise.all([
   getPublishedCollection("snippets").then(sortDesc),
 ]);
 
-const doors = [
-  {
-    num: "01",
-    title: "Blog",
-    description: "Opinionated, moment-in-time thoughts on whatever I'm doing.",
-    href: collectionIndexPath("blog"),
-    posts: blogPosts,
-  },
-  {
-    num: "02",
-    title: "Guides",
-    description: "How to do a thing. Kept current, not opinionated, doesn't go stale.",
-    href: collectionIndexPath("guides"),
-    posts: guidePosts,
-  },
-  {
-    num: "03",
-    title: "Snippets",
-    description: "I learned a thing. Short, unpolished, sometimes just a link.",
-    href: collectionIndexPath("snippets"),
-    posts: snippetPosts,
-  },
-  {
-    num: "04",
-    title: "Lecture",
-    description: "Archived course material, in order, with the animations intact.",
-    href: collectionIndexPath("lectures"),
-    posts: lecturePosts,
-  },
-] as const;
+type EntryPost = CollectionEntry<"blog"> | CollectionEntry<"guides"> | CollectionEntry<"snippets">;
+
+// The newest entry carrying `hero` (not necessarily the newest entry overall)
+// gets promoted into the door's image slot; everything else — including a
+// newer, hero-less entry — stays a plain line below it. No entry anywhere
+// with `hero` set means no image slot at all, not a placeholder.
+function splitHeroEntries<T extends EntryPost>(posts: T[], totalCap: number) {
+  const hero = posts.find((post) => Boolean(post.data.hero)) ?? null;
+  const remaining = hero ? posts.filter((post) => post !== hero) : posts;
+  const lineCap = hero ? totalCap - 1 : totalCap;
+  return { hero, lines: remaining.slice(0, lineCap) };
+}
+
+const blog = splitHeroEntries(blogPosts, 3);
+const guides = splitHeroEntries(guidePosts, 3);
+
+// Snippets has no hero slot — it fills the column with more, plainer lines
+// instead (the door's list is a flex column that stretches to match
+// whatever the Lecture door's course cards make the row).
+const SNIPPETS_LINE_CAP = 8;
+
+const lectureGroups = new Map<string, CollectionEntry<"lectures">[]>();
+for (const post of lecturePosts) {
+  const code = courseOf(post.id);
+  const list = lectureGroups.get(code) ?? [];
+  list.push(post);
+  lectureGroups.set(code, list);
+}
+
+const lectureCourses = Array.from(lectureGroups.entries())
+  .map(([code, entries]) => {
+    const sorted = [...entries].sort(
+      (a, b) => (sessionNumber(b.id) ?? -1) - (sessionNumber(a.id) ?? -1)
+    );
+    const times = entries.map((e) => e.data.date.getTime());
+    const minYear = new Date(Math.min(...times)).getUTCFullYear();
+    const maxYear = new Date(Math.max(...times)).getUTCFullYear();
+    const range = minYear === maxYear ? String(minYear) : `${minYear}–${String(maxYear).slice(2)}`;
+    return {
+      ...courseInfo(code),
+      entries: sorted,
+      count: entries.length,
+      maxTime: Math.max(...times),
+      range,
+    };
+  })
+  .sort((a, b) => b.maxTime - a.maxTime);
+
+const activeCourses = lectureCourses.filter((course) => course.active);
+const archivedCourses = lectureCourses.filter((course) => !course.active);
 ---
 
 <BaseLayout command="ls /">
@@ -62,45 +84,181 @@ const doors = [
   </div>
 
   <div class="doors">
-    {
-      doors.map((door, i) => (
-        <section class="door" data-first={i === 0 ? "true" : "false"} transition:name={`door-${door.num}`}>
-          <div class="door__head">
-            <span class="door__num">{door.num}</span>
-            <h2 class="door__title">{door.title}</h2>
-            <span class="door__count">{String(door.posts.length).padStart(2, "0")}</span>
-          </div>
-          <p class="door__desc">{door.description}</p>
-          <ul class="door__list">
-            {door.posts.slice(0, 3).map((post) => (
-              <li>
-                <a class="door__entry" href={canonicalPath(post)}>
-                  <span class="door__entry-meta" transition:name={`meta-${post.collection}-${post.id}`}>
-                    {post.collection === "guides" && "heat" in post.data && post.data.heat ? (
-                      <HeatFill heat={post.data.heat} size="sm" />
-                    ) : post.collection === "lectures" ? (
-                      `${courseOf(post.id)} · ${sessionLabel(post.id)}`
-                    ) : (
-                      formatDotDate(post.data.date)
-                    )}
-                  </span>
-                  <span
-                    class="door__entry-title"
-                    transition:name={`title-${post.collection}-${post.id}`}
-                  >
-                    {displayTitle(post.data, post.id)}
-                  </span>
-                </a>
-              </li>
-            ))}
-            {door.posts.length === 0 && <li class="door__empty">Nothing published yet.</li>}
-          </ul>
-          <a class="door__all" href={door.href}>
-            ALL {door.posts.length} →
+    <section class="door" data-first="true" transition:name="door-01">
+      <div class="door__head">
+        <span class="door__num">01</span>
+        <h2 class="door__title">Blog</h2>
+        <span class="door__count">{String(blogPosts.length).padStart(2, "0")}</span>
+      </div>
+      <p class="door__desc">Opinionated and temporal personal thoughts.</p>
+      {
+        blog.hero && (
+          <a class="door__hero" href={canonicalPath(blog.hero)}>
+            <span class="door__hero-media">
+              <img src={`/img/${blog.hero.data.hero}`} alt="" loading="lazy" />
+            </span>
+            <span
+              class="door__hero-date"
+              transition:name={`meta-${blog.hero.collection}-${blog.hero.id}`}
+            >
+              {formatDotDate(blog.hero.data.date)}
+            </span>
+            <span
+              class="door__hero-title"
+              transition:name={`title-${blog.hero.collection}-${blog.hero.id}`}
+            >
+              {displayTitle(blog.hero.data, blog.hero.id)}
+            </span>
           </a>
-        </section>
-      ))
-    }
+        )
+      }
+      <ul class="door__list">
+        {blog.lines.map((post) => (
+          <li>
+            <a class="door__entry" href={canonicalPath(post)}>
+              <span class="door__entry-meta" transition:name={`meta-${post.collection}-${post.id}`}>
+                {formatDotDate(post.data.date)}
+              </span>
+              <span class="door__entry-title" transition:name={`title-${post.collection}-${post.id}`}>
+                {displayTitle(post.data, post.id)}
+              </span>
+            </a>
+          </li>
+        ))}
+        {blogPosts.length === 0 && <li class="door__empty">Nothing published yet.</li>}
+      </ul>
+      <a class="door__all" href={collectionIndexPath("blog")}>
+        ALL {blogPosts.length} →
+      </a>
+    </section>
+
+    <section class="door" data-first="false" transition:name="door-02">
+      <div class="door__head">
+        <span class="door__num">02</span>
+        <h2 class="door__title">Guides</h2>
+        <span class="door__count">{String(guidePosts.length).padStart(2, "0")}</span>
+      </div>
+      <p class="door__desc">Guides and tutorials. Normally not very opinionated.</p>
+      {
+        guides.hero && (
+          <a class="door__hero" href={canonicalPath(guides.hero)}>
+            <span class="door__hero-media">
+              <img src={`/img/${guides.hero.data.hero}`} alt="" loading="lazy" />
+            </span>
+            <span
+              class="door__hero-meta"
+              transition:name={`meta-${guides.hero.collection}-${guides.hero.id}`}
+            >
+              {"heat" in guides.hero.data && guides.hero.data.heat && (
+                <HeatFill heat={guides.hero.data.heat} size="sm" />
+              )}
+            </span>
+            <span
+              class="door__hero-title"
+              transition:name={`title-${guides.hero.collection}-${guides.hero.id}`}
+            >
+              {displayTitle(guides.hero.data, guides.hero.id)}
+            </span>
+          </a>
+        )
+      }
+      <ul class="door__list">
+        {guides.lines.map((post) => (
+          <li>
+            <a class="door__entry" href={canonicalPath(post)}>
+              <span class="door__entry-meta" transition:name={`meta-${post.collection}-${post.id}`}>
+                {"heat" in post.data && post.data.heat ? (
+                  <HeatFill heat={post.data.heat} size="sm" />
+                ) : (
+                  formatDotDate(post.data.date)
+                )}
+              </span>
+              <span class="door__entry-title" transition:name={`title-${post.collection}-${post.id}`}>
+                {displayTitle(post.data, post.id)}
+              </span>
+            </a>
+          </li>
+        ))}
+        {guidePosts.length === 0 && <li class="door__empty">Nothing published yet.</li>}
+      </ul>
+      <a class="door__all" href={collectionIndexPath("guides")}>
+        ALL {guidePosts.length} →
+      </a>
+    </section>
+
+    <section class="door door--fill" data-first="false" transition:name="door-03">
+      <div class="door__head">
+        <span class="door__num">03</span>
+        <h2 class="door__title">Snippets</h2>
+        <span class="door__count">{String(snippetPosts.length).padStart(2, "0")}</span>
+      </div>
+      <p class="door__desc">Stream of consciousness and links to elsewhere.</p>
+      <ul class="door__list door__list--fill">
+        {snippetPosts.slice(0, SNIPPETS_LINE_CAP).map((post) => (
+          <li>
+            <a class="door__entry" href={canonicalPath(post)}>
+              <span class="door__entry-meta" transition:name={`meta-${post.collection}-${post.id}`}>
+                {formatDotDate(post.data.date)}
+              </span>
+              <span class="door__entry-title" transition:name={`title-${post.collection}-${post.id}`}>
+                {displayTitle(post.data, post.id)}
+              </span>
+            </a>
+          </li>
+        ))}
+        {snippetPosts.length === 0 && <li class="door__empty">Nothing published yet.</li>}
+      </ul>
+      <a class="door__all" href={collectionIndexPath("snippets")}>
+        ALL {snippetPosts.length} →
+      </a>
+    </section>
+
+    <section class="door door--lecture" data-first="false" transition:name="door-04">
+      <div class="door__head">
+        <span class="door__num">04</span>
+        <h2 class="door__title">Lecture</h2>
+        <span class="door__count">{String(lecturePosts.length).padStart(2, "0")}</span>
+      </div>
+      <p class="door__desc">Archived and current course material.</p>
+      <div class="door__courses">
+        {activeCourses.map((course) => (
+          <div class="door__course-card" data-course={course.code}>
+            <div class="door__course-card-head">
+              <span class="door__course-dot" aria-hidden="true" />
+              <span class="door__course-code">{course.code}</span>
+              <span class="door__course-name">{course.name}</span>
+              <span class="door__course-active">ACTIVE</span>
+            </div>
+            <ul class="door__course-sessions">
+              {course.entries.slice(0, 2).map((post) => (
+                <li>
+                  <a class="door__course-session" href={canonicalPath(post)}>
+                    <span class="door__course-session-num">{sessionLabel(post.id)}</span>
+                    <span class="door__course-session-title">{displayTitle(post.data, post.id)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <div class="door__course-meta">
+              {course.count} SESSION{course.count === 1 ? "" : "S"} · {course.range}
+            </div>
+          </div>
+        ))}
+        {archivedCourses.map((course) => (
+          <div class="door__course-row" data-course={course.code}>
+            <span class="door__course-code door__course-code--archived">{course.code}</span>
+            <span class="door__course-name door__course-name--archived">
+              {course.name} · {course.count} session{course.count === 1 ? "" : "s"}
+            </span>
+            <span class="door__course-archived">ARCHIVED</span>
+          </div>
+        ))}
+        {lectureCourses.length === 0 && <p class="door__empty">Nothing published yet.</p>}
+      </div>
+      <a class="door__all" href={collectionIndexPath("lectures")}>
+        ALL COURSES →
+      </a>
+    </section>
   </div>
 </BaseLayout>
 
@@ -133,6 +291,8 @@ const doors = [
   }
 
   .door {
+    display: flex;
+    flex-direction: column;
     background: var(--mantle);
     padding: 26px 34px 30px;
     border-left: 2px solid var(--surface);
@@ -167,18 +327,91 @@ const doors = [
 
   .door__desc {
     margin-top: 8px;
-    max-width: 44ch;
+    max-width: 46ch;
     font: 400 12.5px/1.6 "Ellograph CF", monospace;
     color: var(--subtext);
+  }
+
+  /* Hero preview: the door's newest hero-carrying entry, promoted above the
+     line list. */
+  .door__hero {
+    display: block;
+    margin-top: 16px;
+    color: inherit;
+  }
+
+  .door__hero-media {
+    display: block;
+    position: relative;
+    height: 132px;
+    overflow: hidden;
+    border: 1px solid var(--surface);
+    background: var(--crust);
+  }
+
+  .door__hero-media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+      180deg,
+      rgb(0 0 0 / 0.22) 0 1px,
+      transparent 1px 3px
+    );
+  }
+
+  .door__hero-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .door__hero-date {
+    display: block;
+    margin-top: 14px;
+    font: 400 10.5px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.1em;
+    color: var(--subtext);
+  }
+
+  .door__hero-meta {
+    display: block;
+    margin-top: 14px;
+  }
+
+  .door__hero-title {
+    display: block;
+    margin-top: 8px;
+    font: 400 20px/1.32 "Addington CF", Georgia, serif;
+    color: var(--text);
+    transition: color 150ms ease;
+  }
+
+  .door__hero:hover .door__hero-title {
+    color: var(--yellow);
   }
 
   .door__list {
     list-style: none;
     margin: 20px 0 0;
-    padding: 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--surface);
+    flex: 1;
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
+
+  .door__hero + .door__list {
+    margin-top: 18px;
+  }
+
+  .door--fill .door__list--fill {
+    padding-top: 0;
+    border-top: none;
+    justify-content: space-between;
   }
 
   .door__entry {
@@ -218,6 +451,114 @@ const doors = [
     font: 500 10px/1 "Ellograph CF", monospace;
     letter-spacing: 0.14em;
     color: var(--green);
+  }
+
+  /* Lecture door: courses at equal weight, active mark from the data
+     module — no single course gets a bigger banner than the others. */
+  .door__courses {
+    margin-top: 18px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .door__course-card {
+    border: 1px solid var(--surface);
+    background: var(--crust);
+  }
+
+  .door__course-card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--surface);
+  }
+
+  .door__course-dot {
+    width: 6px;
+    height: 8px;
+    flex: none;
+    background: var(--green);
+  }
+
+  .door__course-code {
+    font: 600 12px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.12em;
+    color: var(--text);
+  }
+
+  .door__course-name {
+    font: 400 13.5px/1.4 "Addington CF", Georgia, serif;
+    color: var(--subtext);
+  }
+
+  .door__course-active {
+    margin-left: auto;
+    font: 500 9px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.14em;
+    color: var(--green);
+  }
+
+  .door__course-sessions {
+    list-style: none;
+    margin: 0;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .door__course-session {
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+    color: inherit;
+  }
+
+  .door__course-session:hover .door__course-session-title {
+    color: var(--yellow);
+  }
+
+  .door__course-session-num {
+    width: 22px;
+    flex: none;
+    font: 400 10.5px/1.5 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .door__course-session-title {
+    font: 400 14.5px/1.45 "Addington CF", Georgia, serif;
+    color: var(--text);
+    transition: color 150ms ease;
+  }
+
+  .door__course-meta {
+    padding: 0 14px 12px;
+    font: 400 10px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.1em;
+    color: var(--subtext);
+  }
+
+  .door__course-row {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--surface);
+  }
+
+  .door__course-code--archived,
+  .door__course-name--archived {
+    color: var(--subtext);
+  }
+
+  .door__course-archived {
+    margin-left: auto;
+    font: 500 9px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.14em;
+    color: var(--subtext);
   }
 
   @media (max-width: 720px) {

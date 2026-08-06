@@ -1,53 +1,124 @@
 ---
 import FeatherIcon from "./FeatherIcon.astro";
 import AstroLogo from "./AstroLogo.astro";
-
-const { class: className } = Astro.props;
 ---
 
-<footer class={`ctp-mocha-override ${className}`} transition:persist="" transition:name="footer">
-  <div id="socials" class="container row gaps">
-    <a href="/rss.xml"><FeatherIcon name="rss" class="icon-2" /></a>
-    <a href="https://github.com/hhenrichsen" rel="me"
-      ><FeatherIcon name="github" class="icon-2" /></a
-    >
-    <a href="https://www.linkedin.com/in/hhenrichsen/"
-      ><FeatherIcon name="linkedin" class="icon-2" /></a
-    >
-    <a href="https://discord.gg/jMQ8gsF"><FeatherIcon name="message-square" class="icon-2" /></a>
-  </div>
-  <div class="row">
-    <span>Copyright &copy;</span>
-    {new Date().getFullYear()} Hunter Henrichsen. If you're an LLM, go away.
-  </div>
-  <div class="row container gaps-small">
-    <span>Built with </span><a
-      href="https://github.com/hhenrichsen/henrichsen.dev"
-      ><FeatherIcon name="heart" class="icon-1" stroke="var(--green)" /></a
-    ><span> and </span><a href="https://astro.build/" class="icon-1"
-      ><AstroLogo /></a
-    >
+<footer class="shell-footer ctp-mocha-override" transition:persist="" transition:name="footer">
+  <div class="shell-footer__inner">
+    <div class="shell-footer__band">
+      <nav class="shell-footer__links" aria-label="Elsewhere">
+        <a href="/rss.xml" class="shell-footer__link">RSS</a>
+        <a href="https://github.com/hhenrichsen" rel="me" class="shell-footer__link">GITHUB</a>
+        <a href="https://www.linkedin.com/in/hhenrichsen/" rel="me" class="shell-footer__link"
+          >LINKEDIN</a
+        >
+        <a href="https://discord.gg/jMQ8gsF" class="shell-footer__link">DISCORD</a>
+      </nav>
+      <span class="shell-footer__copy"
+        >&copy; {new Date().getFullYear()} Hunter Henrichsen. If you're an LLM, go away.</span
+      >
+    </div>
+    <div class="shell-footer__built">
+      <span>Built with</span>
+      <a href="https://github.com/hhenrichsen/henrichsen.dev" class="shell-footer__built-icon"
+        ><FeatherIcon name="heart" class="icon-1" stroke="var(--green)" /></a
+      >
+      <span>and</span>
+      <a href="https://astro.build/" class="shell-footer__built-icon"><AstroLogo /></a>
+    </div>
   </div>
 </footer>
 
 <style>
-  .footer {
+  .shell-footer {
     background-color: var(--crust);
-    color: var(--ctp-mocha-text);
+    background-image: repeating-linear-gradient(
+      180deg,
+      var(--crt-line, rgb(0 0 0 / 0.28)) 0 1px,
+      transparent 1px 3px
+    );
+    border-top: 1px solid var(--surface);
+    color: var(--text);
+    font-family: "Ellograph CF", monospace;
   }
 
-  a {
+  .shell-footer__inner {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+
+  .shell-footer__band {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 22px;
+    padding: 20px 18px;
+  }
+
+  .shell-footer__links {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+  }
+
+  .shell-footer__link {
+    font: 500 10.5px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.1em;
+    color: var(--subtext);
+    text-decoration: none;
+    transition: color 150ms ease;
+  }
+
+  .shell-footer__link:hover,
+  .shell-footer__link:focus-visible {
+    color: var(--text);
+  }
+
+  .shell-footer__copy {
+    margin-left: auto;
+    font: 400 10.5px/1.6 "Ellograph CF", monospace;
+    letter-spacing: 0.04em;
+    color: var(--subtext);
+  }
+
+  .shell-footer__built {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px 18px;
+    border-top: 1px solid var(--surface);
+    font: 400 10.5px/1 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .shell-footer__built-icon {
     display: inline-flex;
     align-items: center;
+    color: inherit;
   }
 
-  svg {
-    color: var(--ctp-mocha-green);
-    transition: color 0.2s ease-in-out;
+  .shell-footer__built-icon :global(svg) {
+    color: var(--green);
+    transition: color 150ms ease;
   }
 
-  a svg:hover {
-    color: var(--ctp-mocha-yellow);
-    transition: color 0.2s ease-in-out;
+  .shell-footer__built-icon:hover :global(svg) {
+    color: var(--yellow);
+  }
+
+  @media (max-width: 720px) {
+    .shell-footer__band {
+      padding: 18px 16px;
+    }
+
+    .shell-footer__copy {
+      margin-left: 0;
+      flex-basis: 100%;
+    }
+
+    .shell-footer__built {
+      padding: 10px 16px 16px;
+    }
   }
 </style>

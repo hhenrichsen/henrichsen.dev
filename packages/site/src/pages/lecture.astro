@@ -6,6 +6,7 @@ import { getPublishedCollection, canonicalPath } from "../content.config";
 import type { CollectionEntry } from "astro:content";
 import { displayTitle } from "../util/DisplayTitle";
 import { courseOf, sessionNumber, sessionLabel } from "../util/lecture";
+import { courseInfo } from "../data/courses";
 
 const posts = await getPublishedCollection("lectures");
 
@@ -17,10 +18,9 @@ for (const post of posts) {
   groups.set(course, list);
 }
 
-// The course with the most recent session is "current"; every other course
-// gets the ARCHIVED band. There's no frontmatter flag for this — it's
-// derived from the data because a course's active window is exactly "still
-// has its own posts landing more recently than any other course's."
+// Active/archived and display naming come from src/data/courses.ts, not from
+// the data — a course stays "current" until its entry there says otherwise,
+// even between sessions landing.
 const courses = Array.from(groups.entries())
   .map(([course, entries]) => {
     const sorted = [...entries].sort(
@@ -31,11 +31,9 @@ const courses = Array.from(groups.entries())
     const minYear = new Date(Math.min(...times)).getUTCFullYear();
     const maxYear = new Date(maxTime).getUTCFullYear();
     const range = minYear === maxYear ? String(minYear) : `${minYear}–${String(maxYear).slice(2)}`;
-    return { course, entries: sorted, count: entries.length, maxTime, range };
+    return { ...courseInfo(course), entries: sorted, count: entries.length, maxTime, range };
   })
   .sort((a, b) => b.maxTime - a.maxTime);
-
-const activeCourse = courses[0]?.course;
 ---
 
 <BaseLayout title="Lecture" command="ls lecture/">
@@ -47,12 +45,12 @@ const activeCourse = courses[0]?.course;
     />
     <div class="course-list">
       {
-        courses.map(({ course, entries, count, range }) => {
-          const archived = course !== activeCourse;
+        courses.map(({ code, active, entries, count, range }) => {
+          const archived = !active;
           return (
             <section class="course">
               <StripeBanner
-                label={course}
+                label={code}
                 meta={`${count} SESSION${count === 1 ? "" : "S"} · ${range}${archived ? " · ARCHIVED" : ""}`}
                 archived={archived}
               />

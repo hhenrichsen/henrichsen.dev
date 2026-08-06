@@ -385,7 +385,11 @@ function buildElements(header: HTMLElement): OverlayElements {
 
   panel.append(status, results);
   document.body.append(dim);
-  header.append(panel);
+  // The header band itself is full-bleed; the panel positions against the
+  // 1120px-wide inner wrapper so it lines up with the shell column, not the
+  // viewport edges.
+  const inner = header.querySelector<HTMLElement>(".shell-header__inner") ?? header;
+  inner.append(panel);
 
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-expanded", "false");
