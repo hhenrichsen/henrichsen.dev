@@ -50,7 +50,12 @@ const fiddleEditorTheme = EditorView.theme(
     ".cm-content": {
       fontFamily: "var(--frame-font)",
       caretColor: "var(--green)",
-      padding: "0.85em 1.25em",
+      // Asymmetric left padding: CodeMirror's own line-number gutter
+      // (a separate element, auto-widened to its content) already supplies
+      // the gap code-shell's `.line::before` reserves inline — a matching
+      // 1.25em here would double it and shift code text right of where the
+      // static rendering starts it.
+      padding: "0.85em 1.25em 0.85em 0.85em",
     },
     ".cm-line": {
       lineHeight: "1.55",

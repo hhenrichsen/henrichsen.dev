@@ -576,15 +576,15 @@ export function createPlayerNode(
   };
 }
 
-// The fiddle frame's shared header (mockup frame 02): window-dot chrome tag,
-// filename, language badge, and copy/run/reset — the same header spans both
+// The fiddle frame's shared header: window-dot chrome tag, filename,
+// language badge, and copy/run/reset — the same header spans both
 // the code and animation panes in both the static and activated states, so
 // it's built once here rather than per-state. Reuses code-shell's own bar
 // classes (`.code-shell__bar`/`__tag`/`__title`/`__rule`) instead of forking
 // a parallel set — the fiddle-* classes below only exist for the buttons
 // code-shell doesn't have.
 function createFiddleFrameHeader(block: MotionCanvasBlock): MdxJsxFlowElement {
-  const language = resolveLanguage("tsx");
+  const language = resolveLanguage("typescript");
   const filename = block.title ?? "fiddle.tsx";
 
   return {
@@ -630,9 +630,9 @@ function createFiddleFrameHeader(block: MotionCanvasBlock): MdxJsxFlowElement {
         attributes: [
           { type: "mdxJsxAttribute", name: "class", value: "fiddle-run" },
           { type: "mdxJsxAttribute", name: "type", value: "button" },
-          // Inert until activation gives it a compiler to talk to — disabled
-          // (not hidden) so the header's width doesn't jump when it wakes up.
-          { type: "mdxJsxAttribute", name: "disabled", value: null },
+          // Enabled from the start: Run is one of the broad activation
+          // surfaces (BaseLayout delegates its pre-activation click into
+          // activate-then-compile), not just a post-activation control.
         ],
         children: [{ type: "text", value: "Run" }],
       },
@@ -651,38 +651,17 @@ function createFiddleFrameHeader(block: MotionCanvasBlock): MdxJsxFlowElement {
 }
 
 // The animation pane's centered, letterboxed box: the poster occupies it
-// before activation, a canvas-hosting iframe after. `.fiddle-activate`
-// overlays it as a real button (free keyboard activation) and is hidden by
-// `[data-fiddle-initialized]` CSS once the runtime takes the box over as a
-// play/pause surface instead.
+// before activation, a canvas-hosting iframe after. No overlay button of its
+// own — the box itself (and the code pane, and the real play/run buttons)
+// are the broad activation surface BaseLayout delegates clicks from.
 function createFiddleCanvasBox(
   block: MotionCanvasBlock,
   poster: PosterManifestEntry | null,
 ): MdxJsxFlowElement {
-  const children: MdxJsxFlowElement["children"] = [
-    {
-      type: "mdxJsxFlowElement",
-      name: "button",
-      attributes: [
-        { type: "mdxJsxAttribute", name: "class", value: "fiddle-activate" },
-        { type: "mdxJsxAttribute", name: "type", value: "button" },
-        { type: "mdxJsxAttribute", name: "aria-label", value: "Edit this fiddle" },
-      ],
-      children: [
-        {
-          type: "mdxJsxFlowElement",
-          name: "span",
-          attributes: [
-            { type: "mdxJsxAttribute", name: "class", value: "fiddle-activate-hint" },
-          ],
-          children: [{ type: "text", value: "Click to edit ▸" }],
-        },
-      ],
-    },
-  ];
+  const mediaChildren: MdxJsxFlowElement["children"] = [];
 
   if (poster) {
-    children.push({
+    mediaChildren.push({
       type: "mdxJsxFlowElement",
       name: "img",
       attributes: [
@@ -706,7 +685,14 @@ function createFiddleCanvasBox(
     type: "mdxJsxFlowElement",
     name: "div",
     attributes: [{ type: "mdxJsxAttribute", name: "class", value: "fiddle-canvas-box" }],
-    children,
+    children: [
+      {
+        type: "mdxJsxFlowElement",
+        name: "div",
+        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "fiddle-canvas-media" }],
+        children: mediaChildren,
+      },
+    ],
   };
 }
 
@@ -716,7 +702,82 @@ function createFiddleCanvasBox(
 // frame's header shows), and an animation pane holding the letterboxed
 // poster box plus static player controls. Activation swaps pane *contents*
 // (code-shell pre -> CodeMirror, poster -> iframe) in place; the frame,
-// header, divider, and console footer persist across activation untouched.
+// header, and drawer persist across activation untouched.
+// The output drawer's header strip ships collapsed and empty in the static
+// markup (mockup 3a) — activation only ever appends lines and flips
+// data-open, it never builds this chrome, so the strip can't shift when JS
+// takes over.
+function createFiddleDrawer(block: MotionCanvasBlock): MdxJsxFlowElement {
+  const bodyId = `fiddle-drawer-${block.hash}`;
+  return {
+    type: "mdxJsxFlowElement",
+    name: "div",
+    attributes: [
+      { type: "mdxJsxAttribute", name: "class", value: "fiddle-drawer" },
+      { type: "mdxJsxAttribute", name: "data-open", value: "false" },
+    ],
+    children: [
+      {
+        type: "mdxJsxFlowElement",
+        name: "div",
+        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "fiddle-drawer__header" }],
+        children: [
+          {
+            type: "mdxJsxFlowElement",
+            name: "span",
+            attributes: [
+              { type: "mdxJsxAttribute", name: "class", value: "fiddle-drawer__dot" },
+              { type: "mdxJsxAttribute", name: "aria-hidden", value: "true" },
+            ],
+            children: [],
+          },
+          {
+            type: "mdxJsxFlowElement",
+            name: "span",
+            attributes: [{ type: "mdxJsxAttribute", name: "class", value: "fiddle-drawer__label" }],
+            children: [{ type: "text", value: "OUTPUT · 0 LINES" }],
+          },
+          {
+            type: "mdxJsxFlowElement",
+            name: "button",
+            attributes: [
+              { type: "mdxJsxAttribute", name: "class", value: "fiddle-drawer__toggle" },
+              { type: "mdxJsxAttribute", name: "type", value: "button" },
+              { type: "mdxJsxAttribute", name: "aria-expanded", value: "false" },
+              { type: "mdxJsxAttribute", name: "aria-controls", value: bodyId },
+            ],
+            children: [{ type: "text", value: "▸ Expand" }],
+          },
+        ],
+      },
+      {
+        type: "mdxJsxFlowElement",
+        name: "div",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "fiddle-drawer__wrap" },
+          // Collapsed by default: `inert` pulls the (currently empty, but
+          // not always) body out of the tab order and the a11y tree — a
+          // 0fr grid row alone still leaves its content focusable/announced.
+          // CodeFold.astro's toggle keeps this in sync with data-open.
+          { type: "mdxJsxAttribute", name: "inert", value: null },
+        ],
+        children: [
+          {
+            type: "mdxJsxFlowElement",
+            name: "div",
+            attributes: [
+              { type: "mdxJsxAttribute", name: "class", value: "fiddle-drawer__body" },
+              { type: "mdxJsxAttribute", name: "id", value: bodyId },
+              { type: "mdxJsxAttribute", name: "role", value: "log" },
+            ],
+            children: [],
+          },
+        ],
+      },
+    ],
+  };
+}
+
 export function createFiddleNode(
   block: MotionCanvasBlock,
   codeNode: Code,
@@ -761,7 +822,7 @@ export function createFiddleNode(
       {
         type: "mdxJsxAttribute",
         name: "style",
-        value: `--lang-color:${resolveLanguage("tsx").color}`,
+        value: `--lang-color:${resolveLanguage("typescript").color}`,
       },
     ],
     children: [
@@ -783,16 +844,6 @@ export function createFiddleNode(
             type: "mdxJsxFlowElement",
             name: "div",
             attributes: [
-              { type: "mdxJsxAttribute", name: "class", value: "fiddle-divider" },
-              { type: "mdxJsxAttribute", name: "role", value: "separator" },
-              { type: "mdxJsxAttribute", name: "aria-orientation", value: "vertical" },
-            ],
-            children: [],
-          },
-          {
-            type: "mdxJsxFlowElement",
-            name: "div",
-            attributes: [
               {
                 type: "mdxJsxAttribute",
                 name: "class",
@@ -806,15 +857,7 @@ export function createFiddleNode(
           },
         ],
       },
-      {
-        type: "mdxJsxFlowElement",
-        name: "div",
-        attributes: [
-          { type: "mdxJsxAttribute", name: "class", value: "fiddle-console" },
-          { type: "mdxJsxAttribute", name: "role", value: "log" },
-        ],
-        children: [],
-      },
+      createFiddleDrawer(block),
     ],
   };
 

@@ -6,6 +6,12 @@ export interface FiddleImportMap {
 
 export interface FiddleVendorManifest {
   hash: string;
+  // Vendor hash + editor-stack fingerprint (see build-vendor.ts's
+  // computeEditorContractMarker) — the value fiddle-runtime.ts stamps into
+  // localStorage["fiddle-runtime"] after a successful activation, and what
+  // the generated `vendor-stamp.generated.ts` constant is checked against
+  // for eager hydration.
+  stamp: string;
   frameUrl: string;
   harnessUrl: string;
   importMap: FiddleImportMap;

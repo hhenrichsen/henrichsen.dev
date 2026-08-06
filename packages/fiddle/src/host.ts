@@ -54,9 +54,9 @@ export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
 
   const iframe = document.createElement("iframe");
   iframe.sandbox.add("allow-scripts");
-  // Sized entirely by the host page's own CSS (`.fiddle-canvas-box iframe`)
-  // — no inline width/height/border here, since an inline style would
-  // always win over that stylesheet rule and defeat its letterboxing.
+  // Sized entirely by the host page's own CSS (`.fiddle-canvas-media
+  // iframe`) — no inline width/height/border here, since an inline style
+  // would always win over that stylesheet rule and defeat its letterboxing.
   iframe.src = manifest.frameUrl;
   container.appendChild(iframe);
 

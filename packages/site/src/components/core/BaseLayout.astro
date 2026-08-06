@@ -75,13 +75,15 @@ const img = new URL("/img/" + image, Astro.url).toString();
         .mc-controls[data-mc-static] button {
           display: none !important;
         }
-        /* No JS: the fiddle can't activate either — copy/run/reset and the
-           activation hint would just promise something that will never
-           happen. */
-        .fiddle-activate,
+        /* No JS: the fiddle can't activate either — copy/run/reset would
+           just promise something that will never happen. The drawer toggle
+           is dead too (nothing writes lines without JS, and CodeFold.astro
+           is what makes it clickable), so hide it rather than leave a
+           button that does nothing. */
         .fiddle-copy,
         .fiddle-run,
-        .fiddle-reset {
+        .fiddle-reset,
+        .fiddle-drawer__toggle {
           display: none !important;
         }
       </style>
@@ -111,6 +113,7 @@ const img = new URL("/img/" + image, Astro.url).toString();
 
 <script>
   import { ENGINE_VERSION } from "../../motion-canvas/engine-version";
+  import { FIDDLE_VENDOR_STAMP } from "../../fiddle/vendor-stamp.generated";
 
   document.addEventListener("astro:before-swap", (e) => {
     const theme = document.documentElement.classList.contains("dark")
@@ -146,22 +149,48 @@ const img = new URL("/img/" + image, Astro.url).toString();
     delete container.dataset.motionCanvasActivating;
   }
 
-  // Fiddles never join the eager `mc-engine` fast path — an editor can't
-  // self-open, so there's no autoplay-equivalent that would justify
-  // hydrating one before a reader actually clicks it.
-  async function activateFiddle(container: HTMLElement) {
-    if (container.dataset.fiddleInitialized) return;
-    if (container.dataset.fiddleActivating) return;
-    container.dataset.fiddleActivating = "true";
+  // Click activation is itself the play action, matching the click-to-play
+  // facades elsewhere in the site. De-duplication against a concurrent
+  // eager-path activation for the same container lives in fiddle-runtime.ts
+  // (activateFiddle's pendingActivations map) — every caller here just
+  // calls straight through and awaits whatever's already in flight.
+  async function activateFiddle(container: HTMLElement): Promise<boolean> {
+    if (container.dataset.fiddleInitialized) return false;
     try {
       fiddleRuntime ??= import("../../fiddle/fiddle-runtime");
-      await (await fiddleRuntime).activateFiddle(container);
+      return await (await fiddleRuntime).activateFiddle(container, { autoPlay: true });
     } catch (error) {
       console.error("[fiddle] Failed to load the fiddle chunk:", error);
       fiddleRuntime = null;
-    } finally {
-      delete container.dataset.fiddleActivating;
+      return false;
     }
+  }
+
+  // Run's real recompile listener only attaches once activation finishes
+  // (fiddle-runtime.ts wires it up as the last step) — a pre-activation
+  // click on Run has to activate first, then re-dispatch itself so the
+  // now-attached listener actually runs the compile. The synthetic click
+  // re-enters this same delegate, but by then fiddleInitialized is set, so
+  // it falls through to the native listener instead of activating again.
+  // Also the eager-hydration-race path: if an eager activation (started
+  // with autoPlay possibly false, under reduced motion) is already in
+  // flight, this joins it via activateFiddle's shared promise rather than
+  // dropping the click's intent.
+  async function activateThenRun(container: HTMLElement, runButton: HTMLElement) {
+    const activated = await activateFiddle(container);
+    if (activated) runButton.click();
+  }
+
+  // Same race as Run, for Play: a click on the play control while an eager
+  // (possibly non-autoplaying) activation is still in flight has to run
+  // after that activation resolves, and force playback regardless of the
+  // eager path's own autoPlay decision.
+  async function activateThenPlay(container: HTMLElement) {
+    const activated = await activateFiddle(container);
+    if (!activated) return;
+    const playButton = container.querySelector<HTMLElement>(".mc-play-btn");
+    const canvasBox = container.querySelector<HTMLElement>(".fiddle-canvas-box");
+    if (playButton && canvasBox?.dataset.paused === "true") playButton.click();
   }
 
   // Copy reads the live editor's source once a fiddle is activated
@@ -225,14 +254,25 @@ const img = new URL("/img/" + image, Astro.url).toString();
         copyFiddleSource(copyButton);
         return;
       }
-      // Only the activation surface opens the editor — the static view also
-      // contains a code-shell block (with its own hidden copy button), and
-      // neither should launch it.
-      const activateButton = e.target.closest<HTMLElement>("button.fiddle-activate");
-      const fiddleContainer = activateButton?.closest<HTMLElement>("[data-fiddle]");
+      // Broad activation surface: the code pane, the preview box, the play
+      // button, or the run button all activate — copy (handled above) and
+      // the drawer toggle (CodeFold.astro) are the only fiddle-chrome clicks
+      // that don't. Play and Run stay the keyboard path (real <button>s,
+      // native Enter/Space); the pane/box are mouse-only broad surface.
+      const fiddleContainer = e.target.closest<HTMLElement>("[data-fiddle]");
       if (fiddleContainer) {
-        activateFiddle(fiddleContainer);
-        return;
+        const runButton = e.target.closest<HTMLElement>(".fiddle-run");
+        if (runButton && !fiddleContainer.dataset.fiddleInitialized) {
+          activateThenRun(fiddleContainer, runButton);
+          return;
+        }
+        const surface = e.target.closest<HTMLElement>(
+          ".fiddle-pane-code, .fiddle-canvas-box, .mc-play-btn",
+        );
+        if (surface) {
+          activateThenPlay(fiddleContainer);
+          return;
+        }
       }
       const container = e.target.closest<HTMLElement>("[data-motion-canvas]");
       if (container) activateMotionCanvas(container);
@@ -256,10 +296,48 @@ const img = new URL("/img/" + image, Astro.url).toString();
     void runtime.then((mod) => mod.initializeAllContainers());
   }
 
+  // Same fast path, fiddle-side: a matching `fiddle-runtime` stamp means the
+  // editor/host/compiler chunk is already cached, so every fiddle on the
+  // page hydrates immediately (editor and all) instead of waiting for a
+  // click — same as returning-visitor mc players autoplaying. Under
+  // prefers-reduced-motion the fiddle still hydrates (the editor's useful
+  // without motion), it just doesn't start the scene running.
+  //
+  // Two guards the mc-engine fast path doesn't need: (1) a page with no
+  // fiddles at all must never import this chunk just because a stamp is
+  // present — checked before anything else. (2) the stamp is the vendor
+  // hash + editor-stack fingerprint (FIDDLE_VENDOR_STAMP, generated at
+  // vendor-build time — see build-vendor.ts), not a hand-bumped constant;
+  // a mismatch means a vendor/editor bump happened since the stamp was
+  // written, so it's cleared rather than trusted.
+  function initEagerFiddle() {
+    if (!document.querySelector("[data-fiddle]")) return;
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem("fiddle-runtime");
+    } catch {
+      return;
+    }
+    if (stored === null) return;
+    if (stored !== FIDDLE_VENDOR_STAMP) {
+      try {
+        localStorage.removeItem("fiddle-runtime");
+      } catch {
+        // Storage disabled — nothing to clear.
+      }
+      return;
+    }
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    fiddleRuntime ??= import("../../fiddle/fiddle-runtime");
+    void fiddleRuntime.then((mod) => mod.initializeAllFiddles(!reducedMotion));
+  }
+
   // astro:page-load can fire before this module evaluates on a fresh load,
   // so run once immediately as well — both inits are idempotent.
   document.addEventListener("astro:page-load", initMotionCanvasActivator);
   document.addEventListener("astro:page-load", initEagerMotionCanvas);
+  document.addEventListener("astro:page-load", initEagerFiddle);
   initMotionCanvasActivator();
   initEagerMotionCanvas();
+  initEagerFiddle();
 </script>

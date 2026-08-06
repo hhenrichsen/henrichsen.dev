@@ -77,17 +77,13 @@ describe("createFiddleNode", () => {
     expect(style?.value).toBe("--fiddle-ar: 1080 / 1920; --fiddle-ar-decimal: 0.562500");
   });
 
-  it("renders one frame with a shared header and a split body", () => {
+  it("renders one frame with a shared header, a split body, and an output drawer", () => {
     const node = createFiddleNode(makeBlock({ kind: "fiddle" }), makeCodeNode());
     const frame = node.children[0]!;
     if (frame.type !== "mdxJsxFlowElement") throw new Error("expected element");
     expect(frame.attributes.find((a) => a.name === "class")?.value).toBe("fiddle-frame");
     expect(frame.children).toHaveLength(3);
-    const [header, split, consoleStrip] = frame.children as [
-      typeof frame,
-      typeof frame,
-      typeof frame,
-    ];
+    const [header, split, drawer] = frame.children as [typeof frame, typeof frame, typeof frame];
     if (header.type !== "mdxJsxFlowElement") throw new Error("expected element");
     expect(header.name).toBe("header");
     expect(header.attributes.find((a) => a.name === "class")?.value).toBe(
@@ -95,11 +91,13 @@ describe("createFiddleNode", () => {
     );
     if (split.type !== "mdxJsxFlowElement") throw new Error("expected element");
     expect(split.attributes.find((a) => a.name === "class")?.value).toBe("fiddle-split");
-    if (consoleStrip.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    expect(consoleStrip.attributes.find((a) => a.name === "class")?.value).toBe(
-      "fiddle-console",
-    );
-    expect(consoleStrip.children).toHaveLength(0);
+    if (drawer.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    expect(drawer.attributes.find((a) => a.name === "class")?.value).toBe("fiddle-drawer");
+    expect(drawer.attributes.find((a) => a.name === "data-open")?.value).toBe("false");
+    const label = findByClass(drawer, "fiddle-drawer__label");
+    expect(label?.children[0]).toEqual({ type: "text", value: "OUTPUT · 0 LINES" });
+    const body = findByClass(drawer, "fiddle-drawer__body");
+    expect(body?.children).toHaveLength(0);
   });
 
   it("embeds the passed code node verbatim in the code pane", () => {
@@ -117,13 +115,17 @@ describe("createFiddleNode", () => {
     const header = findByClass(node, "code-shell__bar fiddle-frame__bar");
     expect(header).not.toBeNull();
     const tag = findByClass(header!, "code-shell__tag");
-    expect(tag?.children[0]).toEqual({ type: "text", value: "TSX" });
+    // Mockup 3a: the header names the language ("TYPESCRIPT"), not the fence
+    // tag uppercased ("TSX") — code-shell's own language display name.
+    expect(tag?.children[0]).toEqual({ type: "text", value: "TypeScript" });
     const title = findByClass(header!, "code-shell__title");
     expect(title?.children[0]).toEqual({ type: "text", value: "scenes/scale.tsx" });
     const copy = findByClass(header!, "fiddle-copy");
     expect(copy?.name).toBe("button");
+    // Run is enabled from the start — it's a broad activation surface, not
+    // just a post-activation control.
     const run = findByClass(header!, "fiddle-run");
-    expect(run?.attributes?.some((a) => a.name === "disabled")).toBe(true);
+    expect(run?.attributes?.some((a) => a.name === "disabled")).toBe(false);
     const reset = findByClass(header!, "fiddle-reset");
     expect(reset?.attributes?.some((a) => a.name === "disabled")).toBe(true);
   });
@@ -134,16 +136,10 @@ describe("createFiddleNode", () => {
     expect(title?.children[0]).toEqual({ type: "text", value: "fiddle.tsx" });
   });
 
-  it("renders the activation surface as a real <button type=\"button\">", () => {
-    const node = createFiddleNode(makeBlock({ kind: "fiddle" }), makeCodeNode());
-    const activate = findByClass(node, "fiddle-activate");
-    expect(activate?.name).toBe("button");
-  });
-
   it("omits the poster img when no poster is passed", () => {
     const node = createFiddleNode(makeBlock({ kind: "fiddle" }), makeCodeNode());
-    const box = findByClass(node, "fiddle-canvas-box");
-    expect(box?.children.some((c) => c && typeof c === "object" && "name" in c && c.name === "img")).toBe(
+    const media = findByClass(node, "fiddle-canvas-media");
+    expect(media?.children.some((c) => c && typeof c === "object" && "name" in c && c.name === "img")).toBe(
       false,
     );
   });

@@ -1,7 +1,7 @@
 ---
-// Toggles collapsible code regions: line-range folds (collapse={…}) and
-// whole-block folds (collapsed). Delegated so a single document listener covers
-// every fold across view-transition navigations.
+// Toggles collapsible disclosures: line-range folds (collapse={…}), whole-block
+// folds (collapsed), and the fiddle output drawer. Delegated so a single
+// document listener covers every one across view-transition navigations.
 ---
 
 <script>
@@ -11,6 +11,20 @@
     const open = foldEl.getAttribute("data-open") === "true";
     foldEl.setAttribute("data-open", String(!open));
     toggleEl.setAttribute("aria-expanded", String(!open));
+  }
+
+  // The toggle's own label names the action available, not the current
+  // state (mockup 3a: "▸ Expand" while collapsed, "▾ Collapse" while open).
+  function setDrawerLabel(toggleEl: Element, open: boolean) {
+    toggleEl.textContent = open ? "▾ Collapse" : "▸ Expand";
+  }
+
+  // A 0fr grid row (the collapse animation) still leaves its content
+  // focusable and announced to assistive tech — `inert` actually pulls it
+  // out of the tab order and accessibility tree while collapsed.
+  function setDrawerInert(wrapEl: Element, open: boolean) {
+    if (open) wrapEl.removeAttribute("inert");
+    else wrapEl.setAttribute("inert", "");
   }
 
   function initCodeFold() {
@@ -28,6 +42,18 @@
       if (block) {
         const shell = block.closest(".code-shell[data-collapsible]");
         if (shell) toggle(block, shell);
+        return;
+      }
+      const drawerToggle = e.target.closest(".fiddle-drawer__toggle");
+      if (drawerToggle) {
+        const drawer = drawerToggle.closest(".fiddle-drawer");
+        if (drawer) {
+          toggle(drawerToggle, drawer);
+          const open = drawer.getAttribute("data-open") === "true";
+          setDrawerLabel(drawerToggle, open);
+          const wrap = drawer.querySelector(".fiddle-drawer__wrap");
+          if (wrap) setDrawerInert(wrap, open);
+        }
       }
     });
   }

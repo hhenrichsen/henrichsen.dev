@@ -1,11 +1,14 @@
 import { test, expect } from "@playwright/test";
 import {
+  activateFiddle,
   DEMO_PATH,
   ENGINE_CHUNK_PATTERN,
   FIDDLE_CHUNK_PATTERN,
   fiddleFigures,
   fiddleInstanceCount,
   motionCanvasFigures,
+  primeCachedFiddleFlag,
+  readFiddleVendorStamp,
 } from "./helpers";
 
 // Any request under these two prefixes is a candidate fiddle artifact —
@@ -49,7 +52,7 @@ test.describe("activation", () => {
 
     const figure = fiddleFigures(page).first();
     activated = true;
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
 
     const editorPane = figure.locator(".fiddle-pane-code");
     await expect(editorPane.locator(".cm-content")).toContainText("Pulse");
@@ -83,7 +86,7 @@ test.describe("live edit", () => {
   }) => {
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).first();
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
 
     const surface = figure.locator(".fiddle-canvas-box");
     await expect
@@ -99,10 +102,10 @@ test.describe("live edit", () => {
     await page.keyboard.press("Control+End");
     await page.keyboard.type('\nconsole.log("recompiled-proof");');
 
-    await expect(figure.locator(".fiddle-console")).toContainText("recompiled-proof", {
+    await expect(figure.locator(".fiddle-drawer__body")).toContainText("recompiled-proof", {
       timeout: 10000,
     });
-    await expect(figure.locator(".fiddle-console__line--error")).toHaveCount(0);
+    await expect(figure.locator(".fiddle-drawer__line--error")).toHaveCount(0);
   });
 
   test("Tab indents inside the editor and Ctrl+Z undoes it", async ({ page }) => {
@@ -132,7 +135,7 @@ test.describe("broken edit", () => {
   }) => {
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).first();
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
 
     const surface = figure.locator(".fiddle-canvas-box");
     await expect
@@ -149,7 +152,7 @@ test.describe("broken edit", () => {
     // matter what the editor's bracket matching does.
     await page.keyboard.type("\n)))");
 
-    await expect(figure.locator(".fiddle-console__line--error")).not.toHaveCount(0, {
+    await expect(figure.locator(".fiddle-drawer__line--error")).not.toHaveCount(0, {
       timeout: 10000,
     });
 
@@ -166,7 +169,7 @@ test.describe("disallowed import", () => {
   }) => {
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).first();
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
 
     const surface = figure.locator(".fiddle-canvas-box");
     await expect
@@ -178,7 +181,7 @@ test.describe("disallowed import", () => {
     await page.keyboard.press("Control+Home");
     await page.keyboard.type('import _ from "lodash";\n');
 
-    await expect(figure.locator(".fiddle-console__line--error")).toContainText("lodash", {
+    await expect(figure.locator(".fiddle-drawer__line--error")).toContainText("lodash", {
       timeout: 10000,
     });
   });
@@ -190,9 +193,15 @@ test.describe("teardown", () => {
   }) => {
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).first();
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
     await expect(figure.locator("iframe")).toHaveCount(1);
     await expect.poll(() => fiddleInstanceCount(page)).toBe(1);
+
+    // This test is about manual re-activation after dispose, a separate
+    // concern from the eager fast path (its own describe block below) — the
+    // activation above just stamped `fiddle-runtime`, which would otherwise
+    // auto-hydrate every fiddle on the page when navigating back.
+    await page.evaluate(() => localStorage.removeItem("fiddle-runtime"));
 
     // A real link click goes through the ClientRouter — same JS realm, same
     // module scope — unlike page.goto(), which would trivially "pass" this
@@ -209,7 +218,7 @@ test.describe("teardown", () => {
     await expect(page).toHaveURL(new RegExp(`${DEMO_PATH}$`));
     const figureAgain = fiddleFigures(page).first();
     await expect(figureAgain.locator(".cm-editor")).toHaveCount(0);
-    await figureAgain.locator("button.fiddle-activate").click();
+    await activateFiddle(figureAgain);
     await expect(figureAgain.locator("iframe")).toHaveCount(1);
     await expect.poll(() => fiddleInstanceCount(page)).toBe(1);
   });
@@ -226,7 +235,7 @@ test.describe("vendor response headers", () => {
 
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).first();
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
 
     const surface = figure.locator(".fiddle-canvas-box");
     await expect
@@ -289,7 +298,7 @@ test.describe("no relayout on activation", () => {
     expect(before.canvas).not.toBeNull();
     expect(before.poster).not.toBeNull();
 
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
     await expect(figure.locator(".cm-editor")).toBeVisible();
     const iframe = figure.locator("iframe");
     await expect(iframe).toHaveCount(1);
@@ -328,7 +337,7 @@ test.describe("no relayout on activation", () => {
     const figure = fiddleFigures(page).first();
     const frame = figure.locator(".fiddle-frame");
     await frame.scrollIntoViewIfNeeded();
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
 
     const canvasBox = figure.locator(".fiddle-canvas-box");
     await expect
@@ -342,7 +351,7 @@ test.describe("no relayout on activation", () => {
     await content.click();
     await page.keyboard.press("Control+End");
     await page.keyboard.type('\nconsole.log("frame-height-proof");');
-    await expect(figure.locator(".fiddle-console")).toContainText("frame-height-proof", {
+    await expect(figure.locator(".fiddle-drawer__body")).toContainText("frame-height-proof", {
       timeout: 10000,
     });
 
@@ -364,6 +373,12 @@ test.describe("portrait aspect ratio", () => {
     expect(box).not.toBeNull();
     const ratio = box!.width / box!.height;
     expect(ratio).toBeCloseTo(1080 / 1920, 1);
+
+    // Height-bound, not clamped to a fixed short box (owner finding B): the
+    // media rect aspect-fits against the column's actual available height,
+    // so a portrait scene should render meaningfully taller/wider than a
+    // fixed ~150px-tall box would ever allow.
+    expect(box!.height).toBeGreaterThan(200);
   });
 });
 
@@ -373,7 +388,7 @@ test.describe("player controls", () => {
   }) => {
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).first();
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
 
     const canvasBox = figure.locator(".fiddle-canvas-box");
     await expect
@@ -393,7 +408,7 @@ test.describe("player controls", () => {
   test("dragging the scrub track seeks the running scene", async ({ page }) => {
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).first();
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
 
     const canvasBox = figure.locator(".fiddle-canvas-box");
     await expect
@@ -417,7 +432,7 @@ test.describe("header buttons", () => {
   test("run recompiles the current editor content", async ({ page }) => {
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).first();
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
 
     const canvasBox = figure.locator(".fiddle-canvas-box");
     await expect
@@ -436,7 +451,7 @@ test.describe("header buttons", () => {
     await page.keyboard.type('\nconsole.log("run-button-proof");');
     await runButton.click();
 
-    await expect(figure.locator(".fiddle-console")).toContainText("run-button-proof", {
+    await expect(figure.locator(".fiddle-drawer__body")).toContainText("run-button-proof", {
       timeout: 10000,
     });
   });
@@ -444,7 +459,7 @@ test.describe("header buttons", () => {
   test("reset restores the editor to the exact original fence source", async ({ page }) => {
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).first();
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
 
     const canvasBox = figure.locator(".fiddle-canvas-box");
     await expect
@@ -492,7 +507,7 @@ test.describe("header buttons", () => {
     await captureClipboardWrites(page);
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).first();
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
 
     const canvasBox = figure.locator(".fiddle-canvas-box");
     await expect
@@ -547,7 +562,7 @@ test.describe("autocomplete", () => {
   test("typing a partial component name offers a JSX completion", async ({ page }) => {
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).first();
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
 
     const content = figure.locator(".cm-content");
     await expect(content).toContainText("Pulse", { timeout: 10000 });
@@ -565,7 +580,7 @@ test.describe("autocomplete", () => {
   }) => {
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).first();
-    await figure.locator("button.fiddle-activate").click();
+    await activateFiddle(figure);
 
     const content = figure.locator(".cm-content");
     await expect(content).toContainText("Pulse", { timeout: 10000 });
@@ -577,5 +592,347 @@ test.describe("autocomplete", () => {
     await expect(page.locator(".cm-tooltip-autocomplete")).toBeVisible({ timeout: 10000 });
     await expect(page.locator(".cm-tooltip-autocomplete")).toContainText("createRef");
     await expect(page.locator(".cm-tooltip-autocomplete")).not.toContainText("fill");
+  });
+});
+
+test.describe("broad activation surface", () => {
+  test("clicking the code pane activates", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await figure.locator(".fiddle-pane-code").click();
+    await expect(figure.locator(".cm-editor")).toBeVisible();
+  });
+
+  test("clicking the play button activates and starts playback", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await figure.locator(".mc-play-btn").click();
+
+    const canvasBox = figure.locator(".fiddle-canvas-box");
+    await expect
+      .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
+      .not.toBeNull();
+    await expect.poll(() => canvasBox.getAttribute("data-paused")).toBe("false");
+  });
+
+  test("clicking run before activation activates and compiles", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await expect(figure.locator(".cm-editor")).toHaveCount(0);
+
+    await figure.locator(".fiddle-run").click();
+
+    await expect(figure.locator(".cm-editor")).toBeVisible();
+    const canvasBox = figure.locator(".fiddle-canvas-box");
+    await expect
+      .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
+      .not.toBeNull();
+  });
+
+  test("copy never activates the fiddle", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await figure.locator(".fiddle-copy").click();
+    // toHaveCount(0) alone would pass instantly regardless of whether
+    // activation is merely still in flight (a false pass) — hold here long
+    // enough that a real (wrongly triggered) activation would have finished,
+    // then assert it never started at all.
+    await page.waitForTimeout(2000);
+    await expect(figure.locator(".cm-editor")).toHaveCount(0);
+    await expect.poll(() => fiddleInstanceCount(page)).toBe(-1);
+  });
+});
+
+test.describe("output drawer", () => {
+  test("ships collapsed by default, and the toggle opens it without activating the fiddle", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    const drawer = figure.locator(".fiddle-drawer");
+    await expect(drawer).toHaveAttribute("data-open", "false");
+    await expect(drawer.locator(".fiddle-drawer__label")).toContainText("0 LINES");
+
+    await drawer.locator(".fiddle-drawer__toggle").click();
+    await expect(drawer).toHaveAttribute("data-open", "true");
+    await expect(figure.locator(".cm-editor")).toHaveCount(0);
+
+    await drawer.locator(".fiddle-drawer__toggle").click();
+    await expect(drawer).toHaveAttribute("data-open", "false");
+  });
+
+  test("the header strip doesn't shift when a line is collapsed vs expanded, and the count updates live while collapsed", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    const frame = figure.locator(".fiddle-frame");
+    const header = figure.locator(".fiddle-drawer__header");
+    await frame.scrollIntoViewIfNeeded();
+    const frameBefore = await frame.boundingBox();
+    const before = await header.boundingBox();
+    expect(frameBefore).not.toBeNull();
+    expect(before).not.toBeNull();
+
+    await activateFiddle(figure);
+    const canvasBox = figure.locator(".fiddle-canvas-box");
+    await expect
+      .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
+      .not.toBeNull();
+
+    // The demo scene logs its own lines on activation (and again each time
+    // it loops), so the count isn't a fixed "0 -> 1" — assert the marker
+    // line actually landed instead of a literal count.
+    const content = figure.locator(".cm-content");
+    await content.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type('\nconsole.log("drawer-count-proof");');
+
+    await expect
+      .poll(
+        () =>
+          figure
+            .locator(".fiddle-drawer__line")
+            .filter({ hasText: "drawer-count-proof" })
+            .count(),
+        { timeout: 10000 },
+      )
+      .toBeGreaterThan(0);
+
+    // Position relative to the frame's own top, not the viewport — typing
+    // into the editor can scroll the page (bringing the caret into view),
+    // which would otherwise read as a false "shift" here.
+    const frameAfter = await frame.boundingBox();
+    const after = await header.boundingBox();
+    expect(frameAfter).not.toBeNull();
+    expect(after).not.toBeNull();
+    expect(Math.abs(after!.height - before!.height)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(after!.y - frameAfter!.y - (before!.y - frameBefore!.y)),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  test("expanding after activation shows the scene's own console lines, timestamped, and flips the toggle's text and aria-expanded", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    // The demo's first fiddle scene logs a few lines of its own
+    // ("pulse: mounting"/"scaling up"/"settled") — a real, non-empty
+    // fixture, not a synthetic console.log typed in by the test.
+    await activateFiddle(figure);
+    const canvasBox = figure.locator(".fiddle-canvas-box");
+    await expect
+      .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
+      .not.toBeNull();
+
+    const drawer = figure.locator(".fiddle-drawer");
+    await expect
+      .poll(async () => (await drawer.locator(".fiddle-drawer__line").count()) > 0, {
+        timeout: 10000,
+      })
+      .toBe(true);
+
+    const toggle = drawer.locator(".fiddle-drawer__toggle");
+    await expect(toggle).toHaveText("▸ Expand");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await toggle.click();
+    await expect(drawer).toHaveAttribute("data-open", "true");
+    await expect(toggle).toHaveText("▾ Collapse");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    const lines = drawer.locator(".fiddle-drawer__line");
+    await expect(lines.first()).toContainText("pulse: mounting");
+    const firstLineText = await lines.first().textContent();
+    expect(firstLineText).toMatch(/^\[\d{2}:\d{2}\.\d\]/);
+
+    await toggle.click();
+    await expect(drawer).toHaveAttribute("data-open", "false");
+    await expect(toggle).toHaveText("▸ Expand");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+test.describe("eager fast path", () => {
+  test("without a cached stamp, the fiddle stays a facade on load", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    await page.waitForLoadState("networkidle");
+    const figure = fiddleFigures(page).first();
+    await expect(figure.locator(".cm-editor")).toHaveCount(0);
+    await expect.poll(() => fiddleInstanceCount(page)).toBe(-1);
+  });
+
+  test("with a cached fiddle-runtime stamp, every fiddle hydrates on load with no click", async ({
+    page,
+  }) => {
+    await primeCachedFiddleFlag(page);
+    await page.goto(DEMO_PATH);
+
+    const figures = fiddleFigures(page);
+    const count = await figures.count();
+    await expect
+      .poll(() => fiddleInstanceCount(page), { timeout: 10000 })
+      .toBe(count);
+
+    const first = figures.first();
+    await expect(first.locator(".cm-editor")).toBeVisible();
+    const canvasBox = first.locator(".fiddle-canvas-box");
+    await expect
+      .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
+      .not.toBeNull();
+    // Eager hydration is itself the play action, same as a returning
+    // mc-engine player autoplaying.
+    await expect.poll(() => canvasBox.getAttribute("data-paused")).toBe("false");
+  });
+
+  test("under prefers-reduced-motion, the eager path still hydrates but doesn't autoplay", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await primeCachedFiddleFlag(page);
+    await page.goto(DEMO_PATH);
+
+    const figure = fiddleFigures(page).first();
+    await expect(figure.locator(".cm-editor")).toBeVisible();
+    const canvasBox = figure.locator(".fiddle-canvas-box");
+    await expect
+      .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
+      .not.toBeNull();
+    await expect.poll(() => canvasBox.getAttribute("data-paused")).toBe("true");
+  });
+
+  test("a valid stamp on a page with no fiddles never imports the fiddle chunk", async ({
+    page,
+  }) => {
+    await primeCachedFiddleFlag(page);
+    const requestUrls: string[] = [];
+    page.on("request", (req) => requestUrls.push(req.url()));
+
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+
+    await expect(fiddleFigures(page)).toHaveCount(0);
+    expect(requestUrls.filter((url) => FIDDLE_CHUNK_PATTERN.test(url))).toEqual([]);
+  });
+
+  test("a stale stamp (vendor/editor bump since it was written) is cleared and falls back to the facade", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("fiddle-runtime", "stale-hash:stale-marker");
+    });
+    await page.goto(DEMO_PATH);
+    await page.waitForLoadState("networkidle");
+
+    const figure = fiddleFigures(page).first();
+    await expect(figure.locator(".cm-editor")).toHaveCount(0);
+    await expect.poll(() => fiddleInstanceCount(page)).toBe(-1);
+    await expect
+      .poll(() => page.evaluate(() => window.localStorage.getItem("fiddle-runtime")))
+      .toBeNull();
+
+    // The facade still works — clicking activates normally, and a real
+    // activation re-stamps with the current (valid) value.
+    await activateFiddle(figure);
+    const canvasBox = figure.locator(".fiddle-canvas-box");
+    await expect
+      .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
+      .not.toBeNull();
+    const stamp = readFiddleVendorStamp();
+    await expect
+      .poll(() => page.evaluate(() => window.localStorage.getItem("fiddle-runtime")))
+      .toBe(stamp);
+  });
+});
+
+test.describe("syntax highlighting parity", () => {
+  test("a keyword's computed color in the activated editor matches the static rendering", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+
+    // The static code-shell rendering colors keywords via Shiki's own theme
+    // (theme.ts) — read a real keyword token's computed color before it's
+    // replaced, then compare against CodeMirror's HighlightStyle mapping for
+    // the exact same token after activation. Both ultimately resolve the
+    // same CSS custom property (--red on Mocha), but this pins the real
+    // rendered pixel, not the variable name.
+    const staticKeywordColor = await figure
+      .locator(".code-shell__code .line")
+      .locator("span", { hasText: "export" })
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    expect(staticKeywordColor).not.toBe("");
+
+    await activateFiddle(figure);
+    await expect(figure.locator(".cm-editor")).toBeVisible();
+
+    // CodeMirror's HighlightStyle.define() mints its own hashed class names
+    // (not a "tok-*" convention) — matched by token text, same as the
+    // static side above, rather than a guessed class name.
+    const activatedKeywordColor = await figure
+      .locator(".cm-line span", { hasText: "export" })
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+
+    expect(activatedKeywordColor).toBe(staticKeywordColor);
+    // Not the same as plain body text — proof a real token style applied,
+    // not just inherited `.cm-content` color (i.e. not zero highlighting).
+    const plainTextColor = await figure
+      .locator(".cm-content .cm-line")
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    expect(activatedKeywordColor).not.toBe(plainTextColor);
+  });
+});
+
+test.describe("no visual change on activation", () => {
+  test("the frame screenshot before and after activation only differs inside the masked canvas box", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    const frame = figure.locator(".fiddle-frame");
+    await frame.scrollIntoViewIfNeeded();
+    // The canvas box (poster -> live animation) is the one legitimate
+    // difference. The controls row's time readout is wall-clock-ish and
+    // would otherwise be flaky diff noise unrelated to the frame design.
+    // The code pane is masked whole, not just its gutter: the static
+    // renderer has no real DOM node for its line numbers (CSS `counter()`
+    // on a `::before`, which Playwright can't mask — only real elements),
+    // so a gutter-only mask would compare "real glyphs" against "nothing
+    // painted there yet" on the pre-activation capture and always mismatch.
+    // Masking the whole pane is the smallest region that's selectable
+    // (and therefore maskable) in both states.
+    const mask = [
+      figure.locator(".fiddle-canvas-box"),
+      figure.locator(".fiddle-pane-code"),
+      figure.locator(".mc-time"),
+    ];
+
+    // Same snapshot name both times: the pre-activation call establishes the
+    // baseline, the post-activation call is the real gate — a genuine
+    // before-vs-after pixel diff via Playwright's own screenshot mechanism,
+    // not two independent comparisons against separately-committed images.
+    const RELAYOUT_TOLERANCE = 0.01;
+    await expect(frame).toHaveScreenshot("fiddle-frame-no-relayout.png", {
+      mask,
+      maxDiffPixelRatio: RELAYOUT_TOLERANCE,
+    });
+
+    await activateFiddle(figure);
+    await expect(figure.locator(".cm-editor")).toBeVisible();
+    await expect
+      .poll(() => figure.locator(".fiddle-canvas-box").getAttribute("data-fiddle-frame"), {
+        timeout: 10000,
+      })
+      .not.toBeNull();
+
+    await expect(frame).toHaveScreenshot("fiddle-frame-no-relayout.png", {
+      mask,
+      maxDiffPixelRatio: RELAYOUT_TOLERANCE,
+    });
   });
 });

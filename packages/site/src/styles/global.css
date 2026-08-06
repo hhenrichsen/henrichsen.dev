@@ -489,12 +489,13 @@ tr {
 }
 
 /* ---- fiddle (@henrichsen.dev/fiddle activation) ----
-   One frame, always: a shared header, a split code/animation body, and a
-   console footer. remark-motion-canvas emits this exact structure — the
-   runtime never rebuilds it, only swaps pane contents in place (code-shell
-   pre -> CodeMirror, poster -> canvas), so activation can't relayout the
-   frame. `.fiddle-frame` joins the code-shell/terminal/etc. var-reset group
-   above so its header and body read the same Mocha-pinned chrome tokens. */
+   Mockup 3a: a shared header, a code/preview split that keeps both panes'
+   own width, and an output drawer under the whole frame. remark-motion-canvas
+   emits this exact structure — the runtime never rebuilds it, only swaps pane
+   contents in place (code-shell pre -> CodeMirror, poster -> canvas), so
+   activation can't relayout the frame. `.fiddle-frame` joins the
+   code-shell/terminal/etc. var-reset group above so its header and body read
+   the same Mocha-pinned chrome tokens. */
 .fiddle-figure {
   margin: 1.8em 0;
   /* The article is a flex container, so the figure is a flex item whose
@@ -511,7 +512,6 @@ tr {
   border: 1px solid var(--frame-line);
   background: var(--crust);
   font-family: var(--frame-font);
-  overflow: hidden;
 }
 
 .fiddle-caption {
@@ -522,57 +522,37 @@ tr {
   color: var(--subtext);
 }
 
-/* flex, not grid: the splitter reads getComputedStyle(container).flexDirection
-   at interaction time to pick its drag/keyboard axis, so the row/column
-   switch below is the source of truth for both layout and interaction. */
-/* Fixed, not content-driven: a code pane's natural content height differs
-   between the static <pre> and the hydrated CodeMirror instance (whose
-   height:100% needs a definite ancestor height to resolve against in the
-   first place) — a content-driven split height would visibly jump on
-   activation. Both panes scroll their own overflow instead of growing the
-   frame. */
+/* Auto-size, not fixed: the code column is the taller element, so its
+   content height drives the frame height (grid rows size to the tallest
+   cell by default). The preview column is a fixed 296px per the mockup, not
+   a fraction of the frame — it stays a modest box instead of stretching
+   into a huge pane. Static code-shell and the activated CodeMirror share
+   font-size/line-height/padding (see editor.ts's theme), so the row's
+   height doesn't move when one replaces the other; fiddle-runtime.ts also
+   hands CodeMirror the pane's measured static height at swap time as a
+   belt-and-braces no-relayout guard. */
 .fiddle-split {
-  --fiddle-split: 50%;
-  display: flex;
-  flex-direction: row;
-  height: 32rem;
-}
-
-.fiddle-split .fiddle-pane-code {
-  flex: 0 0 var(--fiddle-split);
-}
-
-.fiddle-split .fiddle-pane-animation {
-  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 1fr 296px;
+  /* Stretch, not start: the preview column centers its content vertically
+     into the row's full height (owner finding B) — that only has height to
+     center into if the grid item itself is stretched to match the taller
+     code column instead of shrinking to its own content. */
+  align-items: stretch;
 }
 
 @media (max-width: 720px) {
   .fiddle-split {
-    flex-direction: column;
-    height: 40rem;
+    grid-template-columns: 1fr;
   }
-  .fiddle-split .fiddle-pane-code {
-    flex-basis: var(--fiddle-split);
-  }
-  .fiddle-divider {
-    cursor: row-resize;
-    width: 100%;
-    height: 0.75rem;
+  .fiddle-pane-animation {
+    border-left: 0;
+    border-top: 1px solid var(--frame-line);
   }
 }
 
 .fiddle-pane {
   min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.fiddle-pane-code {
-  height: 100%;
-  /* The static <pre> has no vertical scroll region of its own (only
-     .code-shell__body's horizontal one) — the pane provides it, so code
-     taller than the fixed split height scrolls instead of clipping. */
-  overflow-y: auto;
 }
 
 /* The nested code-shell figure supplies the token-colored body; its own
@@ -585,23 +565,18 @@ tr {
 .fiddle-pane-code .code-shell__bar {
   display: none;
 }
-.fiddle-editor-host {
-  height: 100%;
-}
-.fiddle-pane-code .cm-editor {
-  height: 100%;
-}
 
-/* Full-height pane: the canvas box fills it and centers its own fixed-ratio
-   content, rather than the pane sizing itself to the box. */
+/* Stretches to the row's full height (`.fiddle-split`'s align-items:stretch)
+   so the available space to center into is the code column's height, not
+   just this pane's own content height. */
 .fiddle-pane-animation {
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  padding: 1rem;
+  padding: 0.85em;
   background-color: var(--mantle);
+  border-left: 1px solid var(--frame-line);
 }
 
 .fiddle-pane-animation .mc-controls {
@@ -609,131 +584,190 @@ tr {
   flex: none;
 }
 
-/* Letterboxes on both axes for any ratio, portrait included. `width:100%;
-   height:auto;max-height:100%;aspect-ratio` (the .mc-poster/canvas
-   technique above) only clamps the auto side (height) — it doesn't shrink
-   width back down to match, so a portrait ratio overflows the pane
-   sideways once height is capped. A container query sidesteps that: the
-   box is a size query container, and the media element's width/height are
-   each `min()`-clamped against *both* query axes using the ratio as a
-   decimal (`--fiddle-ar-decimal`, since calc() can multiply a length by a
-   number but not by an aspect-ratio pair), so whichever axis binds first
-   determines both dimensions together — the actual letterbox algorithm,
-   not an approximation of it. */
+/* The available-space container: grows to fill whatever vertical room the
+   pane's flex column doesn't need for the controls row, so the media rect
+   below aspect-fits against the column's actual available height (not a
+   fixed box) as well as its width. Carries no visuals of its own — sizing
+   only, so the media rect below can be smaller than it without inheriting
+   its box. */
 .fiddle-canvas-box {
   position: relative;
   width: 100%;
-  height: 100%;
-  min-height: 0;
   flex: 1 1 auto;
-  background-color: var(--crust);
+  min-height: 3rem;
   container-type: size;
 }
 
-.fiddle-canvas-box img,
-.fiddle-canvas-box iframe {
+/* The media rect: exactly the scene's aspect-fit box, letterboxed on both
+   axes for any ratio (portrait included). `width:100%;height:auto;
+   max-height:100%;aspect-ratio` only clamps the auto side (height), so it
+   doesn't shrink width back down to match on a portrait ratio — a container
+   query sidesteps that. The box is a size query container (above), and this
+   element's width/height are each `min()`-clamped against *both* query axes
+   using the ratio as a decimal (`--fiddle-ar-decimal`, since calc() can
+   multiply a length by a number but not by an aspect-ratio pair), so
+   whichever axis binds first determines both dimensions together. The
+   diagonal stripes are THIS element's own background, not the availability
+   box's — they show through wherever the canvas/poster doesn't paint over
+   them (a transparent scene, or letterbox margins from a query-axis
+   mismatch), and stay exactly the size of the scene viewport on both 16:9
+   and 9:16. The scanline overlay layers on top of that same background. */
+.fiddle-canvas-media {
   position: absolute;
   inset: 0;
   margin: auto;
-  display: block;
   width: min(100cqw, 100cqh * var(--fiddle-ar-decimal, 1.777778));
   height: min(100cqh, 100cqw / var(--fiddle-ar-decimal, 1.777778));
-  object-fit: contain;
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--mantle) 0 7px,
+    var(--base) 7px 14px
+  );
+}
+
+/* Scanlines overlay the rendered scene (poster and live canvas alike), not
+   just the letterbox backdrop — a background would paint behind the iframe. */
+.fiddle-canvas-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgb(0 0 0 / 0.24) 0 1px,
+    transparent 1px 3px
+  );
+}
+
+.fiddle-canvas-media img,
+.fiddle-canvas-media iframe {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
   border: 0;
 }
 /* The poster stays visually on top of the running harness until the first
    frame removes it (both are appended in DOM order after the iframe, which
-   would otherwise paint over it) — the activation button sits above both
-   while it's still the active control. */
-.fiddle-activate {
-  z-index: 3;
-}
-.fiddle-canvas-box img {
+   would otherwise paint over it). */
+.fiddle-canvas-media img {
   z-index: 2;
 }
-.fiddle-canvas-box iframe {
+.fiddle-canvas-media iframe {
   z-index: 1;
 }
 
-/* Real <button> for keyboard activation, overlaid on the box; hidden once
-   the runtime takes the same box over as a play/pause surface. */
-.fiddle-activate {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  margin: 0;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-}
-.fiddle-activate:focus-visible {
-  outline: 2px solid var(--green);
-  outline-offset: -2px;
-}
-[data-fiddle-initialized] .fiddle-activate {
-  display: none;
+/* ---- output drawer ----
+   Full-frame-width strip under the split. The header row (status dot,
+   "OUTPUT · N LINES", collapse/expand toggle) ships in the static markup
+   too, so activation and the first collapse/expand don't shift it — only
+   opening the drawer (a user-initiated layout change) grows the frame. */
+.fiddle-drawer {
+  border-top: 1px solid var(--frame-line);
 }
 
-.fiddle-activate-hint {
-  position: absolute;
-  inset: auto 0 0.75em 0;
-  text-align: center;
-  font-family: var(--frame-font);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  color: var(--subtext);
-  pointer-events: none;
+.fiddle-drawer__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 13px;
+  background-color: var(--mantle);
+  background-image: repeating-linear-gradient(180deg, rgb(0 0 0 / 0.2) 0 1px, transparent 1px 3px);
 }
 
-.fiddle-divider {
+.fiddle-drawer__dot {
   flex: none;
-  width: 0.75rem;
-  cursor: col-resize;
-  background-color: var(--surface);
-  touch-action: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 6px rgb(var(--ctp-mocha-green-rgb) / 0.55);
 }
 
-.fiddle-divider:hover,
-.fiddle-divider:focus-visible {
-  background-color: var(--green);
+.fiddle-drawer__label {
+  font-family: var(--frame-font);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--frame-mut);
+}
+
+.fiddle-drawer__toggle {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--frame-mut);
+  font-family: var(--frame-font);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.25em 0;
+  cursor: pointer;
+  user-select: none;
+  transition: color 150ms ease;
+}
+.fiddle-drawer__toggle:hover,
+.fiddle-drawer__toggle:focus-visible {
+  color: var(--peach);
   outline: none;
 }
 
-/* Footer strip inside the frame border: collapsed flush when silent, opens
-   a bordered seam once diagnostics land. */
-/* Fixed height, always present — a reserved footer strip, not a
-   collapse-when-empty one, so the first diagnostic or console.log doesn't
-   grow the frame the no-relayout rule already fixes the height of. */
-.fiddle-console {
-  height: 6rem;
-  overflow-y: auto;
-  padding: 0.5em 0.75em;
-  border-top: 1px solid var(--frame-line);
-  background-color: var(--crust);
-  font-family: var(--frame-font);
-  font-size: 0.78rem;
-  line-height: 1.5;
+.fiddle-drawer__wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms var(--ease-out-cubic);
+}
+.fiddle-drawer[data-open="true"] .fiddle-drawer__wrap {
+  grid-template-rows: 1fr;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fiddle-drawer__wrap,
+  .fiddle-drawer__body {
+    transition: none;
+  }
 }
 
-.fiddle-console__line {
+.fiddle-drawer__body {
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+  max-height: 12rem;
+  overflow-y: auto;
+  /* Vertical padding only while open: a 0fr grid row can't shrink below the
+     item's padding box, so constant padding leaks a sliver when collapsed. */
+  padding: 0 0.9em;
+  transition: padding 240ms var(--ease-out-cubic);
+}
+.fiddle-drawer[data-open="true"] .fiddle-drawer__body {
+  padding: 0.6em 0.9em;
+  font-family: var(--frame-font);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  background-image: repeating-linear-gradient(180deg, rgb(0 0 0 / 0.2) 0 1px, transparent 1px 3px);
+}
+
+.fiddle-drawer__line {
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--subtext);
 }
 
-.fiddle-console__line--error {
-  color: var(--red);
+.fiddle-drawer__time {
+  color: var(--frame-mut);
+  margin-right: 0.6ch;
 }
 
-.fiddle-console__line--warn,
-.fiddle-console__line--warning {
+.fiddle-drawer__line--warn,
+.fiddle-drawer__line--warning {
   color: var(--yellow);
+}
+
+.fiddle-drawer__line--error {
+  color: var(--red);
 }
 
 /* ============================================================
@@ -1324,7 +1358,8 @@ tr {
 .mc-scrub-track,
 .fiddle-copy,
 .fiddle-run,
-.fiddle-reset {
+.fiddle-reset,
+.fiddle-drawer__toggle {
   position: relative;
 }
 .code-shell__copy::after,
@@ -1335,7 +1370,8 @@ tr {
 .mc-scrub-track::after,
 .fiddle-copy::after,
 .fiddle-run::after,
-.fiddle-reset::after {
+.fiddle-reset::after,
+.fiddle-drawer__toggle::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -1345,47 +1381,63 @@ tr {
   transform: translate(-50%, -50%);
 }
 
-/* frame scrollbars — thin, chrome-colored, themed with the frame */
+/* ---- scrollbars, site-wide ----
+   One themed rule set for every scroll surface on the site: the page's own
+   scrollbar (theme-aware — light/dark follows --surface/--subtext) and each
+   frame's internal scroll region, including CodeMirror's own .cm-scroller.
+   Inside a frame, --frame-line/--frame-mut are Mocha-pinned (see the
+   var-reset group above) and win over the fallback; elsewhere they're
+   unset, so the fallback (the ambient theme's own colors) applies. */
+html,
 .code-shell__body,
 .terminal__body,
 .stepwise__pane,
 .code-result__output pre,
-.fiddle-pane-code,
-.fiddle-pane-code .cm-scroller {
+.cm-scroller,
+.fiddle-drawer__body,
+.seam-rail__sheet-panel {
   scrollbar-width: thin;
-  scrollbar-color: var(--frame-line) transparent;
+  scrollbar-color: var(--frame-line, var(--surface)) transparent;
 }
+html::-webkit-scrollbar,
 .code-shell__body::-webkit-scrollbar,
 .terminal__body::-webkit-scrollbar,
 .stepwise__pane::-webkit-scrollbar,
 .code-result__output pre::-webkit-scrollbar,
-.fiddle-pane-code::-webkit-scrollbar,
-.fiddle-pane-code .cm-scroller::-webkit-scrollbar {
+.cm-scroller::-webkit-scrollbar,
+.fiddle-drawer__body::-webkit-scrollbar,
+.seam-rail__sheet-panel::-webkit-scrollbar {
   height: 10px;
   width: 10px;
 }
+html::-webkit-scrollbar-thumb,
 .code-shell__body::-webkit-scrollbar-thumb,
 .terminal__body::-webkit-scrollbar-thumb,
 .stepwise__pane::-webkit-scrollbar-thumb,
 .code-result__output pre::-webkit-scrollbar-thumb,
-.fiddle-pane-code::-webkit-scrollbar-thumb,
-.fiddle-pane-code .cm-scroller::-webkit-scrollbar-thumb {
-  background: var(--frame-line);
+.cm-scroller::-webkit-scrollbar-thumb,
+.fiddle-drawer__body::-webkit-scrollbar-thumb,
+.seam-rail__sheet-panel::-webkit-scrollbar-thumb {
+  background: var(--frame-line, var(--surface));
   border: 3px solid var(--crust);
 }
+html::-webkit-scrollbar-thumb:hover,
 .code-shell__body::-webkit-scrollbar-thumb:hover,
 .terminal__body::-webkit-scrollbar-thumb:hover,
 .stepwise__pane::-webkit-scrollbar-thumb:hover,
 .code-result__output pre::-webkit-scrollbar-thumb:hover,
-.fiddle-pane-code::-webkit-scrollbar-thumb:hover,
-.fiddle-pane-code .cm-scroller::-webkit-scrollbar-thumb:hover {
-  background: var(--frame-mut);
+.cm-scroller::-webkit-scrollbar-thumb:hover,
+.fiddle-drawer__body::-webkit-scrollbar-thumb:hover,
+.seam-rail__sheet-panel::-webkit-scrollbar-thumb:hover {
+  background: var(--frame-mut, var(--subtext));
 }
+html::-webkit-scrollbar-track,
 .code-shell__body::-webkit-scrollbar-track,
 .terminal__body::-webkit-scrollbar-track,
 .stepwise__pane::-webkit-scrollbar-track,
 .code-result__output pre::-webkit-scrollbar-track,
-.fiddle-pane-code::-webkit-scrollbar-track,
-.fiddle-pane-code .cm-scroller::-webkit-scrollbar-track {
+.cm-scroller::-webkit-scrollbar-track,
+.fiddle-drawer__body::-webkit-scrollbar-track,
+.seam-rail__sheet-panel::-webkit-scrollbar-track {
   background: transparent;
 }

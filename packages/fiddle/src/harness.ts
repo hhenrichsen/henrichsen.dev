@@ -27,7 +27,10 @@ import type {
 
 const SCENE_NAME = "fiddle";
 const DEFAULT_SIZE = new Vector2(1920, 1080);
-const RECALCULATION_TIMEOUT_MS = 5000;
+// Generous: a first activation pays for Babel + vendor + iframe boot all at
+// once (dev servers especially), and a premature timeout posts a scary error
+// line for a scene that mounts fine moments later.
+const RECALCULATION_TIMEOUT_MS = 20000;
 
 const VERSIONS: Versions = {
   core: ENGINE_VERSION,

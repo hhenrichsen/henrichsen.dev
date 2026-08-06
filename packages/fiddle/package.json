@@ -30,7 +30,7 @@
     "@codemirror/lint": "6.9.0",
     "@codemirror/state": "6.7.1",
     "@codemirror/view": "6.39.13",
-    "@lezer/highlight": "1.2.1"
+    "@lezer/highlight": "1.2.3"
   },
   "devDependencies": {
     "@babel/types": "^7.28.4",

@@ -42,3 +42,4 @@ blob-report
 packages/site/public/animations
 packages/site/public/posters
 packages/site/public/fiddle
+packages/site/src/fiddle/vendor-stamp.generated.ts
