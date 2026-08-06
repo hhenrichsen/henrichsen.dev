@@ -1,0 +1,90 @@
+---
+---
+
+<button
+  class="shell-header__readout-item shell-header__theme"
+  data-theme-toggle
+  aria-label="Switch to latte"
+>
+  <span class="shell-header__theme-icon" aria-hidden="true">◑</span>
+  <span class="shell-header__theme-label">MOCHA</span>
+</button>
+
+<style>
+  .shell-header__theme {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    color: var(--subtext);
+    cursor: pointer;
+    gap: 6px;
+  }
+
+  .shell-header__theme-icon {
+    font-size: 11px;
+  }
+
+  :global(:root.light) .shell-header__theme-icon {
+    color: var(--text);
+  }
+
+  @media (max-width: 720px) {
+    .shell-header__theme-label {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  // The pre-paint script in BaseLayout's <head> already resolved the
+  // documentElement's class/dataset before this runs, so this only wires up
+  // the click handler and keeps the button's own label/icon in sync.
+  function currentTheme(): "mocha" | "latte" {
+    return document.documentElement.classList.contains("light") ? "latte" : "mocha";
+  }
+
+  function syncButton(button: HTMLElement): void {
+    const theme = currentTheme();
+    const label = button.querySelector<HTMLElement>(".shell-header__theme-label");
+    const icon = button.querySelector<HTMLElement>(".shell-header__theme-icon");
+    if (label) label.textContent = theme === "latte" ? "LATTE" : "MOCHA";
+    if (icon) icon.textContent = theme === "latte" ? "◐" : "◑";
+    button.setAttribute(
+      "aria-label",
+      theme === "latte" ? "Switch to mocha" : "Switch to latte",
+    );
+  }
+
+  function setTheme(theme: "mocha" | "latte"): void {
+    const root = document.documentElement;
+    if (theme === "latte") {
+      root.classList.add("light");
+      root.dataset.theme = "catppuccin-latte";
+    } else {
+      root.classList.remove("light");
+      root.dataset.theme = "catppuccin-mocha";
+    }
+    try {
+      localStorage.setItem("theme", theme);
+    } catch {
+      // Storage disabled — the choice just won't survive a reload.
+    }
+  }
+
+  function initThemeToggle(): void {
+    document.querySelectorAll<HTMLElement>("[data-theme-toggle]").forEach((button) => {
+      syncButton(button);
+      if (button.dataset.themeToggleBound) return;
+      button.dataset.themeToggleBound = "true";
+      button.addEventListener("click", () => {
+        setTheme(currentTheme() === "latte" ? "mocha" : "latte");
+        syncButton(button);
+      });
+    });
+  }
+
+  document.addEventListener("astro:page-load", initThemeToggle);
+  initThemeToggle();
+</script>

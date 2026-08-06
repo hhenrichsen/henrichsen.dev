@@ -12,11 +12,12 @@ import type { CollectionEntry } from "astro:content";
 interface Props {
   posts: CollectionEntry<CollectionKey>[];
   title: string;
+  command?: string;
 }
-const { posts, title } = Astro.props;
+const { posts, title, command } = Astro.props;
 ---
 
-<BaseLayout title={title}>
+<BaseLayout title={title} command={command}>
   <div class="title">
     <h1>{title}</h1>
   </div>

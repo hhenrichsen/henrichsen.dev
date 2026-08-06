@@ -17,7 +17,12 @@ const hasSeamRail = headings.some((h) => h.depth >= 2 && h.depth <= 4);
 const tags: string[] = frontmatter.tags ?? [];
 ---
 
-<BaseLayout title={frontmatter.title} description={frontmatter.description} image={frontmatter.image}>
+<BaseLayout
+  title={frontmatter.title}
+  description={frontmatter.description}
+  image={frontmatter.image}
+  command={`cat ${collectionIndexPath(post.collection).slice(1)}/${post.id}.md`}
+>
   <div class:list={["post-layout", { "post-layout--rail": hasSeamRail }]}>
     {hasSeamRail && <SeamRail headings={headings} title={title} />}
     <article id="top" class="container shadow">

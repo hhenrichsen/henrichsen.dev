@@ -1,0 +1,119 @@
+import { test, expect } from "@playwright/test";
+import { DEMO_PATH } from "./helpers";
+
+const MOCHA_MANTLE = "rgb(24, 24, 37)";
+const LATTE_MANTLE = "rgb(230, 233, 239)";
+const MOCHA_CRUST = "rgb(17, 17, 27)";
+
+test.describe("shell header — theme default and toggle", () => {
+  test("default theme is Mocha on first visit, with no stored preference", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    expect(
+      await page.evaluate(() => document.documentElement.classList.contains("light")),
+    ).toBe(false);
+    await expect(page.locator("html")).toHaveCSS("background-color", MOCHA_MANTLE);
+    expect(await page.evaluate(() => localStorage.getItem("theme"))).toBe("mocha");
+  });
+
+  test("toggling switches to Latte and persists across reload and client-side nav", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const toggle = page.locator("[data-theme-toggle]");
+    await toggle.click();
+
+    await expect(page.locator("html")).toHaveCSS("background-color", LATTE_MANTLE);
+    expect(await page.evaluate(() => localStorage.getItem("theme"))).toBe("latte");
+    await expect(toggle).toHaveAttribute("aria-label", "Switch to mocha");
+
+    await page.reload();
+    await expect(page.locator("html")).toHaveCSS("background-color", LATTE_MANTLE);
+    expect(
+      await page.evaluate(() => document.documentElement.classList.contains("light")),
+    ).toBe(true);
+
+    await page.locator('a[href="/blog"]').first().click();
+    await page.waitForURL("**/blog");
+    await expect(page.locator("html")).toHaveCSS("background-color", LATTE_MANTLE);
+  });
+
+  test("code-shell frames stay Mocha-dark even after switching to Latte", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    await page.locator("[data-theme-toggle]").click();
+    await expect(page.locator("html")).toHaveCSS("background-color", LATTE_MANTLE);
+
+    const frame = page.locator(".code-shell").first();
+    await expect(frame).toHaveCSS("background-color", MOCHA_CRUST);
+  });
+});
+
+test.describe("shell header — command typewriter", () => {
+  test("the prompt renders the right server-rendered command per page type", async ({
+    page,
+  }) => {
+    await page.goto("/blog");
+    await expect(page.locator("[data-header-cmd]")).toHaveText("ls blog/");
+
+    await page.goto(DEMO_PATH);
+    await expect(page.locator("[data-header-cmd]")).toHaveText(
+      "cat blog/2026/code-frames-demo.md",
+    );
+  });
+
+  test("a client-side navigation settles the prompt on the new page's command", async ({
+    page,
+  }) => {
+    await page.goto("/blog");
+    await expect(page.locator("[data-header-cmd]")).toHaveText("ls blog/");
+
+    await page
+      .locator('a[href="/blog/2025/building-a-new-site-in-may"]')
+      .click();
+    await page.waitForURL("**/blog/2025/building-a-new-site-in-may");
+
+    await expect(page.locator("[data-header-cmd]")).toHaveText(
+      "cat blog/2025/building-a-new-site-in-may.md",
+      { timeout: 5000 },
+    );
+  });
+
+  test("the prompt cell links to search", async ({ page }) => {
+    await page.goto("/");
+    await page.locator(".shell-header__prompt").click();
+    await page.waitForURL("**/search");
+    await expect(page).toHaveURL(/\/search$/);
+  });
+});
+
+test.describe("shell header — reduced motion", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  test("a client-side navigation swaps the prompt text with no intermediate states", async ({
+    page,
+  }) => {
+    await page.goto("/blog");
+    await expect(page.locator("[data-header-cmd]")).toHaveText("ls blog/");
+
+    await page
+      .locator('a[href="/blog/2025/building-a-new-site-in-may"]')
+      .click();
+    await page.waitForURL("**/blog/2025/building-a-new-site-in-may");
+
+    // Reduced motion swaps textContent synchronously on astro:after-swap —
+    // there is no in-between backspacing/typing frame to observe, so the
+    // final string should already be in place with no settle wait needed
+    // beyond letting the swap event fire.
+    await expect(page.locator("[data-header-cmd]")).toHaveText(
+      "cat blog/2025/building-a-new-site-in-may.md",
+      { timeout: 1000 },
+    );
+    await page.waitForTimeout(200);
+    await expect(page.locator("[data-header-cmd]")).toHaveText(
+      "cat blog/2025/building-a-new-site-in-may.md",
+    );
+  });
+});

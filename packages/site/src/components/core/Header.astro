@@ -1,34 +1,284 @@
 ---
-import DarkToggle from "./DarkToggle.astro";
-import FeatherIcon from "./FeatherIcon.astro";
+import ThemeToggle from "./ThemeToggle.astro";
+
+interface Props {
+  command?: string;
+}
+
+const { command = "ls /" } = Astro.props;
 ---
 
-<header class="ctp-mocha-override" transition:persist="" transition:name="header">
-  <div class="container row gaps">
-    <a href="/" class="container row gaps">
-      <img src="/img/logo.png" alt="Hunter Henrichsen" class="avatar" />
-      <h2>Hunter Henrichsen</h2>
+<header class="shell-header" transition:persist="" transition:name="header">
+  <div class="shell-header__band">
+    <a href="/" class="shell-header__brand">
+      <img src="/img/logo.png" alt="" class="shell-header__logo" />
+      <span class="shell-header__wordmark">
+        <span class="shell-header__wordmark-top">Hunter Henrichsen</span>
+        <span class="shell-header__wordmark-bottom">henrichsen.dev</span>
+      </span>
     </a>
-    <div class="spacer-h"></div>
-    <a href="/search">
-      <FeatherIcon name="search" class="icon-2" />
+    <a href="/search" class="shell-header__prompt">
+      <span class="shell-header__prompt-glyph" aria-hidden="true">&gt;</span>
+      <span class="shell-header__prompt-cmd" data-header-cmd>{command}</span>
+      <span class="shell-header__cursor" aria-hidden="true"></span>
+      <span class="shell-header__tap" aria-hidden="true">TAP</span>
     </a>
-    <DarkToggle />
-    <FeatherIcon name="circle" class="icon-2" />
+    <div class="shell-header__readout">
+      <ThemeToggle />
+      <a href="/rss.xml" class="shell-header__readout-item">RSS</a>
+      <a href="https://github.com/hhenrichsen" rel="me" class="shell-header__readout-item">GH</a>
+    </div>
   </div>
+  <span class="shell-header__tick shell-header__tick--tl" aria-hidden="true"></span>
+  <span class="shell-header__tick shell-header__tick--tr" aria-hidden="true"></span>
+  <span class="shell-header__tick shell-header__tick--bl" aria-hidden="true"></span>
+  <span class="shell-header__tick shell-header__tick--br" aria-hidden="true"></span>
 </header>
 
 <style>
-  header {
+  .shell-header {
+    position: relative;
     background-color: var(--crust);
-    color: var(--ctp-mocha-text);
+    background-image: repeating-linear-gradient(
+      180deg,
+      var(--crt-line, rgb(0 0 0 / 0.28)) 0 1px,
+      transparent 1px 3px
+    );
+    border-bottom: 1px solid var(--surface);
+    color: var(--text);
+    font-family: "Ellograph CF", monospace;
   }
 
-  header h2 {
-    margin-bottom: 0;
+  .shell-header__band {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    padding: 0 18px;
   }
 
-  header a {
-    color: var(--ctp-mocha-text);
+  .shell-header__brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px 16px 0;
+    color: var(--text);
+  }
+
+  .shell-header__logo {
+    display: block;
+    width: 38px;
+    height: 38px;
+  }
+
+  .shell-header__wordmark {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .shell-header__wordmark-top {
+    font: 600 11px/1.3 "Ellograph CF", monospace;
+    letter-spacing: 0.2em;
+    color: var(--text);
+    text-transform: uppercase;
+  }
+
+  .shell-header__wordmark-bottom {
+    font: 400 9.5px/1.3 "Ellograph CF", monospace;
+    letter-spacing: 0.16em;
+    color: var(--subtext);
+    text-transform: uppercase;
+  }
+
+  .shell-header__prompt {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 22px;
+    border-left: 1px solid var(--surface);
+    border-right: 1px solid var(--surface);
+    font: 400 12.5px/1 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .shell-header__prompt-glyph {
+    color: var(--peach);
+    margin-right: 10px;
+  }
+
+  .shell-header__prompt-cmd {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .shell-header__cursor {
+    display: inline-block;
+    width: 7px;
+    height: 14px;
+    margin-left: 3px;
+    background: var(--peach);
+    opacity: 0.8;
+    animation: shell-header-blink 1.1s steps(1) infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shell-header__cursor {
+      animation: none;
+    }
+  }
+
+  @keyframes shell-header-blink {
+    0%,
+    49% {
+      opacity: 0.8;
+    }
+    50%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  .shell-header__tap {
+    display: none;
+    margin-left: auto;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    color: var(--subtext);
+  }
+
+  .shell-header__readout {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding: 0 4px 0 22px;
+    font: 500 9.5px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.14em;
+    color: var(--subtext);
+  }
+
+  .shell-header__readout > :global(a),
+  .shell-header__readout > :global(button) {
+    display: flex;
+    align-items: center;
+  }
+
+  .shell-header__readout > :global(:is(a, button) ~ :is(a, button))::before {
+    content: "|";
+    color: var(--surface);
+    margin: 0 9px;
+  }
+
+  .shell-header__readout-item {
+    color: var(--subtext);
+    text-decoration: none;
+    transition: color 150ms ease;
+  }
+
+  .shell-header__readout-item:hover,
+  .shell-header__readout-item:focus-visible {
+    color: var(--text);
+  }
+
+  .shell-header__tick {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-color: var(--surface);
+    pointer-events: none;
+  }
+
+  .shell-header__tick--tl {
+    top: 6px;
+    left: 6px;
+    border-left: 1px solid var(--surface);
+    border-top: 1px solid var(--surface);
+  }
+
+  .shell-header__tick--tr {
+    top: 6px;
+    right: 6px;
+    border-right: 1px solid var(--surface);
+    border-top: 1px solid var(--surface);
+  }
+
+  .shell-header__tick--bl {
+    bottom: 6px;
+    left: 6px;
+    border-left: 1px solid var(--surface);
+    border-bottom: 1px solid var(--surface);
+  }
+
+  .shell-header__tick--br {
+    bottom: 6px;
+    right: 6px;
+    border-right: 1px solid var(--surface);
+    border-bottom: 1px solid var(--surface);
+  }
+
+  a.shell-header__brand,
+  a.shell-header__prompt {
+    outline-offset: -2px;
+  }
+
+  @media (max-width: 720px) {
+    .shell-header__band {
+      padding: 14px 16px 12px;
+      gap: 11px;
+    }
+
+    .shell-header__brand {
+      padding: 0;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .shell-header__wordmark-top {
+      display: none;
+    }
+
+    .shell-header__wordmark-bottom {
+      font: 600 11px/1.3 "Ellograph CF", monospace;
+      letter-spacing: 0.16em;
+      color: var(--text);
+    }
+
+    .shell-header__logo {
+      width: 30px;
+      height: 30px;
+    }
+
+    .shell-header__prompt {
+      order: 3;
+      flex-basis: 100%;
+      margin-top: 14px;
+      padding: 11px 12px;
+      border: 1px solid var(--surface);
+      background: var(--mantle);
+    }
+
+    .shell-header__tap {
+      display: block;
+    }
+
+    .shell-header__readout {
+      padding: 0;
+      border: 1px solid var(--surface);
+    }
+
+    .shell-header__readout > :global(:is(a, button) ~ :is(a, button))::before {
+      content: none;
+    }
+
+    .shell-header__readout > :global(a),
+    .shell-header__readout > :global(button) {
+      width: 30px;
+      height: 30px;
+      justify-content: center;
+    }
+
+    .shell-header__readout > :global(:is(a, button) ~ :is(a, button)) {
+      border-left: 1px solid var(--surface);
+    }
   }
 </style>

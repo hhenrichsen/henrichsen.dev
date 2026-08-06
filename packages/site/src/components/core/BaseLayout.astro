@@ -9,7 +9,7 @@ import "../../styles/global.css";
 import "../../../../../fonts/fonts.css";
 import { ClientRouter } from "astro:transitions";
 
-const { title, description = "", image = "og.png" } = Astro.props;
+const { title, description = "", image = "og.png", command = "ls /" } = Astro.props;
 const img = new URL("/img/" + image, Astro.url).toString();
 ---
 
@@ -21,6 +21,40 @@ const img = new URL("/img/" + image, Astro.url).toString();
 >
   <head>
     <meta charset="UTF-8" />
+    <script is:inline>
+      // Pre-paint theme resolution: default is Mocha (no class); the "light"
+      // class opts into Latte. Legacy stored values from before this flip
+      // ("dark"/"light", the old class-presence booleans) map onto the new
+      // theme names 1:1 — "dark" meant "showing Mocha", "light" meant
+      // "showing Latte" — so existing visitors keep the theme they had.
+      (function () {
+        function normalize(value) {
+          if (value === "mocha" || value === "latte") return value;
+          if (value === "dark") return "mocha";
+          if (value === "light") return "latte";
+          return null;
+        }
+        var stored = null;
+        try {
+          stored = normalize(localStorage.getItem("theme"));
+        } catch (e) {
+          stored = null;
+        }
+        var theme = stored || "mocha";
+        var root = document.documentElement;
+        if (theme === "latte") {
+          root.classList.add("light");
+          root.dataset.theme = "catppuccin-latte";
+        } else {
+          root.dataset.theme = "catppuccin-mocha";
+        }
+        try {
+          if (stored !== theme) localStorage.setItem("theme", theme);
+        } catch (e) {
+          // Storage disabled — nothing to persist.
+        }
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta name="description" content={description} />
@@ -92,17 +126,28 @@ const img = new URL("/img/" + image, Astro.url).toString();
     <CopyCode />
   </head>
   <body>
-    <Header />
+    <div class="shell">
+      <Header command={command} />
 
-    <main transition:animate="slide">
-      <slot />
-    </main>
+      <main transition:animate="slide">
+        <slot />
+      </main>
 
-    <Footer class="container col footer" />
+      <Footer class="container col footer" />
+    </div>
   </body>
 </html>
 
 <style>
+  .shell {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+
   main {
     display: flex;
     flex-direction: column;
@@ -116,17 +161,107 @@ const img = new URL("/img/" + image, Astro.url).toString();
   import { FIDDLE_VENDOR_STAMP } from "../../fiddle/vendor-stamp.generated";
 
   document.addEventListener("astro:before-swap", (e) => {
-    const theme = document.documentElement.classList.contains("dark")
-      ? "dark"
-      : "light";
+    const isLatte = document.documentElement.classList.contains("light");
 
-    if (theme === "dark") {
-      e.newDocument.documentElement.dataset.theme = "catppuccin-mocha";
-      e.newDocument.documentElement.classList.add("dark");
-    } else {
+    if (isLatte) {
       e.newDocument.documentElement.dataset.theme = "catppuccin-latte";
-      e.newDocument.documentElement.classList.remove("dark");
+      e.newDocument.documentElement.classList.add("light");
+    } else {
+      e.newDocument.documentElement.dataset.theme = "catppuccin-mocha";
+      e.newDocument.documentElement.classList.remove("light");
     }
+  });
+
+  // Header command typewriter: the header persists across swaps
+  // (transition:persist), so the incoming page's server-rendered command
+  // text never reaches the live DOM on its own — it has to be read off
+  // `e.newDocument` here, before Astro's own swap logic reuses the
+  // persisted (old) header node in place of the new one. `from` is what's
+  // currently on screen; `to` is the next page's command. Both are cheap to
+  // capture even when nothing changes (from === to on same-command nav).
+  let pendingCommand: { from: string; to: string } | null = null;
+
+  document.addEventListener("astro:before-swap", (e) => {
+    const currentCmd = document.querySelector<HTMLElement>("[data-header-cmd]");
+    const nextCmd = e.newDocument.querySelector<HTMLElement>("[data-header-cmd]");
+    pendingCommand =
+      currentCmd && nextCmd
+        ? { from: currentCmd.textContent ?? "", to: nextCmd.textContent ?? "" }
+        : null;
+  });
+
+  const delay = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  let typeToken = 0;
+
+  // Backspaces from `from` down to the common prefix with `to`, then types
+  // the new tail. `run` is this call's token snapshot — a rapid second
+  // navigation bumps `typeToken` past it, so a stale in-flight animation
+  // stops writing instead of racing the newer one.
+  async function typeCommand(el: HTMLElement, from: string, to: string, run: number) {
+    const max = Math.min(from.length, to.length);
+    let common = 0;
+    while (common < max && from[common] === to[common]) common++;
+    for (let i = from.length; i > common; i--) {
+      if (run !== typeToken) return;
+      el.textContent = from.slice(0, i - 1);
+      await delay(16);
+    }
+    for (let i = common; i < to.length; i++) {
+      if (run !== typeToken) return;
+      el.textContent = to.slice(0, i + 1);
+      await delay(30);
+    }
+    if (run === typeToken) el.textContent = to;
+  }
+
+  // The full command is the source of truth (data-cmd-full); the rendered
+  // text drops leading path segments one at a time (`cat blog/2026/x.md` →
+  // `cat 2026/x.md` → `cat x.md`) until it fits the prompt cell.
+  function fitCommand(el: HTMLElement): void {
+    const full = el.dataset.cmdFull ?? el.textContent ?? "";
+    el.textContent = full;
+    const parts = full.split(" ");
+    while (el.scrollWidth > el.clientWidth && parts.length > 1) {
+      const path = parts[parts.length - 1];
+      const slash = path.indexOf("/");
+      if (slash === -1 || slash === path.length - 1) break;
+      parts[parts.length - 1] = path.slice(slash + 1);
+      el.textContent = parts.join(" ");
+    }
+  }
+
+  function initCommandFit(): void {
+    const el = document.querySelector<HTMLElement>("[data-header-cmd]");
+    if (!el) return;
+    if (!el.dataset.cmdFull) el.dataset.cmdFull = el.textContent ?? "";
+    fitCommand(el);
+  }
+
+  let fitTimer: ReturnType<typeof setTimeout> | null = null;
+  window.addEventListener("resize", () => {
+    if (fitTimer !== null) clearTimeout(fitTimer);
+    fitTimer = setTimeout(initCommandFit, 150);
+  });
+  document.addEventListener("astro:page-load", initCommandFit);
+  initCommandFit();
+
+  document.addEventListener("astro:after-swap", () => {
+    const pending = pendingCommand;
+    pendingCommand = null;
+    if (!pending) return;
+    const el = document.querySelector<HTMLElement>("[data-header-cmd]");
+    if (!el) return;
+    el.dataset.cmdFull = pending.to;
+    if (pending.from === pending.to) return;
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (reducedMotion) {
+      fitCommand(el);
+      return;
+    }
+    el.textContent = pending.from;
+    typeCommand(el, pending.from, pending.to, ++typeToken).then(() => fitCommand(el));
   });
 
   // Click-to-activate: the motion-canvas runtime chunk only loads once a

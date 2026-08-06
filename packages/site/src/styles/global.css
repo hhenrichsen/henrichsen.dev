@@ -1,21 +1,24 @@
 :root {
-  --text: var(--ctp-latte-text);
-  --subtext: var(--ctp-latte-subtext0);
-  --surface: var(--ctp-latte-surface0);
-  --crust: var(--ctp-latte-crust);
-  --mantle: var(--ctp-latte-mantle);
-  --base: var(--ctp-latte-base);
-  --green: var(--ctp-latte-green);
-  --blue: var(--ctp-latte-blue);
-  --sky: var(--ctp-latte-sky);
-  --yellow: var(--ctp-latte-yellow);
-  --red: var(--ctp-latte-red);
-  --peach: var(--ctp-latte-peach);
-  --rosewater: var(--ctp-latte-rosewater);
-  --peach-rgb: var(--ctp-latte-peach-rgb);
-  --text-rgb: var(--ctp-latte-text-rgb);
+  --text: var(--ctp-mocha-text);
+  --subtext: var(--ctp-mocha-subtext0);
+  --surface: var(--ctp-mocha-surface0);
+  --crust: var(--ctp-mocha-crust);
+  --mantle: var(--ctp-mocha-mantle);
+  --base: var(--ctp-mocha-base);
+  --green: var(--ctp-mocha-green);
+  --blue: var(--ctp-mocha-blue);
+  --sky: var(--ctp-mocha-sky);
+  --yellow: var(--ctp-mocha-yellow);
+  --red: var(--ctp-mocha-red);
+  --peach: var(--ctp-mocha-peach);
+  --rosewater: var(--ctp-mocha-rosewater);
+  --peach-rgb: var(--ctp-mocha-peach-rgb);
+  --text-rgb: var(--ctp-mocha-text-rgb);
 
   --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1);
+  /* Theme-chrome scanline tint (header/footer bands). Code frames keep their
+     own pinned-dark scanlines and don't read this. */
+  --crt-line: rgb(0 0 0 / 0.28);
 
   font-size: 16px;
   font-family: "Addington CF", serif;
@@ -35,22 +38,23 @@
   }
 }
 
-:root.dark {
-  --text: var(--ctp-mocha-text);
-  --subtext: var(--ctp-mocha-subtext0);
-  --surface: var(--ctp-mocha-surface0);
-  --crust: var(--ctp-mocha-crust);
-  --mantle: var(--ctp-mocha-mantle);
-  --base: var(--ctp-mocha-base);
-  --green: var(--ctp-mocha-green);
-  --blue: var(--ctp-mocha-blue);
-  --sky: var(--ctp-mocha-sky);
-  --yellow: var(--ctp-mocha-yellow);
-  --red: var(--ctp-mocha-red);
-  --peach: var(--ctp-mocha-peach);
-  --rosewater: var(--ctp-mocha-rosewater);
-  --peach-rgb: var(--ctp-mocha-peach-rgb);
-  --text-rgb: var(--ctp-mocha-text-rgb);
+:root.light {
+  --crt-line: rgb(76 79 105 / 0.07);
+  --text: var(--ctp-latte-text);
+  --subtext: var(--ctp-latte-subtext0);
+  --surface: var(--ctp-latte-surface0);
+  --crust: var(--ctp-latte-crust);
+  --mantle: var(--ctp-latte-mantle);
+  --base: var(--ctp-latte-base);
+  --green: var(--ctp-latte-green);
+  --blue: var(--ctp-latte-blue);
+  --sky: var(--ctp-latte-sky);
+  --yellow: var(--ctp-latte-yellow);
+  --red: var(--ctp-latte-red);
+  --peach: var(--ctp-latte-peach);
+  --rosewater: var(--ctp-latte-rosewater);
+  --peach-rgb: var(--ctp-latte-peach-rgb);
+  --text-rgb: var(--ctp-latte-text-rgb);
 }
 
 .ctp-mocha-override {
