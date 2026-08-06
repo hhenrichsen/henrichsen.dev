@@ -66,6 +66,21 @@ export function fiddleFigures(page: Page): Locator {
   return page.locator("[data-fiddle]");
 }
 
+// Reads a fiddle instance's real CodeMirror document text (not
+// `.cm-content`'s DOM textContent, which loses real newlines) via the
+// live-instance array fiddle-runtime.ts exposes unconditionally.
+export async function editorValue(page: Page, index = 0): Promise<string> {
+  return page.evaluate(
+    (i) =>
+      (
+        window as unknown as {
+          __fiddleInstances: { editor: { getValue(): string } }[];
+        }
+      ).__fiddleInstances[i]!.editor.getValue(),
+    index,
+  );
+}
+
 // The broad activation surface (mockup 3a reversal) has no single dedicated
 // button anymore — clicking the preview box is the canonical single-element
 // activation used by tests that don't care which surface they exercise.
@@ -94,11 +109,12 @@ export const ENGINE_CHUNK_PATTERN = /\/_astro\/.*(canvas-commons|runtime)\S*\.js
 // Requests only issued once a fiddle actually activates: the site-side
 // activation chunk (editor + splitter + host inline into one
 // "fiddle-runtime" chunk — none of them has enough other consumers to split
-// out on its own), the compile worker (babel/standalone inlines into it the
-// same way), and the vendor dir a real activation fetches from (manifest,
-// frame.html, the canvas-commons pre-bundle, the harness). Anchored to
-// "fiddle-runtime"/"worker" at the start of the _astro filename so it can't
-// accidentally match the plain motion-canvas "runtime.<hash>.js" engine
-// chunk ENGINE_CHUNK_PATTERN already covers.
+// out on its own), the compile worker and the ts-worker (babel/standalone
+// and typescript each inline into their own worker chunk the same way), and
+// the vendor dir a real activation fetches from (manifest, frame.html, the
+// canvas-commons pre-bundle, the harness, types.json). Anchored to
+// "fiddle-runtime"/"worker"/"ts-worker" at the start of the _astro filename
+// so it can't accidentally match the plain motion-canvas "runtime.<hash>.js"
+// engine chunk ENGINE_CHUNK_PATTERN already covers.
 export const FIDDLE_CHUNK_PATTERN =
-  /\/_astro\/(fiddle-runtime|worker)[.-]\S*\.js|\/fiddle\/(manifest\.json|[^/]+\/\S+)/i;
+  /\/_astro\/(fiddle-runtime|ts-worker|worker)[.-]\S*\.js|\/fiddle\/(manifest\.json|[^/]+\/\S+)/i;

@@ -14,6 +14,7 @@ import { fileURLToPath } from "url";
 import { build } from "vite";
 import type { OutputAsset, OutputChunk, RollupOutput } from "rollup";
 import type { FiddleImportMap, FiddleVendorManifest } from "../src/manifest";
+import { buildTypePack } from "./type-pack";
 
 const require = createRequire(import.meta.url);
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -118,12 +119,14 @@ function assertSingleInstance(moduleIds: string[], packageName: string): void {
   }
 }
 
-// The frame template participates in the hash (in placeholder form, since
-// the real frame references the hash itself): frame.html ships under the
-// year-cached hash URL, so a template-only change must mint a new one.
+// The frame template and types.json both participate in the hash (in
+// placeholder form for the frame template, since the real frame references
+// the hash itself): both ship under the year-cached hash URL, so a
+// template-only or type-pack-only change must mint a new one.
 function computeContentHash(
   output: (OutputChunk | OutputAsset)[],
   frameTemplate: string,
+  typesJson: string,
 ): string {
   const hasher = createHash("sha256");
   const sorted = [...output].sort((a, b) => a.fileName.localeCompare(b.fileName));
@@ -134,6 +137,8 @@ function computeContentHash(
     hasher.update("\0");
   }
   hasher.update(frameTemplate);
+  hasher.update("\0");
+  hasher.update(typesJson);
   return hasher.digest("hex").slice(0, 16);
 }
 
@@ -245,7 +250,14 @@ async function main(): Promise<void> {
     harnessFileName,
     HASH_PLACEHOLDER,
   );
-  const hash = computeContentHash(output, frameTemplate);
+
+  const typePack = buildTypePack(
+    FIDDLE_ROOT,
+    vendorPackages.map((pkg) => ({ specifier: pkg.specifier })),
+  );
+  const typesJson = JSON.stringify(typePack);
+
+  const hash = computeContentHash(output, frameTemplate, typesJson);
   const finalDir = join(outputDir, hash);
 
   if (existsSync(finalDir)) {
@@ -256,6 +268,7 @@ async function main(): Promise<void> {
 
   const importMap = buildImportMap(output, vendorPackages, hash);
   writeFileSync(join(finalDir, "frame.html"), renderFrameHtml(importMap, harnessFileName, hash));
+  writeFileSync(join(finalDir, "types.json"), typesJson);
 
   const stamp = `${hash}:${computeEditorContractMarker()}`;
   const manifest: FiddleVendorManifest = {
@@ -264,13 +277,17 @@ async function main(): Promise<void> {
     frameUrl: `/fiddle/${hash}/frame.html`,
     harnessUrl: `/fiddle/${hash}/${harnessFileName}`,
     importMap,
+    typesUrl: `/fiddle/${hash}/types.json`,
+    tsVersion: typePack.tsVersion,
   };
   writeManifestAtomic(manifestPath, manifest);
   writeGeneratedStampModule(siteRoot, stamp);
   pruneStaleDirs(outputDir, hash);
 
+  const rawKb = (typesJson.length / 1024).toFixed(0);
   console.log(
-    `[build-vendor] Wrote manifest for hash ${hash} (${Object.keys(importMap.imports).length} import(s)).`,
+    `[build-vendor] Wrote manifest for hash ${hash} (${Object.keys(importMap.imports).length} import(s)); ` +
+      `types.json: ${typePack.files.length} files, ${rawKb} KB raw.`,
   );
 }
 

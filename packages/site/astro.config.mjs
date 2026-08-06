@@ -1,4 +1,5 @@
 // @ts-check
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
@@ -33,6 +34,19 @@ export default defineConfig({
   },
   vite: {
     plugins: [viteMotionCanvasPlugin()],
+    resolve: {
+      // The fiddle's ts-worker needs the runtime typescript@5.9.3 hoisted at
+      // the repo root; this package nests typescript@7 (tooling only, no
+      // programmatic API). Without the alias, dev-mode dependency
+      // optimization resolves the bare "typescript" import from here and
+      // bundles 7.x into the worker, which the type-pack version assertion
+      // rejects at init.
+      alias: {
+        typescript: fileURLToPath(
+          new URL("../../node_modules/typescript/lib/typescript.js", import.meta.url),
+        ),
+      },
+    },
     optimizeDeps: {
       // Only ever reached via the fiddle's dynamic import() chain (worker
       // construction, the editor chunk) — Vite's dev-time dependency scanner
@@ -50,6 +64,8 @@ export default defineConfig({
         "@codemirror/lang-javascript",
         "@codemirror/lint",
         "@codemirror/autocomplete",
+        "@codemirror/commands",
+        "typescript",
       ],
     },
     build: {

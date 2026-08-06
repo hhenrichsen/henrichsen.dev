@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import {
   activateFiddle,
   DEMO_PATH,
+  editorValue,
   ENGINE_CHUNK_PATTERN,
   FIDDLE_CHUNK_PATTERN,
   fiddleFigures,
@@ -592,6 +593,116 @@ test.describe("autocomplete", () => {
     await expect(page.locator(".cm-tooltip-autocomplete")).toBeVisible({ timeout: 10000 });
     await expect(page.locator(".cm-tooltip-autocomplete")).toContainText("createRef");
     await expect(page.locator(".cm-tooltip-autocomplete")).not.toContainText("fill");
+  });
+
+  // Acceptance example 2: `<Re` offers the unimported `Rect`, and accepting
+  // it both completes the tag AND inserts the import line —
+  // ts-completion.ts's async apply path (withhold insert, await
+  // completionDetails, dispatch one atomic transaction). Rect specifically
+  // (not Circle): the demo fence's Pulse component already imports Circle,
+  // so a completion for it would land in an existing import line whether or
+  // not auto-import actually ran — Rect is genuinely absent, so its import
+  // line appearing is real signal, not a false positive off a pre-existing
+  // import.
+  test("accepting an unimported JSX component completion inserts the tag AND the import line", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await activateFiddle(figure);
+
+    const content = figure.locator(".cm-content");
+    await expect(content).toContainText("Pulse", { timeout: 10000 });
+    const before = await editorValue(page);
+    expect(before).not.toMatch(/\bRect\b/);
+
+    await content.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("\n<Re");
+
+    const tooltip = page.locator(".cm-tooltip-autocomplete");
+    await expect(tooltip).toContainText("Rect", { timeout: 10000 });
+    // Click the exact "Rect" option rather than pressing Enter — the
+    // completion ranking rough edge (known, out of scope here) can put a
+    // same-prefix DOM/lib global ahead of it in the highlighted slot.
+    await tooltip.locator(".cm-completionLabel", { hasText: /^Rect$/ }).click();
+
+    await expect.poll(async () => editorValue(page), { timeout: 10000 }).toContain("<Rect");
+    const after = await editorValue(page);
+    expect(after).toMatch(/import \{[^}]*\bRect\b[^}]*\} from "@canvas-commons\/2d";/);
+  });
+
+  // Acceptance example 3: `@color` above a class field offers `colorSignal`,
+  // and accepting it auto-imports it the same way. Not `@signal` — the
+  // fence's own Pulse component already imports `signal`, which is exactly
+  // the false-positive the JSX case above avoids by using Rect instead of
+  // Circle.
+  test("accepting a decorator completion (@colorSignal) auto-imports it", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await activateFiddle(figure);
+
+    const content = figure.locator(".cm-content");
+    await expect(content).toContainText("Pulse", { timeout: 10000 });
+    const before = await editorValue(page);
+    expect(before).not.toMatch(/\bcolorSignal\b/);
+
+    await content.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("\nclass Blip {\n  @color");
+
+    const tooltip = page.locator(".cm-tooltip-autocomplete");
+    await expect(tooltip).toContainText("colorSignal", { timeout: 10000 });
+    await tooltip.locator(".cm-completionLabel", { hasText: /^colorSignal$/ }).click();
+
+    await expect.poll(async () => editorValue(page), { timeout: 10000 }).toContain("@colorSignal");
+    const after = await editorValue(page);
+    expect(after).toMatch(/import \{[^}]*\bcolorSignal\b[^}]*\} from "@canvas-commons\/2d";/);
+  });
+});
+
+test.describe("ts language service — cross-fiddle isolation", () => {
+  test("a symbol defined in one fiddle never completes in another", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figures = fiddleFigures(page);
+    await expect(figures).toHaveCount(2, { timeout: 10000 });
+
+    const first = figures.nth(0);
+    const second = figures.nth(1);
+    await activateFiddle(first);
+    await activateFiddle(second);
+
+    const firstContent = first.locator(".cm-content");
+    await firstContent.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("\nconst onlyInFiddleOne = 12345;\n");
+
+    const secondContent = second.locator(".cm-content");
+    await secondContent.click();
+    await page.keyboard.press("Control+End");
+
+    // Prove the second editor's completion pipeline is actually live
+    // BEFORE trusting an absence of a tooltip as isolation — otherwise "no
+    // tooltip" is equally consistent with "isolation held" and "the
+    // ts-worker just isn't ready yet", and this test would pass for the
+    // wrong reason.
+    await page.keyboard.type("\nconst readyProbe = Ci");
+    await expect(page.locator(".cm-tooltip-autocomplete")).toContainText("Circle", { timeout: 10000 });
+    await page.keyboard.press("Escape");
+
+    await page.keyboard.type("\nonlyInFiddleO");
+    await page.keyboard.press("Control+Space");
+
+    // Either no tooltip appears, or one appears without the leaked symbol —
+    // both are the isolation contract; a tooltip containing the identifier
+    // would be the failure this test exists to catch. The probe above rules
+    // out "no tooltip because completions aren't working at all" as an
+    // explanation for the former.
+    const tooltip = page.locator(".cm-tooltip-autocomplete");
+    await page.waitForTimeout(500);
+    if (await tooltip.isVisible()) {
+      await expect(tooltip).not.toContainText("onlyInFiddleOne");
+    }
   });
 });
 

@@ -15,6 +15,16 @@ import type { McPlayerControls } from "../motion-canvas/player-controls";
 // path for the next page load. The value is the fetched manifest's own
 // `stamp` (vendor hash + editor-stack fingerprint), the same value
 // BaseLayout's boot script compares its build-time constant against.
+//
+// Scope note: this stamp still means exactly what its name says — "the
+// compile/run path is cached and known-good" — and deliberately does NOT
+// wait on ts-worker init (types.json can be ~3MB and settle noticeably
+// after the first frame). A stamped reload eager-hydrates the editor and
+// compiler immediately; TS completions/diagnostics still warm up
+// asynchronously per createFiddleEditor's own init promise, exactly as they
+// do on a fresh (unstamped) activation. Not folding ts-readiness into this
+// stamp keeps the fast path fast; it costs the same ~1s to first completion
+// on every activation, cached or not.
 function stampEagerFiddle(stamp: string): void {
   try {
     localStorage.setItem("fiddle-runtime", stamp);
@@ -39,6 +49,15 @@ interface FiddleInstance {
 }
 
 const instances: FiddleInstance[] = [];
+
+// Two fences can share the same scene hash (identical source — the demo
+// page's own two Pulse-shaped fiddles, or any copy-pasted example): the
+// scene hash alone can't be the ts-worker doc id, or two activations would
+// collide in the client's version map and the worker's VFS (one's dispose
+// deletes the other's file, one's stale-version check reads the other's
+// counter). Suffixing with a monotonic per-activation counter keeps every
+// live instance's TS document distinct regardless of source collisions.
+let tsDocInstanceCounter = 0;
 let setupDone = false;
 
 // Bumped every dispose (a view-transition swap, primarily). activateFiddle
@@ -286,10 +305,13 @@ async function doActivateFiddle(
       },
     });
 
+    tsDocInstanceCounter += 1;
     editor = createFiddleEditor({
       parent: editorMount,
       doc: source,
       onChange: (doc) => host?.setSource(doc),
+      tsDocId: `${hash}-${tsDocInstanceCounter}`,
+      typesUrl: manifest.typesUrl,
     });
   } catch (error) {
     console.error("[fiddle] Failed to construct the editor:", error);

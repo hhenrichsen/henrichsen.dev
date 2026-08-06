@@ -187,13 +187,22 @@ recompile and hot-swap the running scene.
 
 ```tsx fiddle caption="Editable pulse (fiddle)"
 import { initial, signal, Circle, makeScene2D } from "@canvas-commons/2d";
+import type { CircleProps } from "@canvas-commons/2d";
 import { createRef } from "@canvas-commons/core";
-import type { SimpleSignal } from "@canvas-commons/core";
+import type { SignalValue, SimpleSignal } from "@canvas-commons/core";
+
+interface PulseProps extends CircleProps {
+    amount?: SignalValue<number>;
+}
 
 class Pulse extends Circle {
     @initial(80)
     @signal()
     public declare readonly amount: SimpleSignal<number, this>;
+
+    public constructor(props: PulseProps) {
+        super(props);
+    }
 }
 
 export default makeScene2D(function* (view) {
@@ -215,13 +224,22 @@ both axes, not just clamp height against a wide box.
 
 ```tsx fiddle width=1080 height=1920 caption="Portrait pulse (fiddle)"
 import { initial, signal, Circle, makeScene2D } from "@canvas-commons/2d";
+import type { CircleProps } from "@canvas-commons/2d";
 import { createRef } from "@canvas-commons/core";
-import type { SimpleSignal } from "@canvas-commons/core";
+import type { SignalValue, SimpleSignal } from "@canvas-commons/core";
+
+interface PortraitPulseProps extends CircleProps {
+    amount?: SignalValue<number>;
+}
 
 class PortraitPulse extends Circle {
     @initial(80)
     @signal()
     public declare readonly amount: SimpleSignal<number, this>;
+
+    public constructor(props: PortraitPulseProps) {
+        super(props);
+    }
 }
 
 export default makeScene2D(function* (view) {

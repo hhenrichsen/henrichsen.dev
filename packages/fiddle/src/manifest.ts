@@ -15,4 +15,10 @@ export interface FiddleVendorManifest {
   frameUrl: string;
   harnessUrl: string;
   importMap: FiddleImportMap;
+  // The type pack (types.json) the ts-worker fetches at first fiddle
+  // activation. `tsVersion` must equal the pinned typescript the worker
+  // bundles — checked at worker init, since a mismatch means the type pack
+  // and the LanguageService parsing it disagree on lib/syntax shape.
+  typesUrl: string;
+  tsVersion: string;
 }

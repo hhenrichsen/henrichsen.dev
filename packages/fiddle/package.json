@@ -16,8 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:vendor": "vitest run --config vitest.vendor.config.ts",
-    "build-vendor": "bun scripts/build-vendor.ts",
-    "generate-props": "bun scripts/extract-component-props.ts"
+    "build-vendor": "bun scripts/build-vendor.ts"
   },
   "dependencies": {
     "@babel/standalone": "8.0.4",
@@ -30,12 +29,14 @@
     "@codemirror/lint": "6.9.0",
     "@codemirror/state": "6.7.1",
     "@codemirror/view": "6.39.13",
-    "@lezer/highlight": "1.2.3"
+    "@lezer/highlight": "1.2.3",
+    "@typescript/vfs": "1.6.1",
+    "typescript": "5.9.3"
   },
   "devDependencies": {
     "@babel/types": "^7.28.4",
     "@types/node": "^22.10.2",
-    "typescript": "^5.7.3",
+    "jsdom": "^25.0.1",
     "vite": "^6.3.5",
     "vitest": "^3.1.4"
   }

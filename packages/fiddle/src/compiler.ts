@@ -3,7 +3,6 @@ import type { BabelPluginObject } from "@babel/standalone";
 import type {
   ExportAllDeclaration,
   ExportNamedDeclaration,
-  Identifier,
   ImportDeclaration,
   ImportExpression,
   StringLiteral,
@@ -138,71 +137,6 @@ function importAllowlistPlugin(
   });
 }
 
-// A hand-maintained globals whitelist, not type checking — undeclared names
-// are reported as warnings only and never suppress `code` output.
-const KNOWN_GLOBALS = new Set([
-  "console",
-  "window",
-  "document",
-  "globalThis",
-  "undefined",
-  "NaN",
-  "Infinity",
-  "setTimeout",
-  "setInterval",
-  "clearTimeout",
-  "clearInterval",
-  "fetch",
-  "URL",
-  "Blob",
-  "Promise",
-  "Array",
-  "Object",
-  "Math",
-  "Date",
-  "JSON",
-  "parseInt",
-  "parseFloat",
-  "isNaN",
-  "isFinite",
-  "Map",
-  "Set",
-  "WeakMap",
-  "WeakSet",
-  "Symbol",
-  "Proxy",
-  "Reflect",
-  "Error",
-  "TypeError",
-  "RangeError",
-  "RegExp",
-  "String",
-  "Number",
-  "Boolean",
-  "structuredClone",
-]);
-
-function undeclaredIdentifierPlugin(
-  diagnostics: FiddleDiagnostic[],
-): () => BabelPluginObject {
-  return () => ({
-    name: "fiddle-undeclared-identifier",
-    visitor: {
-      ReferencedIdentifier(path: NodePath<Identifier>) {
-        const { node, scope } = path;
-        if (KNOWN_GLOBALS.has(node.name)) return;
-        if (scope.hasBinding(node.name)) return;
-        diagnostics.push({
-          from: node.start ?? 0,
-          to: node.end ?? 0,
-          message: `Cannot find name "${node.name}".`,
-          severity: "warning",
-        });
-      },
-    },
-  });
-}
-
 function hasNumericPos(error: unknown): error is { pos: number } {
   return (
     typeof error === "object" &&
@@ -254,7 +188,6 @@ export function compileFiddle(
         ["proposal-decorators", { version: "legacy" }],
         ["transform-class-properties", { loose: true }],
         importAllowlistPlugin(allowedSpecifiers, diagnostics),
-        undeclaredIdentifierPlugin(diagnostics),
       ],
     });
   } catch (error) {

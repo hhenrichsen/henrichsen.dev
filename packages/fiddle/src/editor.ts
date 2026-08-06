@@ -2,18 +2,37 @@ import { EditorState } from "@codemirror/state";
 import { EditorView, highlightActiveLine, keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { javascript } from "@codemirror/lang-javascript";
+import { javascript, javascriptLanguage } from "@codemirror/lang-javascript";
 import { linter, lintGutter, setDiagnostics as dispatchDiagnostics } from "@codemirror/lint";
 import type { Diagnostic } from "@codemirror/lint";
 import { autocompletion, closeBrackets } from "@codemirror/autocomplete";
 import { tags as t } from "@lezer/highlight";
 import type { FiddleDiagnostic } from "./compiler";
-import { fiddleAutocomplete, loadSymbolCompletions } from "./autocomplete";
+import { getTsClient } from "./ts-client";
+import { tsCompletionSource } from "./ts-completion";
+import type { TsDiagnostic } from "./ts-protocol";
+
+// TS syntactic+semantic diagnostics run on typing-idle, not per keystroke —
+// LS calls are synchronous inside the worker, so a running semantic check
+// would otherwise queue every completion request behind it.
+const TS_DIAGNOSTICS_DEBOUNCE_MS = 500;
 
 export interface FiddleEditorOptions {
   parent: HTMLElement;
   doc: string;
   onChange: (doc: string) => void;
+  // Identifies this fiddle's document to the shared ts-worker (one worker,
+  // one LanguageService, many fiddles) — omit to run without TS completions
+  // or diagnostics (tests, or a manifest with no typesUrl).
+  tsDocId?: string;
+  typesUrl?: string;
+  createTsWorker?: () => Worker;
+}
+
+function toTsCmDiagnostic(diagnostic: TsDiagnostic, docLength: number): Diagnostic {
+  const from = Math.max(0, Math.min(diagnostic.from, docLength));
+  const to = Math.max(from, Math.min(diagnostic.to, docLength));
+  return { from, to, message: `ts: ${diagnostic.message}`, severity: "warning" };
 }
 
 export interface FiddleEditor {
@@ -105,49 +124,102 @@ const fiddleHighlightStyle = HighlightStyle.define([
  * keyboard escape hatch for focus navigation.
  */
 export function createFiddleEditor(options: FiddleEditorOptions): FiddleEditor {
-  // Fire-and-forget: completions from @canvas-commons/{core,2d} populate
-  // whenever the dynamic imports resolve. Until then, symbol completion
-  // returns nothing — JSX prop completion (generated-component-props.ts, no
-  // async load) works immediately.
-  void loadSymbolCompletions();
+  const tsEnabled = Boolean(options.tsDocId && options.typesUrl);
+  const fileName = options.tsDocId ? `/fiddles/${options.tsDocId}/index.tsx` : "";
+  const tsClient = tsEnabled
+    ? getTsClient({ typesUrl: options.typesUrl as string, createWorker: options.createTsWorker })
+    : null;
+
+  // Bumped once per doc change, synchronously, in the same order updateDoc
+  // calls reach the worker — the ts-completion bridge reads this
+  // synchronously (getDocVersion) to stamp outgoing requests, and the
+  // worker/client drop any response whose version has since gone stale.
+  let tsDocVersion = 0;
+  let babelDiagnostics: FiddleDiagnostic[] = [];
+  let tsDiagnostics: TsDiagnostic[] = [];
+  let tsDiagnosticsTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function pushMergedDiagnostics(): void {
+    const docLength = view.state.doc.length;
+    const merged = [
+      ...babelDiagnostics.map((d) => toCmDiagnostic(d, docLength)),
+      ...tsDiagnostics.map((d) => toTsCmDiagnostic(d, docLength)),
+    ];
+    view.dispatch(dispatchDiagnostics(view.state, merged));
+  }
+
+  function scheduleTsDiagnostics(): void {
+    if (!tsClient || !options.tsDocId) return;
+    if (tsDiagnosticsTimer !== null) clearTimeout(tsDiagnosticsTimer);
+    tsDiagnosticsTimer = setTimeout(() => {
+      const requestedVersion = tsDocVersion;
+      void tsClient.diagnostics(options.tsDocId as string, requestedVersion).then((result) => {
+        if (!result || tsDocVersion !== requestedVersion) return;
+        tsDiagnostics = result;
+        pushMergedDiagnostics();
+      });
+    }, TS_DIAGNOSTICS_DEBOUNCE_MS);
+  }
+
+  if (tsClient && options.tsDocId) {
+    void tsClient.registerDoc(options.tsDocId, fileName, options.doc).then(() => scheduleTsDiagnostics());
+  }
+
+  const extensions = [
+    lineNumbers(),
+    highlightActiveLine(),
+    history(),
+    keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+    syntaxHighlighting(fiddleHighlightStyle, { fallback: true }),
+    javascript({ typescript: true, jsx: true }),
+    closeBrackets(),
+    autocompletion(),
+    lintGutter(),
+    // Diagnostics are pushed manually via setDiagnostics()/the TS debounce
+    // above (the Babel compiler runs in a worker, not synchronously
+    // in-editor) — `null`, not a source function, registers the lint state
+    // field both push paths target without also scheduling an idle-delay
+    // re-lint. `linter(() => [])`'s `sources` facet is non-empty, so CM's
+    // own lint plugin fires after every doc change and dispatches an empty
+    // `setDiagnostics`, clobbering whichever push landed most recently;
+    // `linter(null)` contributes no source (@codemirror/lint filters nulls
+    // out of `sources`), so that scheduled re-lint never fires at all.
+    linter(null),
+    fiddleEditorTheme,
+    EditorView.updateListener.of((update) => {
+      if (!update.docChanged) return;
+      const doc = update.state.doc.toString();
+      options.onChange(doc);
+      if (tsClient && options.tsDocId) {
+        tsDocVersion += 1;
+        void tsClient.updateDoc(options.tsDocId, doc);
+        scheduleTsDiagnostics();
+      }
+    }),
+  ];
+
+  if (tsClient && options.tsDocId) {
+    extensions.push(
+      javascriptLanguage.data.of({
+        autocomplete: tsCompletionSource({
+          client: tsClient,
+          docId: options.tsDocId,
+          fileName,
+          getDocVersion: () => tsDocVersion,
+        }),
+      }),
+    );
+  }
 
   const view = new EditorView({
     parent: options.parent,
-    state: EditorState.create({
-      doc: options.doc,
-      extensions: [
-        lineNumbers(),
-        highlightActiveLine(),
-        history(),
-        keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-        syntaxHighlighting(fiddleHighlightStyle, { fallback: true }),
-        javascript({ typescript: true, jsx: true }),
-        closeBrackets(),
-        autocompletion(),
-        fiddleAutocomplete(),
-        lintGutter(),
-        // Diagnostics are pushed manually via setDiagnostics() below (the
-        // compiler runs in a worker, not synchronously in-editor); this
-        // no-op source only registers the lint state field that push
-        // target requires.
-        linter(() => []),
-        fiddleEditorTheme,
-        EditorView.updateListener.of((update) => {
-          if (update.docChanged) options.onChange(update.state.doc.toString());
-        }),
-      ],
-    }),
+    state: EditorState.create({ doc: options.doc, extensions }),
   });
 
   return {
     setDiagnostics(diagnostics: FiddleDiagnostic[]): void {
-      const docLength = view.state.doc.length;
-      view.dispatch(
-        dispatchDiagnostics(
-          view.state,
-          diagnostics.map((d) => toCmDiagnostic(d, docLength)),
-        ),
-      );
+      babelDiagnostics = diagnostics;
+      pushMergedDiagnostics();
     },
     getValue(): string {
       return view.state.doc.toString();
@@ -156,6 +228,8 @@ export function createFiddleEditor(options: FiddleEditorOptions): FiddleEditor {
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } });
     },
     destroy(): void {
+      if (tsDiagnosticsTimer !== null) clearTimeout(tsDiagnosticsTimer);
+      if (tsClient && options.tsDocId) tsClient.disposeDoc(options.tsDocId);
       view.destroy();
     },
   };
