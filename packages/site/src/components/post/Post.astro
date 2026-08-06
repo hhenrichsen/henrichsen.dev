@@ -14,6 +14,7 @@ const readingTime = getReadingTime(post.body);
 const { Content, headings } = await render(post);
 const title = displayTitle(frontmatter, post.id);
 const hasSeamRail = headings.some((h) => h.depth >= 2 && h.depth <= 4);
+const tags: string[] = frontmatter.tags ?? [];
 ---
 
 <BaseLayout title={frontmatter.title} description={frontmatter.description} image={frontmatter.image}>
@@ -47,6 +48,15 @@ const hasSeamRail = headings.some((h) => h.depth >= 2 && h.depth <= 4);
           <span class="reading-time">{readingTime}</span>
         )}
       </div>
+      {/* Bare data-pagefind-ignore excludes the tag text from the searchable
+          body while still processing descendant filters; `hidden` alone does
+          not stop pagefind from indexing the text. */}
+      <p class="pagefind-meta" hidden data-pagefind-ignore>
+        <span data-pagefind-filter={`type:${frontmatter.type}`} />
+        {frontmatter.heat && <span data-pagefind-filter={`heat:${frontmatter.heat}`} />}
+        {frontmatter.facet && <span data-pagefind-filter={`facet:${frontmatter.facet}`} />}
+        {tags.map((tag) => <span data-pagefind-filter="tag">{tag}</span>)}
+      </p>
       <Content />
     </article>
   </div>
