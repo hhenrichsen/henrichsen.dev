@@ -2,6 +2,7 @@
 import BaseLayout from "../components/core/BaseLayout.astro";
 import IndexHeader from "../components/post/IndexHeader.astro";
 import HeatFill from "../components/post/HeatFill.astro";
+import IndexThumb from "../components/post/IndexThumb.astro";
 import { getPublishedCollection, canonicalPath } from "../content.config";
 import { displayTitle } from "../util/DisplayTitle";
 import { formatDotDate } from "../util/formatDate";
@@ -26,6 +27,7 @@ const posts = (await getPublishedCollection("snippets")).sort(
               <span class="stream-row__date">{formatDotDate(post.data.date)}</span>
               {post.data.heat && <HeatFill heat={post.data.heat} size="sm" />}
             </div>
+            <IndexThumb hero={post.data.hero} />
             <a class="stream-row__body" href={canonicalPath(post)}>
               {post.data.link ? (
                 <div class="stream-embed">

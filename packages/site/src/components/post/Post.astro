@@ -2,10 +2,11 @@
 import BaseLayout from "../core/BaseLayout.astro";
 import Date from "../core/Date.astro";
 import SeamRail from "./SeamRail.astro";
+import HeatFill from "./HeatFill.astro";
 import { getReadingTime } from "../../util/ReadingTime";
 import { render } from "astro:content";
-import { heatIcons } from "../../util/heat";
-import { collectionIndexPath } from "../../content.config";
+import { collectionColorVar } from "../../util/collectionColors";
+import { canonicalPath, collectionIndexPath, ogImagePath } from "../../content.config";
 import { displayTitle } from "../../util/DisplayTitle";
 const { post } = Astro.props;
 
@@ -15,51 +16,42 @@ const { Content, headings } = await render(post);
 const title = displayTitle(frontmatter, post.id);
 const hasSeamRail = headings.some((h) => h.depth >= 2 && h.depth <= 4);
 const tags: string[] = frontmatter.tags ?? [];
+const heat = "heat" in frontmatter ? frontmatter.heat : undefined;
+const facet = "facet" in frontmatter ? frontmatter.facet : undefined;
+const typeColorVar = collectionColorVar[frontmatter.type] ?? "subtext";
+const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString();
 ---
 
 <BaseLayout
   title={frontmatter.title}
   description={frontmatter.description}
   image={frontmatter.image}
+  canonicalPath={canonicalPath(post)}
+  ogImageUrl={ogImageUrl}
   command={`cat ${collectionIndexPath(post.collection).slice(1)}/${post.id}.md`}
 >
-  <div class:list={["post-layout", { "post-layout--rail": hasSeamRail }]}>
-    {hasSeamRail && <SeamRail headings={headings} title={title} />}
-    {/* data-pagefind-body scopes the search index to article pages only —
-        index/listing pages have no body marker and drop out entirely. The
-        breadcrumb and details rows are chrome, not content. */}
-    <article id="top" class="container shadow h-entry" data-pagefind-body>
-      <a
-        href={collectionIndexPath(post.collection)}
-        data-pagefind-ignore>{`< ${frontmatter.type}`}</a>
-      {/* data-pagefind-meta="title" so the search overlay's title comes from
-          the post's own heading rather than pagefind's default (the
-          document's <title>, which carries the " | Hunter Henrichsen"
-          suffix). */}
-      <h1
-        class="p-name"
-        data-pagefind-meta="title"
-        transition:name={`title-${post.collection}-${post.id}`}
-      >
-        {title}
-      </h1>
-      {frontmatter.link && (
-        <a class="external-link" href={frontmatter.link}>{frontmatter.link} ↗</a>
-      )}
+  <article id="top" class="h-entry" data-pagefind-body>
+    {/* Full-width header plate (mockup 5a–5c): everything above the body —
+        type, dates, reading time, heat, title, optional subtitle, optional
+        hero — lives here. Unset fields simply aren't rendered; the plate
+        never reserves space for them (5b). */}
+    <div class="post-plate">
+      {/* data-pagefind-ignore excludes this chrome row from the searchable
+          body while still processing descendant filters; the meta row
+          doubles as the h-entry's category/heat readout. */}
       <div
         class="details"
         data-pagefind-ignore
         transition:name={`meta-${post.collection}-${post.id}`}
       >
-        {frontmatter.heat && (
-          <>
-            <svg class="icon">
-              <use href={`/img/icons.svg#${heatIcons[frontmatter.heat]}`} />
-            </svg>
-            <span class="heat">{frontmatter.heat}</span>
-          </>
-          <span class="separator">⋄</span>
-        )}
+        <a
+          href={collectionIndexPath(post.collection)}
+          class="post-plate__type"
+          style={`color: var(--${typeColorVar})`}
+        >
+          {frontmatter.type}
+        </a>
+        <span class="separator">⋄</span>
         <span class="date">posted <Date date={frontmatter.date} /></span>
         {frontmatter.updated && (
           <>
@@ -68,85 +60,189 @@ const tags: string[] = frontmatter.tags ?? [];
           </>
         )}
         {readingTime && (
-          <span class="separator">⋄</span>
-          <span class="reading-time">{readingTime}</span>
+          <>
+            <span class="separator">⋄</span>
+            <span class="reading-time">{readingTime}</span>
+          </>
+        )}
+        {heat && (
+          <>
+            <span class="separator">⋄</span>
+            <HeatFill heat={heat} size="sm" />
+          </>
         )}
       </div>
-      {/* Machine-readable publish date for the dt-published microformat —
-          Date.astro renders a relative distance, not an absolute value, so
-          this stays hidden rather than duplicating visible text. */}
-      <time
-        class="dt-published"
-        datetime={frontmatter.date.toISOString()}
-        hidden
-      ></time>
-      {/* Bare data-pagefind-ignore excludes the tag text from the searchable
-          body while still processing descendant filters; `hidden` alone does
-          not stop pagefind from indexing the text. p-category rides the same
-          tag spans pagefind already reads the text content of. */}
-      <p class="pagefind-meta" hidden data-pagefind-ignore>
-        <span data-pagefind-filter={`type:${frontmatter.type}`} />
-        {frontmatter.heat && <span data-pagefind-filter={`heat:${frontmatter.heat}`} />}
-        {frontmatter.facet && <span data-pagefind-filter={`facet:${frontmatter.facet}`} />}
-        {tags.map((tag) => <span class="p-category" data-pagefind-filter="tag">{tag}</span>)}
-      </p>
-      {/* e-content wraps exactly the rendered body; display:contents keeps it
-          out of the article's flex layout entirely, so it changes nothing
-          visually — the CSS below targets `.e-content >` in place of the old
-          `article >` for that reason. */}
+      <h1
+        class="p-name post-plate__title"
+        data-pagefind-meta="title"
+        transition:name={`title-${post.collection}-${post.id}`}
+      >
+        {title}
+      </h1>
+      {frontmatter.link && (
+        <a class="external-link" href={frontmatter.link}>{frontmatter.link} ↗</a>
+      )}
+      {frontmatter.subtitle && <p class="post-plate__subtitle">{frontmatter.subtitle}</p>}
+      {frontmatter.hero && (
+        <figure class="post-plate__hero">
+          <div class="post-plate__hero-frame">
+            <img src={`/img/${frontmatter.hero}`} alt="" />
+            <div class="post-plate__hero-scan" aria-hidden="true"></div>
+          </div>
+          {frontmatter.heroCaption && (
+            <figcaption class="post-plate__hero-caption">{frontmatter.heroCaption}</figcaption>
+          )}
+        </figure>
+      )}
+    </div>
+
+    {/* Machine-readable publish date for the dt-published microformat —
+        Date.astro renders a relative distance, not an absolute value, so
+        this stays hidden rather than duplicating visible text. */}
+    <time
+      class="dt-published"
+      datetime={frontmatter.date.toISOString()}
+      hidden
+    ></time>
+    {/* Bare data-pagefind-ignore excludes the tag text from the searchable
+        body while still processing descendant filters; `hidden` alone does
+        not stop pagefind from indexing the text. p-category rides the same
+        tag spans pagefind already reads the text content of. */}
+    <p class="pagefind-meta" hidden data-pagefind-ignore>
+      <span data-pagefind-filter={`type:${frontmatter.type}`} />
+      {heat && <span data-pagefind-filter={`heat:${heat}`} />}
+      {facet && <span data-pagefind-filter={`facet:${facet}`} />}
+      {tags.map((tag) => <span class="p-category" data-pagefind-filter="tag">{tag}</span>)}
+    </p>
+
+    {/* Flat body (mockup 1h): no rounded card, frames carry the CRT. The
+        seam rail sits in this region, re-anchored from the plate. */}
+    <div class:list={["post-body", { "post-body--rail": hasSeamRail }]}>
+      {hasSeamRail && <SeamRail headings={headings} title={title} />}
       <div class="e-content">
         <Content />
       </div>
-    </article>
-  </div>
+    </div>
+  </article>
 </BaseLayout>
 
 <style>
-  h1 {
-    font-size: 2rem;
-  }
-
-  /* contents: the wrapper doesn't box its own layout below 1160px, so
-     the article centers exactly as it did before the rail existed. */
-  .post-layout {
-    display: contents;
-  }
-
-  @media (min-width: 1160px) {
-    .post-layout--rail {
-      display: grid;
-      width: 100%;
-      grid-template-columns: 1fr minmax(auto, 80ch) 1fr;
-    }
-    .post-layout--rail > :global(.seam-rail) {
-      grid-column: 1;
-    }
-    .post-layout--rail > article {
-      grid-column: 2;
-    }
-  }
-
   article {
-    display: flex;
-    flex-direction: column;
-    align-items: start;
-    max-width: calc(min(100vw, 80ch));
+    width: 100%;
+  }
+
+  .post-plate {
+    position: relative;
+    width: 100%;
     box-sizing: border-box;
-    padding: 2rem;
-    border-radius: 1rem;
-    background-color: var(--surface);
-    margin: 2rem 0;
-    border: 2px solid rgb(var(--text-rgb) / 0.5);
+    background-color: var(--crust);
+    background-image: repeating-linear-gradient(
+      180deg,
+      var(--crt-line, rgb(0 0 0 / 0.28)) 0 1px,
+      transparent 1px 3px
+    );
+    border-bottom: 1px solid var(--surface);
+    padding: 34px 40px 28px;
   }
 
   .details {
     display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    font-style: italic;
-    margin-bottom: 1rem;
-    justify-content: flex-start;
+    font: 500 10.5px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--subtext);
+  }
+
+  .post-plate__type {
+    font-weight: 600;
+  }
+
+  .post-plate__title {
+    margin-top: 16px;
+    max-width: 26ch;
+    font-size: 2.75rem;
+    text-wrap: pretty;
+  }
+
+  .post-plate__subtitle {
+    margin: 14px 0 0;
+    max-width: 54ch;
+    font: 400 italic 1.1rem/1.6 "Addington CF", Georgia, serif;
+    color: var(--subtext);
+  }
+
+  .post-plate__hero {
+    margin: 24px 0 0;
+  }
+
+  .post-plate__hero-frame {
+    position: relative;
+    border: 1px solid var(--surface);
+    background: var(--mantle);
+    overflow: hidden;
+  }
+
+  .post-plate__hero-frame img {
+    display: block;
+    width: 100%;
+    max-height: 420px;
+    object-fit: cover;
+  }
+
+  .post-plate__hero-scan {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+      180deg,
+      var(--crt-line, rgb(0 0 0 / 0.22)) 0 1px,
+      transparent 1px 3px
+    );
+  }
+
+  .post-plate__hero-caption {
+    margin: 9px 0 0;
+    font: 400 italic 0.78rem/1.5 "Addington CF", Georgia, serif;
+    color: var(--subtext);
+  }
+
+  /* Flat body: full-width surface below the plate, no rounded card. Below
+     the rail breakpoint this stacks the (fully expanded, no-JS-safe) rail
+     above the content column, same document order as before; at ≥1160px it
+     becomes the same 3-column grid the card layout used, re-anchored under
+     the plate instead of beside it. */
+  .post-body {
+    width: 100%;
+    box-sizing: border-box;
+    background-color: var(--base);
+    padding: 32px 40px 46px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  @media (min-width: 1160px) {
+    .post-body--rail {
+      display: grid;
+      grid-template-columns: 1fr minmax(auto, 80ch) 1fr;
+    }
+    .post-body--rail > :global(.seam-rail) {
+      grid-column: 1;
+    }
+    .post-body--rail > .e-content {
+      grid-column: 2;
+      max-width: none;
+    }
+  }
+
+  .e-content {
+    width: 100%;
+    max-width: calc(min(100%, 80ch));
+    box-sizing: border-box;
   }
 
   :global(p) {
@@ -161,15 +257,6 @@ const tags: string[] = frontmatter.tags ?? [];
     width: 100%;
   }
 
-  /* display:contents removes the e-content wrapper from the flex layout
-     entirely — its children render as if they were direct flex items of
-     article, same as before the microformat wrapper existed. */
-  .e-content {
-    display: contents;
-  }
-
-  /* Direct children of the content wrapper only — a shell nested in a
-     result frame must stay joined to its output pane. */
   .e-content > :global(.code-shell:not(:last-child)),
   .e-content > :global(.terminal:not(:last-child)),
   .e-content > :global(.stepwise:not(:last-child)),
@@ -187,4 +274,19 @@ const tags: string[] = frontmatter.tags ?? [];
     height: 1rem;
   }
 
+  @media (max-width: 720px) {
+    .post-plate {
+      padding: 20px 18px 18px;
+    }
+    .post-plate__title {
+      max-width: none;
+      font-size: 1.75rem;
+    }
+    .post-plate__hero-frame img {
+      max-height: 220px;
+    }
+    .post-body {
+      padding: 20px 18px 30px;
+    }
+  }
 </style>

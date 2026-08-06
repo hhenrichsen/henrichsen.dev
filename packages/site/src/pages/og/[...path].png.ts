@@ -1,0 +1,32 @@
+import type { APIRoute } from "astro";
+import { getAllContent, canonicalPath } from "../../content.config";
+import { renderOgCard } from "../../og/card";
+import { formatDotDate } from "../../util/formatDate";
+import { displayTitle } from "../../util/DisplayTitle";
+
+type OgPost = Awaited<ReturnType<typeof getAllContent>>[number];
+
+export async function getStaticPaths() {
+  const posts = await getAllContent();
+  return posts.map((post) => ({
+    params: { path: canonicalPath(post).slice(1) },
+    props: { post },
+  }));
+}
+
+export const GET: APIRoute<{ post: OgPost }> = async ({ props }) => {
+  const { post } = props;
+  const heat = "heat" in post.data ? post.data.heat : undefined;
+
+  const png = await renderOgCard({
+    type: post.data.type,
+    title: displayTitle(post.data, post.id),
+    date: formatDotDate(post.data.date),
+    heat,
+    path: canonicalPath(post).slice(1),
+  });
+
+  return new Response(new Uint8Array(png), {
+    headers: { "Content-Type": "image/png" },
+  });
+};

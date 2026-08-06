@@ -1,0 +1,57 @@
+---
+// Index row thumbnail column (mockup 4b): the hero image when a post sets
+// one, otherwise the 2h stripe placeholder holding the identical row
+// height — the row layout never reflows based on whether a given post has
+// art. Frames carry the CRT, same as every other framed slot on the site.
+interface Props {
+  hero?: string;
+}
+const { hero } = Astro.props;
+---
+
+<div class="index-thumb">
+  {hero ? (
+    <img src={`/img/${hero}`} alt="" loading="lazy" />
+  ) : (
+    <div class="index-thumb__placeholder stripe-fill" aria-hidden="true"></div>
+  )}
+  <div class="index-thumb__scan" aria-hidden="true"></div>
+</div>
+
+<style>
+  .index-thumb {
+    position: relative;
+    width: 168px;
+    height: 96px;
+    flex: none;
+    overflow: hidden;
+    border: 1px solid var(--surface);
+    background: var(--crust);
+  }
+
+  .index-thumb img,
+  .index-thumb__placeholder {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .index-thumb__scan {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+      180deg,
+      var(--crt-line, rgb(0 0 0 / 0.22)) 0 1px,
+      transparent 1px 3px
+    );
+  }
+
+  @media (max-width: 720px) {
+    .index-thumb {
+      width: 100%;
+      height: 140px;
+    }
+  }
+</style>

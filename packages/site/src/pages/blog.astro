@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../components/core/BaseLayout.astro";
 import IndexHeader from "../components/post/IndexHeader.astro";
+import IndexThumb from "../components/post/IndexThumb.astro";
 import { getPublishedCollection, canonicalPath } from "../content.config";
 import { displayTitle } from "../util/DisplayTitle";
 import { formatDotDate, formatMonthDay } from "../util/formatDate";
@@ -22,20 +23,23 @@ const posts = (await getPublishedCollection("blog")).sort(
         posts.map((post) => (
           <li>
             <a class="index-row" href={canonicalPath(post)}>
-              <span
-                class="index-row__date"
-                transition:name={`meta-${post.collection}-${post.id}`}
-              >
-                {formatDotDate(post.data.date)}
-                {post.data.updated && ` · UPD ${formatMonthDay(post.data.updated)}`}
+              <IndexThumb hero={post.data.hero} />
+              <span class="index-row__main">
+                <span
+                  class="index-row__date"
+                  transition:name={`meta-${post.collection}-${post.id}`}
+                >
+                  {formatDotDate(post.data.date)}
+                  {post.data.updated && ` · UPD ${formatMonthDay(post.data.updated)}`}
+                </span>
+                <span
+                  class="index-row__title"
+                  transition:name={`title-${post.collection}-${post.id}`}
+                >
+                  {displayTitle(post.data, post.id)}
+                </span>
+                {post.data.description && <span class="index-row__dek">{post.data.description}</span>}
               </span>
-              <span
-                class="index-row__title"
-                transition:name={`title-${post.collection}-${post.id}`}
-              >
-                {displayTitle(post.data, post.id)}
-              </span>
-              {post.data.description && <span class="index-row__dek">{post.data.description}</span>}
             </a>
           </li>
         ))
@@ -61,6 +65,9 @@ const posts = (await getPublishedCollection("blog")).sort(
     .index {
       padding: 26px 18px 30px;
     }
+    .index-row {
+      flex-direction: column;
+    }
   }
 
   .index-list {
@@ -70,10 +77,18 @@ const posts = (await getPublishedCollection("blog")).sort(
   }
 
   .index-row {
-    display: block;
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
     padding: 18px 0;
     border-bottom: 1px solid var(--surface);
     color: inherit;
+  }
+
+  .index-row__main {
+    display: block;
+    flex: 1;
+    min-width: 0;
   }
 
   .index-row:hover .index-row__title {

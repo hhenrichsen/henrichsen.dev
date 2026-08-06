@@ -101,6 +101,11 @@ export function collectionIndexPath(collection: keyof typeof collections) {
   return canonicalPrefixes[collection];
 }
 
+/** Path of a post's generated OG card, mirroring canonicalPath under /og/*.png. */
+export function ogImagePath(post: CollectionEntry<keyof typeof collections>) {
+  return `/og${canonicalPath(post)}.png`;
+}
+
 /** Fetches a collection, dropping drafts outside of dev (or the e2e build). */
 export async function getPublishedCollection<
   C extends keyof typeof collections,

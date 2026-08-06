@@ -9,8 +9,31 @@ import "../../styles/global.css";
 import "../../../../../fonts/fonts.css";
 import { ClientRouter } from "astro:transitions";
 
-const { title, description = "", image = "og.png", command = "ls /" } = Astro.props;
-const img = new URL("/img/" + image, Astro.url).toString();
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  command?: string;
+  /** Page path (e.g. from canonicalPath()); defaults to the current URL's path. */
+  canonicalPath?: string;
+  /** Absolute OG image URL; defaults to /img/<image>. Posts pass their generated card. */
+  ogImageUrl?: string;
+}
+
+const {
+  title,
+  description = "",
+  image = "og.png",
+  command = "ls /",
+  canonicalPath,
+  ogImageUrl,
+}: Props = Astro.props;
+
+// Astro.site is the config's `site` URL, stable regardless of the request —
+// the right base for absolute URLs in a fully static build.
+const site = Astro.site ?? new URL(Astro.url.origin);
+const canonicalUrl = new URL(canonicalPath ?? Astro.url.pathname, site).toString();
+const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
 ---
 
 <html
@@ -68,6 +91,7 @@ const img = new URL("/img/" + image, Astro.url).toString();
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
 
     <!-- favicon -->
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
@@ -76,7 +100,7 @@ const img = new URL("/img/" + image, Astro.url).toString();
     <link rel="manifest" href="/site.webmanifest" />
 
     <!-- Facebook Meta Tags -->
-    <meta property="og:url" content="https://henrichsen.dev" />
+    <meta property="og:url" content={canonicalUrl} />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -85,7 +109,7 @@ const img = new URL("/img/" + image, Astro.url).toString();
     <!-- Twitter Meta Tags -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="twitter:domain" content="henrichsen.dev" />
-    <meta property="twitter:url" content="https://henrichsen.dev" />
+    <meta property="twitter:url" content={canonicalUrl} />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={img} />
