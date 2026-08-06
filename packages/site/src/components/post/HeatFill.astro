@@ -1,0 +1,49 @@
+---
+// Heat fill dashes toward Cast — mockup 2d: molten fills 1/3 in peach,
+// cooling fills 2/3 in rosewater, cast fills 3/3 rendered in the text color
+// (not an accent — "done maturing" reads as plain text, not a highlight).
+// Mirrors search/overlay.ts's HEAT_FILL map; kept separate since that map is
+// built into DOM nodes at runtime while this renders server-side markup.
+interface Props {
+  heat: "molten" | "cooling" | "cast";
+  size?: "sm" | "md";
+}
+const { heat, size = "md" } = Astro.props;
+---
+
+<span class:list={["heat-fill", `heat-fill--${size}`]} data-heat={heat}>
+  <span class="heat-fill__dash"></span>
+  <span class="heat-fill__dash"></span>
+  <span class="heat-fill__dash"></span>
+</span>
+
+<style>
+  .heat-fill {
+    display: inline-flex;
+    gap: 2px;
+    flex: none;
+  }
+
+  .heat-fill__dash {
+    width: 10px;
+    height: 4px;
+    background: var(--surface);
+  }
+
+  .heat-fill--sm .heat-fill__dash {
+    width: 8px;
+    height: 3px;
+  }
+
+  .heat-fill[data-heat="molten"] .heat-fill__dash:nth-child(1) {
+    background: var(--peach);
+  }
+
+  .heat-fill[data-heat="cooling"] .heat-fill__dash:nth-child(-n + 2) {
+    background: var(--rosewater);
+  }
+
+  .heat-fill[data-heat="cast"] .heat-fill__dash {
+    background: var(--text);
+  }
+</style>

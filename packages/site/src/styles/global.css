@@ -161,6 +161,17 @@ a:hover {
 .shadow {
   filter: drop-shadow(0 3px 3px rgb(var(--text-rgb) / 0.2));
 }
+
+/* Shared diagonal-stripe surface (mockup 2h) — the course banner, the
+   unwritten-entry slot, and the missing-media slot all paint this same
+   pattern; only their overlay content differs. */
+.stripe-fill {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--mantle) 0 8px,
+    var(--crust) 8px 16px
+  );
+}
 .icon-2 {
   width: 2rem;
   height: 2rem;

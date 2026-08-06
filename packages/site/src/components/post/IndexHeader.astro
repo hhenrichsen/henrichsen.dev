@@ -1,0 +1,51 @@
+---
+// Shared top-of-index block (mockups 1e/1f/1g): kicker, title, description,
+// and the molten-to-nothing divider line. Filter chips (Guides only) slot in
+// underneath.
+interface Props {
+  kicker: string;
+  title: string;
+  description: string;
+}
+const { kicker, title, description } = Astro.props;
+---
+
+<div class="index-header">
+  <p class="index-header__kicker">{kicker}</p>
+  <h1 class="index-header__title">{title}</h1>
+  <p class="index-header__desc">{description}</p>
+  <div class="index-header__divider"></div>
+  <slot />
+</div>
+
+<style>
+  .index-header {
+    width: 100%;
+  }
+
+  .index-header__kicker {
+    font: 500 10px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.2em;
+    color: var(--peach);
+    text-transform: uppercase;
+  }
+
+  .index-header__title {
+    margin-top: 16px;
+    font: 600 34px/1.2 "Addington CF", Georgia, serif;
+    color: var(--text);
+  }
+
+  .index-header__desc {
+    margin-top: 12px;
+    max-width: 60ch;
+    font: 400 13px/1.7 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .index-header__divider {
+    margin-top: 26px;
+    height: 1px;
+    background: linear-gradient(90deg, var(--peach), rgb(var(--peach-rgb) / 0.1) 40%, var(--surface));
+  }
+</style>

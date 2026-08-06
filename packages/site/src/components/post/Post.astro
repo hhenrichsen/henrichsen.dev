@@ -28,7 +28,7 @@ const tags: string[] = frontmatter.tags ?? [];
     {/* data-pagefind-body scopes the search index to article pages only —
         index/listing pages have no body marker and drop out entirely. The
         breadcrumb and details rows are chrome, not content. */}
-    <article id="top" class="container shadow" data-pagefind-body>
+    <article id="top" class="container shadow h-entry" data-pagefind-body>
       <a
         href={collectionIndexPath(post.collection)}
         data-pagefind-ignore>{`< ${frontmatter.type}`}</a>
@@ -36,11 +36,21 @@ const tags: string[] = frontmatter.tags ?? [];
           the post's own heading rather than pagefind's default (the
           document's <title>, which carries the " | Hunter Henrichsen"
           suffix). */}
-      <h1 data-pagefind-meta="title">{title}</h1>
+      <h1
+        class="p-name"
+        data-pagefind-meta="title"
+        transition:name={`title-${post.collection}-${post.id}`}
+      >
+        {title}
+      </h1>
       {frontmatter.link && (
         <a class="external-link" href={frontmatter.link}>{frontmatter.link} ↗</a>
       )}
-      <div class="details" data-pagefind-ignore>
+      <div
+        class="details"
+        data-pagefind-ignore
+        transition:name={`meta-${post.collection}-${post.id}`}
+      >
         {frontmatter.heat && (
           <>
             <svg class="icon">
@@ -62,16 +72,31 @@ const tags: string[] = frontmatter.tags ?? [];
           <span class="reading-time">{readingTime}</span>
         )}
       </div>
+      {/* Machine-readable publish date for the dt-published microformat —
+          Date.astro renders a relative distance, not an absolute value, so
+          this stays hidden rather than duplicating visible text. */}
+      <time
+        class="dt-published"
+        datetime={frontmatter.date.toISOString()}
+        hidden
+      ></time>
       {/* Bare data-pagefind-ignore excludes the tag text from the searchable
           body while still processing descendant filters; `hidden` alone does
-          not stop pagefind from indexing the text. */}
+          not stop pagefind from indexing the text. p-category rides the same
+          tag spans pagefind already reads the text content of. */}
       <p class="pagefind-meta" hidden data-pagefind-ignore>
         <span data-pagefind-filter={`type:${frontmatter.type}`} />
         {frontmatter.heat && <span data-pagefind-filter={`heat:${frontmatter.heat}`} />}
         {frontmatter.facet && <span data-pagefind-filter={`facet:${frontmatter.facet}`} />}
-        {tags.map((tag) => <span data-pagefind-filter="tag">{tag}</span>)}
+        {tags.map((tag) => <span class="p-category" data-pagefind-filter="tag">{tag}</span>)}
       </p>
-      <Content />
+      {/* e-content wraps exactly the rendered body; display:contents keeps it
+          out of the article's flex layout entirely, so it changes nothing
+          visually — the CSS below targets `.e-content >` in place of the old
+          `article >` for that reason. */}
+      <div class="e-content">
+        <Content />
+      </div>
     </article>
   </div>
 </BaseLayout>
@@ -136,12 +161,19 @@ const tags: string[] = frontmatter.tags ?? [];
     width: 100%;
   }
 
-  /* Direct children only — a shell nested in a result frame must stay joined
-     to its output pane. */
-  article > :global(.code-shell:not(:last-child)),
-  article > :global(.terminal:not(:last-child)),
-  article > :global(.stepwise:not(:last-child)),
-  article > :global(.code-result:not(:last-child)) {
+  /* display:contents removes the e-content wrapper from the flex layout
+     entirely — its children render as if they were direct flex items of
+     article, same as before the microformat wrapper existed. */
+  .e-content {
+    display: contents;
+  }
+
+  /* Direct children of the content wrapper only — a shell nested in a
+     result frame must stay joined to its output pane. */
+  .e-content > :global(.code-shell:not(:last-child)),
+  .e-content > :global(.terminal:not(:last-child)),
+  .e-content > :global(.stepwise:not(:last-child)),
+  .e-content > :global(.code-result:not(:last-child)) {
     margin-bottom: 2rem;
   }
 

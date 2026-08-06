@@ -1,0 +1,71 @@
+---
+// The diagonal stripe, reused (mockup 2h) — this is the course-banner use.
+// The shared surface is `.stripe-fill` in global.css: a diagonal repeating
+// gradient any future unwritten-entry / missing-media slot can reach for
+// without duplicating the pattern.
+interface Props {
+  label: string;
+  meta: string;
+  archived?: boolean;
+}
+const { label, meta, archived = false } = Astro.props;
+---
+
+<div class="stripe-banner stripe-fill" data-archived={archived}>
+  <div class="stripe-banner__fade"></div>
+  <div class="stripe-banner__text">
+    <div class="stripe-banner__label">{label}</div>
+    <div class="stripe-banner__meta">{meta}</div>
+  </div>
+  <div class="stripe-banner__edge"></div>
+</div>
+
+<style>
+  .stripe-banner {
+    position: relative;
+    height: 76px;
+    overflow: hidden;
+  }
+
+  .stripe-banner__fade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, var(--mantle), transparent 70%);
+  }
+
+  .stripe-banner__text {
+    position: absolute;
+    left: 18px;
+    bottom: 14px;
+  }
+
+  .stripe-banner__label {
+    font: 600 20px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.14em;
+    color: var(--text);
+  }
+
+  .stripe-banner__meta {
+    margin-top: 6px;
+    font: 400 10.5px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.1em;
+    color: var(--subtext);
+  }
+
+  .stripe-banner__edge {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: linear-gradient(180deg, var(--yellow), var(--peach) 45%, var(--rosewater));
+  }
+
+  .stripe-banner[data-archived="true"] .stripe-banner__edge {
+    background: var(--surface);
+  }
+
+  .stripe-banner[data-archived="true"] .stripe-banner__label {
+    color: var(--subtext);
+  }
+</style>

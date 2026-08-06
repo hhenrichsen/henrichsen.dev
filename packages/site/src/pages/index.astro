@@ -1,91 +1,234 @@
 ---
 import BaseLayout from "../components/core/BaseLayout.astro";
-import HoverItem from "../components/layout/HoverItem.astro";
-import ScreenGrid from "../components/layout/ScreenGrid.astro";
+import HeatFill from "../components/post/HeatFill.astro";
+import { getPublishedCollection, canonicalPath, collectionIndexPath } from "../content.config";
+import { displayTitle } from "../util/DisplayTitle";
+import { formatDotDate } from "../util/formatDate";
+import { courseOf, sessionLabel } from "../util/lecture";
+
+function sortDesc<T extends { data: { date: Date } }>(list: T[]): T[] {
+  return [...list].sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+}
+
+const [blogPosts, guidePosts, lecturePosts, snippetPosts] = await Promise.all([
+  getPublishedCollection("blog").then(sortDesc),
+  getPublishedCollection("guides").then(sortDesc),
+  getPublishedCollection("lectures").then(sortDesc),
+  getPublishedCollection("snippets").then(sortDesc),
+]);
+
+const doors = [
+  {
+    num: "01",
+    title: "Blog",
+    description: "Opinionated, moment-in-time thoughts on whatever I'm doing.",
+    href: collectionIndexPath("blog"),
+    posts: blogPosts,
+  },
+  {
+    num: "02",
+    title: "Guides",
+    description: "How to do a thing. Kept current, not opinionated, doesn't go stale.",
+    href: collectionIndexPath("guides"),
+    posts: guidePosts,
+  },
+  {
+    num: "03",
+    title: "Snippets",
+    description: "I learned a thing. Short, unpolished, sometimes just a link.",
+    href: collectionIndexPath("snippets"),
+    posts: snippetPosts,
+  },
+  {
+    num: "04",
+    title: "Lecture",
+    description: "Archived course material, in order, with the animations intact.",
+    href: collectionIndexPath("lectures"),
+    posts: lecturePosts,
+  },
+] as const;
 ---
 
-<BaseLayout>
-  <div class="title">
-    <h1>
-      <strong>Hunter</strong> makes guides, animations, and practical learning material.
+<BaseLayout command="ls /">
+  <div class="hero h-card">
+    <h1 class="hero__title">
+      <strong class="p-name">Hunter</strong> makes guides, animations, and practical learning material.
     </h1>
-    <p>
-      Software engineer, educator, and writer
-      <!-- <span class="faded-1">and artist</span><span class="faded-2">
-        and designer</span
-      > -->
+    <p class="hero__sub p-note">
+      Software engineer, educator, and writer. Currently managing engineers at
+      <a href="https://lucid.co">Lucid Software</a>.
     </p>
-    <p>
-      Currently managing engineers at <a href="https://lucid.co"
-        >Lucid Software</a
-      >
-    </p>
+    <a href="https://henrichsen.dev/" class="u-url" hidden>henrichsen.dev</a>
   </div>
-  <ScreenGrid>
-    <HoverItem href="/blog">
-      <h2>Blog</h2>
-      <p>Opinionated and personal thoughts on whatever I'm currently doing.</p>
-    </HoverItem>
-    <HoverItem href="/guide">
-      <h2>Guides</h2>
-      <p>
-        Guides and tutorials for various projects. Normally informative and not
-        opinionated.
-      </p>
-    </HoverItem>
-    <HoverItem href="/lecture">
-      <h2>Lecture Notes</h2>
-      <p>Lecture material from my courses.</p>
-    </HoverItem>
-    <HoverItem href="/snippets">
-      <h2>Snippets</h2>
-      <p>Short thoughts, links, and quick notes not worth a full post.</p>
-    </HoverItem>
-  </ScreenGrid>
+
+  <div class="doors">
+    {
+      doors.map((door, i) => (
+        <section class="door" data-first={i === 0 ? "true" : "false"}>
+          <div class="door__head">
+            <span class="door__num">{door.num}</span>
+            <h2 class="door__title">{door.title}</h2>
+            <span class="door__count">{String(door.posts.length).padStart(2, "0")}</span>
+          </div>
+          <p class="door__desc">{door.description}</p>
+          <ul class="door__list">
+            {door.posts.slice(0, 3).map((post) => (
+              <li>
+                <a class="door__entry" href={canonicalPath(post)}>
+                  <span class="door__entry-meta" transition:name={`meta-${post.collection}-${post.id}`}>
+                    {post.collection === "guides" && "heat" in post.data && post.data.heat ? (
+                      <HeatFill heat={post.data.heat} size="sm" />
+                    ) : post.collection === "lectures" ? (
+                      `${courseOf(post.id)} · ${sessionLabel(post.id)}`
+                    ) : (
+                      formatDotDate(post.data.date)
+                    )}
+                  </span>
+                  <span
+                    class="door__entry-title"
+                    transition:name={`title-${post.collection}-${post.id}`}
+                  >
+                    {displayTitle(post.data, post.id)}
+                  </span>
+                </a>
+              </li>
+            ))}
+            {door.posts.length === 0 && <li class="door__empty">Nothing published yet.</li>}
+          </ul>
+          <a class="door__all" href={door.href}>
+            ALL {door.posts.length} →
+          </a>
+        </section>
+      ))
+    }
+  </div>
 </BaseLayout>
 
-<style lang="scss">
-  article {
-    display: block;
-    color: var(--text);
-    width: 25rem;
-    padding: 1rem;
-    border-radius: 1rem;
+<style>
+  .hero {
+    width: 100%;
+    padding: 56px 40px 44px;
+    box-sizing: border-box;
+    max-width: 700px;
   }
 
-  .title {
-    .faded-1 {
-      color: rgb(var(--text-rgb) / 0.6);
-    }
+  .hero__title {
+    font: 400 36px/1.22 "Addington CF", Georgia, serif;
+    color: var(--text);
+  }
 
-    .faded-2 {
-      color: rgb(var(--text-rgb) / 0.3);
-    }
+  .hero__sub {
+    margin-top: 18px;
+    font: 400 13px/1.7 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
 
-    margin-bottom: 2rem;
-    h1 {
-      font-weight: 400;
-      font-size: 4rem;
-      max-width: 85rem;
-      margin: 4rem 0 2rem 0;
-      @media (max-width: 90rem) {
-        max-width: 60rem;
-        font-size: 3rem;
-      }
-      @media (max-width: 60rem) {
-        max-width: calc(min(100vw, 40rem));
-        font-size: 2rem;
-      }
-    }
+  .doors {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--surface);
+    border-top: 1px solid var(--surface);
+  }
 
-    p {
-      font-size: 2rem;
-      @media (max-width: 90rem) {
-        font-size: 1.5rem;
-      }
-      @media (max-width: 60rem) {
-        font-size: 1rem;
-      }
+  .door {
+    background: var(--mantle);
+    padding: 26px 34px 30px;
+    border-left: 2px solid var(--surface);
+  }
+
+  .door[data-first="true"] {
+    border-left-color: var(--peach);
+  }
+
+  .door__head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .door__num {
+    font: 500 10px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.16em;
+    color: var(--subtext);
+  }
+
+  .door__title {
+    font: 600 22px/1.2 "Addington CF", Georgia, serif;
+    color: var(--text);
+  }
+
+  .door__count {
+    margin-left: auto;
+    font: 400 10px/1 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .door__desc {
+    margin-top: 8px;
+    max-width: 44ch;
+    font: 400 12.5px/1.6 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .door__list {
+    list-style: none;
+    margin: 20px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .door__entry {
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+    color: inherit;
+  }
+
+  .door__entry:hover .door__entry-title {
+    color: var(--yellow);
+  }
+
+  .door__entry-meta {
+    width: 64px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    font: 400 10.5px/1.5 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .door__entry-title {
+    font: 400 15px/1.45 "Addington CF", Georgia, serif;
+    color: var(--text);
+    transition: color 150ms ease;
+  }
+
+  .door__empty {
+    font: 400 12.5px/1.6 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .door__all {
+    display: inline-block;
+    margin-top: 20px;
+    font: 500 10px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.14em;
+    color: var(--green);
+  }
+
+  @media (max-width: 720px) {
+    .hero {
+      padding: 26px 18px 22px;
+    }
+    .doors {
+      grid-template-columns: 1fr;
+    }
+    .door {
+      padding: 16px 0 16px 14px;
     }
   }
 </style>

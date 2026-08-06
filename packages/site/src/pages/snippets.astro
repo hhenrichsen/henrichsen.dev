@@ -1,9 +1,157 @@
 ---
-import { getPublishedCollection } from "../content.config";
-import PostList from "../components/post/PostList.astro";
+import BaseLayout from "../components/core/BaseLayout.astro";
+import IndexHeader from "../components/post/IndexHeader.astro";
+import HeatFill from "../components/post/HeatFill.astro";
+import { getPublishedCollection, canonicalPath } from "../content.config";
+import { displayTitle } from "../util/DisplayTitle";
+import { formatDotDate } from "../util/formatDate";
+
 const posts = (await getPublishedCollection("snippets")).sort(
   (a, b) => b.data.date.getTime() - a.data.date.getTime()
 );
 ---
 
-<PostList posts={posts} title="Snippets" command="ls snippets/" />
+<BaseLayout title="Snippets" command="ls snippets/">
+  <div class="index">
+    <IndexHeader
+      kicker="03 · snippets"
+      title="Snippets"
+      description="Things I learned, links worth keeping, observations too small to be posts."
+    />
+    <ul class="stream">
+      {
+        posts.map((post) => (
+          <li class="stream-row">
+            <div class="stream-row__meta" transition:name={`meta-${post.collection}-${post.id}`}>
+              <span class="stream-row__date">{formatDotDate(post.data.date)}</span>
+              {post.data.heat && <HeatFill heat={post.data.heat} size="sm" />}
+            </div>
+            <a class="stream-row__body" href={canonicalPath(post)}>
+              {post.data.link ? (
+                <div class="stream-embed">
+                  <div class="stream-embed__source">{new URL(post.data.link).hostname}</div>
+                  <div
+                    class="stream-embed__title"
+                    transition:name={`title-${post.collection}-${post.id}`}
+                  >
+                    {displayTitle(post.data, post.id)}
+                  </div>
+                </div>
+              ) : (
+                <div
+                  class="stream-row__title"
+                  transition:name={`title-${post.collection}-${post.id}`}
+                >
+                  {displayTitle(post.data, post.id)}
+                </div>
+              )}
+              {post.data.description && <p class="stream-row__desc">{post.data.description}</p>}
+            </a>
+          </li>
+        ))
+      }
+      {posts.length === 0 && <li class="index-empty">Nothing published yet.</li>}
+    </ul>
+  </div>
+</BaseLayout>
+
+<style>
+  .index {
+    width: 100%;
+    max-width: 780px;
+    padding: 36px 40px 40px;
+    box-sizing: border-box;
+  }
+
+  .stream {
+    list-style: none;
+    margin: 30px 0 0;
+    padding: 0;
+  }
+
+  .stream-row {
+    display: flex;
+    gap: 20px;
+    padding: 26px 0;
+    border-bottom: 1px solid var(--surface);
+  }
+
+  .stream-row:first-child {
+    padding-top: 0;
+  }
+
+  .stream-row__meta {
+    width: 78px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font: 400 10.5px/1.5 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .stream-row__body {
+    flex: 1;
+    min-width: 0;
+    color: inherit;
+  }
+
+  .stream-row__title {
+    font: 400 19px/1.4 "Addington CF", Georgia, serif;
+    color: var(--text);
+    transition: color 150ms ease;
+  }
+
+  .stream-row__body:hover .stream-row__title,
+  .stream-row__body:hover .stream-embed__title {
+    color: var(--yellow);
+  }
+
+  .stream-row__desc {
+    margin: 9px 0 0;
+    font: 400 15px/1.65 "Addington CF", Georgia, serif;
+    color: var(--subtext);
+  }
+
+  .stream-embed {
+    position: relative;
+    border: 1px solid var(--surface);
+    background: var(--mantle);
+    padding: 14px 16px;
+  }
+
+  .stream-embed__source {
+    font: 500 9.5px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.12em;
+    color: var(--peach);
+  }
+
+  .stream-embed__title {
+    margin-top: 7px;
+    font: 600 15px/1.35 "Addington CF", Georgia, serif;
+    color: var(--text);
+    transition: color 150ms ease;
+  }
+
+  .index-empty {
+    padding: 24px 0;
+    font: 400 13px/1.6 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  @media (max-width: 720px) {
+    .index {
+      padding: 24px 18px 30px;
+    }
+    .stream-row {
+      flex-direction: column;
+      gap: 10px;
+    }
+    .stream-row__meta {
+      width: auto;
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+    }
+  }
+</style>

@@ -1,9 +1,151 @@
 ---
-import { getPublishedCollection } from "../content.config";
-import PostList from "../components/post/PostList.astro";
-const posts = (await getPublishedCollection("lectures")).sort(
-  (a, b) => b.data.date.getTime() - a.data.date.getTime()
-);
+import BaseLayout from "../components/core/BaseLayout.astro";
+import IndexHeader from "../components/post/IndexHeader.astro";
+import StripeBanner from "../components/post/StripeBanner.astro";
+import { getPublishedCollection, canonicalPath } from "../content.config";
+import type { CollectionEntry } from "astro:content";
+import { displayTitle } from "../util/DisplayTitle";
+import { courseOf, sessionNumber, sessionLabel } from "../util/lecture";
+
+const posts = await getPublishedCollection("lectures");
+
+const groups = new Map<string, CollectionEntry<"lectures">[]>();
+for (const post of posts) {
+  const course = courseOf(post.id);
+  const list = groups.get(course) ?? [];
+  list.push(post);
+  groups.set(course, list);
+}
+
+// The course with the most recent session is "current"; every other course
+// gets the ARCHIVED band. There's no frontmatter flag for this — it's
+// derived from the data because a course's active window is exactly "still
+// has its own posts landing more recently than any other course's."
+const courses = Array.from(groups.entries())
+  .map(([course, entries]) => {
+    const sorted = [...entries].sort(
+      (a, b) => (sessionNumber(a.id) ?? Number.MAX_SAFE_INTEGER) - (sessionNumber(b.id) ?? Number.MAX_SAFE_INTEGER)
+    );
+    const times = entries.map((e) => e.data.date.getTime());
+    const maxTime = Math.max(...times);
+    const minYear = new Date(Math.min(...times)).getUTCFullYear();
+    const maxYear = new Date(maxTime).getUTCFullYear();
+    const range = minYear === maxYear ? String(minYear) : `${minYear}–${String(maxYear).slice(2)}`;
+    return { course, entries: sorted, count: entries.length, maxTime, range };
+  })
+  .sort((a, b) => b.maxTime - a.maxTime);
+
+const activeCourse = courses[0]?.course;
 ---
 
-<PostList posts={posts} title="Lectures" command="ls lecture/" />
+<BaseLayout title="Lecture" command="ls lecture/">
+  <div class="index">
+    <IndexHeader
+      kicker="04 · lecture"
+      title="Lecture"
+      description="Course archives. Read in order or drop into a session."
+    />
+    <div class="course-list">
+      {
+        courses.map(({ course, entries, count, range }) => {
+          const archived = course !== activeCourse;
+          return (
+            <section class="course">
+              <StripeBanner
+                label={course}
+                meta={`${count} SESSION${count === 1 ? "" : "S"} · ${range}${archived ? " · ARCHIVED" : ""}`}
+                archived={archived}
+              />
+              <ul class="session-list">
+                {entries.map((post) => (
+                  <li>
+                    <a class="session-row" href={canonicalPath(post)}>
+                      <span
+                        class="session-row__num"
+                        transition:name={`meta-${post.collection}-${post.id}`}
+                      >
+                        {sessionLabel(post.id)}
+                      </span>
+                      <span
+                        class="session-row__title"
+                        transition:name={`title-${post.collection}-${post.id}`}
+                      >
+                        {displayTitle(post.data, post.id)}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })
+      }
+      {courses.length === 0 && <p class="index-empty">Nothing published yet.</p>}
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .index {
+    width: 100%;
+    padding: 44px 40px 60px;
+    box-sizing: border-box;
+  }
+
+  .course-list {
+    margin-top: 30px;
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+  }
+
+  .course {
+    border: 1px solid var(--surface);
+  }
+
+  .session-list {
+    list-style: none;
+    margin: 0;
+    padding: 14px 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .session-row {
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+    padding: 9px 0;
+    color: inherit;
+  }
+
+  .session-row:hover .session-row__title {
+    color: var(--yellow);
+  }
+
+  .session-row__num {
+    width: 26px;
+    flex: none;
+    font: 400 10.5px/1.5 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .session-row__title {
+    font: 400 15px/1.4 "Addington CF", Georgia, serif;
+    color: var(--text);
+    transition: color 150ms ease;
+  }
+
+  .index-empty {
+    padding: 24px 0;
+    font: 400 13px/1.6 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  @media (max-width: 720px) {
+    .index {
+      padding: 26px 18px 30px;
+    }
+  }
+</style>
