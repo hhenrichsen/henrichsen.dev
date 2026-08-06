@@ -40,7 +40,16 @@ const img = new URL("/img/" + image, Astro.url).toString();
         } catch (e) {
           stored = null;
         }
-        var theme = stored || "mocha";
+        // First visit follows the OS: an explicit light preference gets
+        // Latte; dark or no preference gets Mocha. Only explicit choices
+        // (stored values) persist — an OS-derived default keeps following
+        // the OS until the reader toggles.
+        var theme = stored;
+        if (!theme) {
+          theme = window.matchMedia("(prefers-color-scheme: light)").matches
+            ? "latte"
+            : "mocha";
+        }
         var root = document.documentElement;
         if (theme === "latte") {
           root.classList.add("light");
@@ -49,7 +58,8 @@ const img = new URL("/img/" + image, Astro.url).toString();
           root.dataset.theme = "catppuccin-mocha";
         }
         try {
-          if (stored !== theme) localStorage.setItem("theme", theme);
+          var raw = localStorage.getItem("theme");
+          if (raw !== null && raw !== theme) localStorage.setItem("theme", theme);
         } catch (e) {
           // Storage disabled — nothing to persist.
         }

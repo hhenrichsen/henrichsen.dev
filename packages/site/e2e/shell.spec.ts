@@ -6,20 +6,45 @@ const LATTE_MANTLE = "rgb(230, 233, 239)";
 const MOCHA_CRUST = "rgb(17, 17, 27)";
 
 test.describe("shell header — theme default and toggle", () => {
-  test("default theme is Mocha on first visit, with no stored preference", async ({
+  test("first visit with OS dark (or no) preference gets Mocha, unpersisted", async ({
     page,
   }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/");
     expect(
       await page.evaluate(() => document.documentElement.classList.contains("light")),
     ).toBe(false);
     await expect(page.locator("html")).toHaveCSS("background-color", MOCHA_MANTLE);
+    // OS-derived defaults keep following the OS; only explicit toggles persist.
+    expect(await page.evaluate(() => localStorage.getItem("theme"))).toBeNull();
+  });
+
+  test("first visit with OS light preference gets Latte, unpersisted", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/");
+    expect(
+      await page.evaluate(() => document.documentElement.classList.contains("light")),
+    ).toBe(true);
+    await expect(page.locator("html")).toHaveCSS("background-color", LATTE_MANTLE);
+    expect(await page.evaluate(() => localStorage.getItem("theme"))).toBeNull();
+  });
+
+  test("a legacy stored value is normalized and keeps its meaning", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("theme", "dark"));
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/");
+    expect(
+      await page.evaluate(() => document.documentElement.classList.contains("light")),
+    ).toBe(false);
     expect(await page.evaluate(() => localStorage.getItem("theme"))).toBe("mocha");
   });
 
   test("toggling switches to Latte and persists across reload and client-side nav", async ({
     page,
   }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/");
     const toggle = page.locator("[data-theme-toggle]");
     await toggle.click();
@@ -42,6 +67,7 @@ test.describe("shell header — theme default and toggle", () => {
   test("code-shell frames stay Mocha-dark even after switching to Latte", async ({
     page,
   }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
     await page.goto(DEMO_PATH);
     await page.locator("[data-theme-toggle]").click();
     await expect(page.locator("html")).toHaveCSS("background-color", LATTE_MANTLE);
