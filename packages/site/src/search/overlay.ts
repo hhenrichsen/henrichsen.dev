@@ -13,6 +13,7 @@ const SUGGESTIONS = ["type:guide", "tag:motion-canvas", "heat:cast"];
 
 interface PagefindResultData {
   url: string;
+  excerpt: string;
   meta: Record<string, string>;
   filters: Record<string, string[]>;
 }
@@ -152,7 +153,40 @@ function buildRow(entry: PagefindResultData, index: number, freeText: string): H
   title.innerHTML = highlightTitle(entry.meta.title ?? entry.url, freeText);
 
   row.append(chip, title);
+
+  // The excerpt shows WHERE the body matched (distinguishing, say, Rust the
+  // language from "rusty"), with pagefind's own <mark>s as the only HTML
+  // allowed through.
+  if (entry.excerpt) {
+    const excerpt = document.createElement("span");
+    excerpt.className = "search-overlay__row-excerpt";
+    excerpt.innerHTML = sanitizeExcerpt(entry.excerpt);
+    row.append(excerpt);
+  }
   return row;
+}
+
+// Rebuilds the excerpt keeping only text and bare <mark> elements — no
+// attributes, no other tags. Parsing (rather than string-escaping) keeps
+// pagefind's own entity escaping intact instead of double-escaping it.
+function sanitizeExcerpt(excerpt: string): string {
+  const doc = new DOMParser().parseFromString(excerpt, "text/html");
+  const out = document.createElement("span");
+  const walk = (from: Node, to: HTMLElement): void => {
+    for (const child of from.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        to.append(child.textContent ?? "");
+      } else if (child instanceof HTMLElement && child.tagName === "MARK") {
+        const mark = document.createElement("mark");
+        mark.textContent = child.textContent ?? "";
+        to.append(mark);
+      } else {
+        walk(child, to);
+      }
+    }
+  };
+  walk(doc.body, out);
+  return out.innerHTML;
 }
 
 function suggestionButton(token: string): HTMLButtonElement {

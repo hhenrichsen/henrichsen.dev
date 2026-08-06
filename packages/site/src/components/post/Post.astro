@@ -25,8 +25,13 @@ const tags: string[] = frontmatter.tags ?? [];
 >
   <div class:list={["post-layout", { "post-layout--rail": hasSeamRail }]}>
     {hasSeamRail && <SeamRail headings={headings} title={title} />}
-    <article id="top" class="container shadow">
-      <a href={collectionIndexPath(post.collection)}>{`< ${frontmatter.type}`}</a>
+    {/* data-pagefind-body scopes the search index to article pages only —
+        index/listing pages have no body marker and drop out entirely. The
+        breadcrumb and details rows are chrome, not content. */}
+    <article id="top" class="container shadow" data-pagefind-body>
+      <a
+        href={collectionIndexPath(post.collection)}
+        data-pagefind-ignore>{`< ${frontmatter.type}`}</a>
       {/* data-pagefind-meta="title" so the search overlay's title comes from
           the post's own heading rather than pagefind's default (the
           document's <title>, which carries the " | Hunter Henrichsen"
@@ -35,7 +40,7 @@ const tags: string[] = frontmatter.tags ?? [];
       {frontmatter.link && (
         <a class="external-link" href={frontmatter.link}>{frontmatter.link} ↗</a>
       )}
-      <div class="details">
+      <div class="details" data-pagefind-ignore>
         {frontmatter.heat && (
           <>
             <svg class="icon">

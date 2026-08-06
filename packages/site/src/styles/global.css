@@ -1569,3 +1569,15 @@ html::-webkit-scrollbar-track,
   background: color-mix(in srgb, var(--yellow) 22%, transparent);
   color: var(--yellow);
 }
+
+.search-overlay__row-excerpt {
+  display: block;
+  margin-top: 6px;
+  font: 400 12.5px/1.5 "Addington CF", Georgia, serif;
+  color: var(--subtext);
+}
+.search-overlay__row-excerpt mark {
+  background: color-mix(in srgb, var(--yellow) 22%, transparent);
+  color: var(--yellow);
+  font-weight: 500;
+}

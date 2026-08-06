@@ -168,8 +168,14 @@ const { command = "ls /" } = Astro.props;
   .shell-header__esc-chip {
     display: none;
     margin-left: auto;
+    align-self: center;
+    align-items: center;
+    justify-content: center;
     font: 500 9.5px/1 "Ellograph CF", monospace;
     letter-spacing: 0.1em;
+    /* The tracking after the final glyph reads as right padding — trim it
+       so the label sits optically centered. */
+    text-indent: 0.1em;
     color: var(--subtext);
     background: transparent;
     border: 1px solid var(--surface);
