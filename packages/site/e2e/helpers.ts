@@ -118,3 +118,9 @@ export const ENGINE_CHUNK_PATTERN = /\/_astro\/.*(canvas-commons|runtime)\S*\.js
 // engine chunk ENGINE_CHUNK_PATTERN already covers.
 export const FIDDLE_CHUNK_PATTERN =
   /\/_astro\/(fiddle-runtime|ts-worker|worker)[.-]\S*\.js|\/fiddle\/(manifest\.json|[^/]+\/\S+)/i;
+
+// Requests only issued once the search overlay actually opens: the lazy
+// overlay chunk itself (src/search/overlay.ts, named "overlay" — no other
+// entry point shares that chunk name) and the pagefind fragments it fetches
+// (the JS API bundle plus its generated index/filter fragments).
+export const SEARCH_CHUNK_PATTERN = /\/_astro\/overlay[.-]\S*\.js|\/pagefind\//i;

@@ -16,19 +16,37 @@ const { command = "ls /" } = Astro.props;
         <span class="shell-header__wordmark-top">Hunter Henrichsen</span>
         <span class="shell-header__wordmark-bottom">henrichsen.dev</span>
       </span>
+      <span class="shell-header__searching-label" aria-hidden="true">Searching</span>
     </a>
-    <a href="/search" class="shell-header__prompt">
-      <span class="shell-header__prompt-glyph" aria-hidden="true">&gt;</span>
-      <span class="shell-header__prompt-cmd" data-header-cmd>{command}</span>
-      <span class="shell-header__cursor" aria-hidden="true"></span>
-      <span class="shell-header__tap" aria-hidden="true">TAP</span>
-    </a>
+    <div class="shell-header__prompt-wrap">
+      <a href="/search" class="shell-header__prompt" data-search-trigger>
+        <span class="shell-header__prompt-glyph" aria-hidden="true">&gt;</span>
+        <span class="shell-header__prompt-cmd" data-header-cmd>{command}</span>
+        <span class="shell-header__cursor" aria-hidden="true"></span>
+        <span class="shell-header__tap" aria-hidden="true">TAP</span>
+      </a>
+      {/* Statically present so the lazy overlay chunk never has to inject a
+          focusable control into the header itself — it only wires listeners
+          onto what's already here. Hidden until the header is in searching
+          mode (see the CSS below). */}
+      <input
+        type="text"
+        class="shell-header__search-input"
+        data-search-input
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="find..."
+        aria-label="Search"
+      />
+    </div>
     <div class="shell-header__readout">
       <ThemeToggle />
       <a href="/rss.xml" class="shell-header__readout-item">RSS</a>
       <a href="https://github.com/hhenrichsen" rel="me" class="shell-header__readout-item">GH</a>
     </div>
+    <button type="button" class="shell-header__esc-chip" data-search-esc>ESC</button>
   </div>
+  <div class="shell-header__hairline" aria-hidden="true"></div>
   <span class="shell-header__tick shell-header__tick--tl" aria-hidden="true"></span>
   <span class="shell-header__tick shell-header__tick--tr" aria-hidden="true"></span>
   <span class="shell-header__tick shell-header__tick--bl" aria-hidden="true"></span>
@@ -89,16 +107,110 @@ const { command = "ls /" } = Astro.props;
     text-transform: uppercase;
   }
 
+  .shell-header__searching-label {
+    display: none;
+    font: 600 11px/1.3 "Ellograph CF", monospace;
+    letter-spacing: 0.18em;
+    color: var(--subtext);
+    text-transform: uppercase;
+  }
+
+  .shell-header--searching .shell-header__wordmark {
+    display: none;
+  }
+
+  .shell-header--searching .shell-header__searching-label {
+    display: block;
+  }
+
+  .shell-header__prompt-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    border-left: 1px solid var(--surface);
+    border-right: 1px solid var(--surface);
+  }
+
+  .shell-header--searching .shell-header__prompt-wrap {
+    border-color: var(--peach);
+  }
+
   .shell-header__prompt {
     flex: 1;
     min-width: 0;
     display: flex;
     align-items: center;
     padding: 0 22px;
-    border-left: 1px solid var(--surface);
-    border-right: 1px solid var(--surface);
     font: 400 12.5px/1 "Ellograph CF", monospace;
     color: var(--subtext);
+  }
+
+  .shell-header__search-input {
+    display: none;
+    flex: 1;
+    min-width: 0;
+    padding: 0 22px;
+    border: 0;
+    background: transparent;
+    font: 400 12.5px/1 "Ellograph CF", monospace;
+    color: var(--text);
+    outline: none;
+  }
+
+  .shell-header--searching .shell-header__prompt {
+    display: none;
+  }
+
+  .shell-header--searching .shell-header__search-input {
+    display: flex;
+  }
+
+  .shell-header__esc-chip {
+    display: none;
+    margin-left: auto;
+    font: 500 9.5px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.1em;
+    color: var(--subtext);
+    background: transparent;
+    border: 1px solid var(--surface);
+    padding: 7px 9px;
+    cursor: pointer;
+  }
+
+  .shell-header--searching .shell-header__esc-chip {
+    display: inline-flex;
+  }
+
+  .shell-header--searching .shell-header__readout {
+    display: none;
+  }
+
+  /* <header> carries `transition:name`, which forces it into its own
+     stacking context (any element with a view-transition-name does) — so
+     the results panel nested inside it needs the HEADER lifted above the
+     dim overlay (a sibling under <body>, z-index 55), not just the panel's
+     own z-index, which only ranks it among the header's other children. */
+  .shell-header--searching {
+    z-index: 60;
+  }
+
+  /* Molten gradient hairline — only while searching (mockup frame 2a); the
+     always-on header accent is a broader phase-5 redesign item this run
+     doesn't touch. */
+  .shell-header__hairline {
+    display: none;
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      var(--rosewater),
+      var(--yellow) 25%,
+      var(--peach) 55%,
+      transparent
+    );
+  }
+
+  .shell-header--searching .shell-header__hairline {
+    display: block;
   }
 
   .shell-header__prompt-glyph {
@@ -248,13 +360,17 @@ const { command = "ls /" } = Astro.props;
       height: 30px;
     }
 
-    .shell-header__prompt {
+    .shell-header__prompt-wrap {
       order: 3;
       flex-basis: 100%;
       margin-top: 14px;
-      padding: 11px 12px;
       border: 1px solid var(--surface);
       background: var(--mantle);
+    }
+
+    .shell-header__prompt,
+    .shell-header__search-input {
+      padding: 11px 12px;
     }
 
     .shell-header__tap {

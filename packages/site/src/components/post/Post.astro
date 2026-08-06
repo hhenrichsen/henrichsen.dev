@@ -27,7 +27,11 @@ const tags: string[] = frontmatter.tags ?? [];
     {hasSeamRail && <SeamRail headings={headings} title={title} />}
     <article id="top" class="container shadow">
       <a href={collectionIndexPath(post.collection)}>{`< ${frontmatter.type}`}</a>
-      <h1>{title}</h1>
+      {/* data-pagefind-meta="title" so the search overlay's title comes from
+          the post's own heading rather than pagefind's default (the
+          document's <title>, which carries the " | Hunter Henrichsen"
+          suffix). */}
+      <h1 data-pagefind-meta="title">{title}</h1>
       {frontmatter.link && (
         <a class="external-link" href={frontmatter.link}>{frontmatter.link} ↗</a>
       )}

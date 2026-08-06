@@ -485,4 +485,61 @@ const img = new URL("/img/" + image, Astro.url).toString();
   initMotionCanvasActivator();
   initEagerMotionCanvas();
   initEagerFiddle();
+
+  // Click-to-activate for search: same lazy-chunk shape as the motion-canvas
+  // and fiddle activators above, but the whole overlay (DOM + pagefind) is
+  // one chunk, imported on the first trigger — prompt click, "/", or
+  // Ctrl/Cmd+K — never on page load.
+  let searchModule: Promise<typeof import("../../search/overlay")> | null = null;
+  let searchBound = false;
+
+  async function openSearch(): Promise<void> {
+    searchModule ??= import("../../search/overlay");
+    (await searchModule).openSearchOverlay();
+  }
+
+  function initSearchActivator(): void {
+    if (searchBound) return;
+    searchBound = true;
+    // Capture phase, ahead of ClientRouter's own bubble-phase click
+    // listener (registered from <ClientRouter /> in <head>, so it runs
+    // before this script's bubble-phase listeners would): ClientRouter
+    // checks `ev.defaultPrevented` before intercepting the /search href as
+    // an internal navigation, so this preventDefault has to land first.
+    document.addEventListener(
+      "click",
+      (e) => {
+        if (!(e.target instanceof Element)) return;
+        if (e.target.closest("[data-search-trigger]")) {
+          e.preventDefault();
+          void openSearch();
+        }
+      },
+      { capture: true },
+    );
+    document.addEventListener("keydown", (e) => {
+      if ((e.key === "k" || e.key === "K") && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        void openSearch();
+        return;
+      }
+      if (e.key !== "/") return;
+      const target = e.target;
+      const isTypingTarget =
+        target instanceof HTMLElement &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable);
+      if (isTypingTarget) return;
+      e.preventDefault();
+      void openSearch();
+    });
+  }
+
+  document.addEventListener("astro:page-load", initSearchActivator);
+  initSearchActivator();
+
+  document.addEventListener("astro:before-swap", () => {
+    if (searchModule) void searchModule.then((mod) => mod.disposeSearchOverlay());
+  });
 </script>

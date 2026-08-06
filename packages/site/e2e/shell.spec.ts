@@ -107,11 +107,17 @@ test.describe("shell header — command typewriter", () => {
     );
   });
 
-  test("the prompt cell links to search", async ({ page }) => {
+  test("the prompt cell opens the search overlay instead of navigating (JS on)", async ({
+    page,
+  }) => {
+    // Behavior changed with the search overlay (phase 5 run C): the prompt
+    // cell's /search href is now a no-JS fallback only — with JS on, a click
+    // preventDefaults the navigation and opens the overlay in place. Direct
+    // navigation to /search (the no-JS path) is covered in search-overlay.spec.ts.
     await page.goto("/");
     await page.locator(".shell-header__prompt").click();
-    await page.waitForURL("**/search");
-    await expect(page).toHaveURL(/\/search$/);
+    await expect(page.locator(".shell-header")).toHaveClass(/shell-header--searching/);
+    await expect(page).toHaveURL(/\/$/);
   });
 });
 
