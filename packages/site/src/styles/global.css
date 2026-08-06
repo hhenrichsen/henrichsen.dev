@@ -162,6 +162,74 @@ a:hover {
   filter: drop-shadow(0 3px 3px rgb(var(--text-rgb) / 0.2));
 }
 
+/* Two motion vocabularies for view transitions. Text that TRAVELS between
+   pages (elements sharing a transition name on both sides) leans into
+   visible movement: a longer, eased morph showing a single image so serif
+   text doesn't double-expose mid-flight. Chrome that enters or exits WHOLE
+   (the home doors) gets a quick rise/fade of its own instead of riding the
+   page fade. view-transition-class is progressive — browsers without it
+   keep the default morphs. */
+.door__entry-title,
+.door__entry-meta,
+.index-row__title,
+.index-row__aside,
+.stream-row__title,
+.stream-row__meta,
+article .p-name,
+article .details {
+  view-transition-class: vt-travel;
+}
+
+.door {
+  view-transition-class: vt-reveal;
+}
+
+::view-transition-group(.vt-travel) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease-out-cubic);
+  /* Groups stack in capture order by default, which can leave traveling
+     text painting behind chrome groups (the home doors) mid-flight —
+     moving text always rides on top. */
+  z-index: 10;
+}
+::view-transition-old(.vt-travel) {
+  animation: none;
+  opacity: 0;
+}
+::view-transition-new(.vt-travel) {
+  animation: none;
+  opacity: 1;
+}
+
+@keyframes vt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+/* :only-child = the element exists on just one side (a true enter or exit),
+   which is the only case the reveal vocabulary is for. */
+::view-transition-new(.vt-reveal):only-child {
+  animation: vt-rise 200ms var(--ease-out-cubic) both;
+}
+::view-transition-old(.vt-reveal):only-child {
+  animation: vt-fade-out 110ms ease-in both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 /* Shared diagonal-stripe surface (mockup 2h) — the course banner, the
    unwritten-entry slot, and the missing-media slot all paint this same
    pattern; only their overlay content differs. */

@@ -64,7 +64,7 @@ const doors = [
   <div class="doors">
     {
       doors.map((door, i) => (
-        <section class="door" data-first={i === 0 ? "true" : "false"}>
+        <section class="door" data-first={i === 0 ? "true" : "false"} transition:name={`door-${door.num}`}>
           <div class="door__head">
             <span class="door__num">{door.num}</span>
             <h2 class="door__title">{door.title}</h2>
