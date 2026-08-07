@@ -20,6 +20,7 @@ export class McSlideControls extends HTMLElement {
   private nextBtn!: HTMLButtonElement;
   private progressBar!: HTMLDivElement;
   private progressWrapper!: HTMLDivElement;
+  private timeLabel!: HTMLSpanElement;
   private segmentElements: HTMLDivElement[] = [];
   private segmentFills: HTMLDivElement[] = [];
   private segments: SegmentInfo[] = [];
@@ -70,14 +71,20 @@ export class McSlideControls extends HTMLElement {
     next.setAttribute("aria-label", "Next slide");
     next.textContent = "»";
 
+    const timeLabel = document.createElement("span");
+    timeLabel.className = "mc-time";
+    timeLabel.textContent = "0:00 / 0:00";
+
     this.appendChild(prev);
     this.appendChild(progressWrapper);
     this.appendChild(next);
+    this.appendChild(timeLabel);
 
     this.prevBtn = prev;
     this.nextBtn = next;
     this.progressBar = progressBar;
     this.progressWrapper = progressWrapper;
+    this.timeLabel = timeLabel;
 
     this.prevBtn.addEventListener("click", () => {
       if (this.activeIndex > 0) {
@@ -121,10 +128,15 @@ export class McSlideControls extends HTMLElement {
     for (let i = 0; i < segments.length; i++) {
       const segDiv = document.createElement("div");
       segDiv.className = "mc-segment";
-      const name = segments[i].slideName;
+      const seg = segments[i];
+      const name = seg.slideName;
       if (name) {
         segDiv.title = name;
       }
+      // Duration-proportional width (mockup frame 03's segmented bar), not
+      // an equal split — mirrors the `flex: <duration> 1 0` the remark
+      // plugin's static markup sets on the corresponding segment.
+      segDiv.style.flex = `${Math.max(1, seg.end - seg.start)} 1 0`;
 
       const railDiv = document.createElement("div");
       railDiv.className = "mc-segment-rail";
@@ -195,6 +207,9 @@ export class McSlideControls extends HTMLElement {
       for (const [index, seg] of segments.entries()) {
         const label = document.createElement("span");
         label.className = "mc-segment-label";
+        // Same duration-weighted flex as the corresponding segment, so the
+        // label stays centered under it instead of a plain equal split.
+        label.style.flex = `${Math.max(1, seg.end - seg.start)} 1 0`;
         label.textContent = seg.slideName ?? "";
         if (index === 0) {
           label.textContent = "Start";
@@ -288,6 +303,20 @@ export class McSlideControls extends HTMLElement {
       segEl.setAttribute("aria-valuenow", String(Math.round(frame)));
       segEl.setAttribute("aria-valuetext", formatTime(frame / this.fps));
     }
+  }
+
+  /** Overall elapsed/total readout (mockup frame 03), independent of the
+   *  per-segment progress fills above. The raw playback frame keeps
+   *  incrementing while a slideshow holds at a beginSlide gate, so the
+   *  elapsed value is clamped to the active segment's range (same defense
+   *  as setSegmentProgress) — otherwise the readout ticks past the bar's
+   *  visual state and can overrun the total during a hold. */
+  setTime(currentFrame: number, totalFrames: number): void {
+    const seg = this.segments[this.activeIndex];
+    const shown = seg
+      ? Math.min(Math.max(currentFrame, seg.start), seg.end)
+      : Math.min(currentFrame, totalFrames);
+    this.timeLabel.textContent = `${formatTime(shown / this.fps)} / ${formatTime(totalFrames / this.fps)}`;
   }
 
   private scrubFromClientX(clientX: number): void {

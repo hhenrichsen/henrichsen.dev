@@ -274,6 +274,8 @@ async function doActivateFiddle(
     host = createFiddleHost({
       container: canvasMedia,
       manifest,
+      width: Number(container.dataset.width) || undefined,
+      height: Number(container.dataset.height) || undefined,
       onDiagnostics: (diagnostics) => {
         editor?.setDiagnostics(diagnostics);
         for (const diagnostic of diagnostics) {
@@ -327,7 +329,7 @@ async function doActivateFiddle(
   // sees them. `mc-player-controls`' own button, appended below the box
   // (not over the iframe), is the one real play/pause surface; there's no
   // click-anywhere-on-canvas fallback.
-  controls.configure(HARNESS_FPS, canvasBox, {
+  controls.configure(HARNESS_FPS, {
     onToggle: (playing) => (playing ? host.play() : host.pause()),
     onSeek: (frame) => host.seek(frame),
   });

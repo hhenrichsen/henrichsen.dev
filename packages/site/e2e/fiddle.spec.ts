@@ -381,6 +381,34 @@ test.describe("portrait aspect ratio", () => {
     // fixed ~150px-tall box would ever allow.
     expect(box!.height).toBeGreaterThan(200);
   });
+
+  // Owner finding: circles rendered as ovals. The harness rendered every
+  // scene at the 1920x1080 default regardless of the fence's declared size,
+  // and once the harness canvas stretched to fill its (correctly portrait)
+  // box, the 16:9 buffer deformed with it. The fence size now reaches the
+  // harness (figure data-width/height -> host `configure` message), so the
+  // live render buffer must match the declared ratio.
+  test("the live harness renders at the fence's declared size, so shapes keep their proportions", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).nth(1);
+    await activateFiddle(figure);
+
+    const harnessFrame = await figure
+      .locator(".fiddle-canvas-media iframe")
+      .elementHandle()
+      .then((handle) => handle?.contentFrame());
+    expect(harnessFrame).not.toBeNull();
+    await expect
+      .poll(() =>
+        harnessFrame!.evaluate(() => {
+          const canvas = document.querySelector("canvas");
+          return canvas ? { w: canvas.width, h: canvas.height } : null;
+        }),
+      )
+      .toEqual({ w: 1080, h: 1920 });
+  });
 });
 
 test.describe("player controls", () => {
@@ -1045,5 +1073,235 @@ test.describe("no visual change on activation", () => {
       mask,
       maxDiffPixelRatio: RELAYOUT_TOLERANCE,
     });
+  });
+});
+
+test.describe("mobile stack", () => {
+  test("panes render stacked in preview -> code -> console order", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 900 });
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    const animationPane = figure.locator(".fiddle-pane-animation");
+    const codePane = figure.locator(".fiddle-pane-code");
+    const drawer = figure.locator(".fiddle-drawer");
+
+    const animationBox = await animationPane.boundingBox();
+    const codeBox = await codePane.boundingBox();
+    const drawerBox = await drawer.boundingBox();
+    expect(animationBox).not.toBeNull();
+    expect(codeBox).not.toBeNull();
+    expect(drawerBox).not.toBeNull();
+
+    expect(animationBox!.y).toBeLessThan(codeBox!.y);
+    expect(codeBox!.y).toBeLessThan(drawerBox!.y);
+  });
+
+  // Owner finding: stacked, the canvas box's flex height had nothing to
+  // borrow from (no stretched code column) and its auto height isn't
+  // definite, so the size container's cqh resolved to 0 and the media rect
+  // collapsed to 0x0 — nothing rendered. The box now takes its own definite
+  // size from the scene ratio at this breakpoint; assert the media rect
+  // actually has it.
+  test("the canvas media keeps the scene's ratio-derived size instead of collapsing", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 900 });
+    await page.goto(DEMO_PATH);
+    const media = fiddleFigures(page).first().locator(".fiddle-canvas-media");
+    const box = await media.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.width).toBeGreaterThan(100);
+    expect(Math.abs(box!.height - box!.width / (16 / 9))).toBeLessThanOrEqual(2);
+  });
+});
+
+test.describe("resizable divider", () => {
+  test("keyboard nudge changes the pane split, and double-click/Home reset to defaults", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    const divider = figure.locator(".fiddle-divider");
+    const animationPane = figure.locator(".fiddle-pane-animation");
+
+    await expect(divider).toHaveAttribute("role", "separator");
+    await expect(divider).toHaveAttribute("aria-orientation", "vertical");
+
+    const before = await animationPane.boundingBox();
+    expect(before).not.toBeNull();
+
+    await divider.focus();
+    // ArrowLeft grows the animation pane (the divider sits to its left).
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+
+    const nudged = await animationPane.boundingBox();
+    expect(nudged).not.toBeNull();
+    expect(nudged!.width).toBeGreaterThan(before!.width);
+
+    // Home resets to the ARIA min extreme.
+    await page.keyboard.press("Home");
+    await expect(divider).toHaveAttribute("aria-valuenow", "180");
+    const atMin = await animationPane.boundingBox();
+    expect(atMin).not.toBeNull();
+    expect(atMin!.width).toBeLessThan(nudged!.width);
+
+    // Double-click resets to the frame's default (unresized) width.
+    await divider.dblclick();
+    await expect(divider).toHaveAttribute("aria-valuenow", "296");
+    const reset = await animationPane.boundingBox();
+    expect(reset).not.toBeNull();
+    expect(Math.abs(reset!.width - before!.width)).toBeLessThanOrEqual(2);
+  });
+
+  test("dragging the divider never activates the fiddle", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    const divider = figure.locator(".fiddle-divider");
+
+    await divider.click();
+    await divider.dblclick();
+    await expect(figure.locator(".cm-editor")).toHaveCount(0);
+    await expect.poll(() => fiddleInstanceCount(page)).toBe(-1);
+  });
+
+  // Owner finding: at some pane widths the canvas box grew a flickering
+  // scrollbar during a drag. Root cause was the harness iframe's own
+  // document — its canvas has CSS height:100% but the harness document
+  // never gave html/body a definite height, so the percentage fell back to
+  // the canvas's intrinsic pixel height (the project resolution) instead of
+  // the letterboxed box, overflowing the iframe whenever that box was
+  // shorter. Sweeps a few keyboard-nudged split positions and asserts the
+  // canvas box/media never become scrollable at any of them.
+  test("the canvas box never grows a scrollbar as the split is resized", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await activateFiddle(figure);
+    const divider = figure.locator(".fiddle-divider");
+    const canvasBox = figure.locator(".fiddle-canvas-box");
+    const canvasMedia = figure.locator(".fiddle-canvas-media");
+
+    async function assertNoScrollbar(): Promise<void> {
+      for (const locator of [canvasBox, canvasMedia]) {
+        const overflow = await locator.evaluate((el) => ({
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+          scrollHeight: el.scrollHeight,
+          clientHeight: el.clientHeight,
+        }));
+        expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+        expect(overflow.scrollHeight).toBeLessThanOrEqual(overflow.clientHeight);
+      }
+
+      // The original bug lived INSIDE the harness iframe's own document (the
+      // canvas fell back to its intrinsic pixel height), which never shows up
+      // in the parent boxes' scroll metrics above — and the harness's
+      // overflow:hidden would mask the visible scrollbar even if the height
+      // fix regressed. Playwright can evaluate inside the opaque-origin
+      // frame, so assert the harness document itself doesn't overflow.
+      const harnessFrame = await figure
+        .locator(".fiddle-canvas-media iframe")
+        .elementHandle()
+        .then((handle) => handle?.contentFrame());
+      expect(harnessFrame).not.toBeNull();
+      const inner = await harnessFrame!.evaluate(() => ({
+        scrollHeight: document.documentElement.scrollHeight,
+        clientHeight: document.documentElement.clientHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      expect(inner.scrollHeight).toBeLessThanOrEqual(inner.clientHeight);
+      expect(inner.scrollWidth).toBeLessThanOrEqual(inner.clientWidth);
+    }
+
+    await divider.focus();
+    await assertNoScrollbar();
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("ArrowLeft");
+      await assertNoScrollbar();
+    }
+    await page.keyboard.press("End");
+    await assertNoScrollbar();
+    await page.keyboard.press("Home");
+    await assertNoScrollbar();
+    await divider.dblclick();
+    await assertNoScrollbar();
+  });
+});
+
+test.describe("collapsible panes", () => {
+  test("collapsing the code pane widens the animation pane, and restoring it brings both back", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    const codeCollapse = figure.locator('.fiddle-collapse[data-collapse-target="code"]');
+    const codePane = figure.locator(".fiddle-pane-code");
+    const animationPane = figure.locator(".fiddle-pane-animation");
+
+    const before = await animationPane.boundingBox();
+    expect(before).not.toBeNull();
+
+    await codeCollapse.click();
+    await expect(codeCollapse).toHaveAttribute("aria-pressed", "true");
+    await expect(codePane).toBeHidden();
+    const collapsed = await animationPane.boundingBox();
+    expect(collapsed).not.toBeNull();
+    expect(collapsed!.width).toBeGreaterThan(before!.width);
+
+    await codeCollapse.click();
+    await expect(codeCollapse).toHaveAttribute("aria-pressed", "false");
+    await expect(codePane).toBeVisible();
+  });
+
+  test("editor state survives a collapse/restore cycle", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await activateFiddle(figure);
+
+    const content = figure.locator(".cm-content");
+    await content.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("\n// survives-collapse-marker");
+    await expect(content).toContainText("survives-collapse-marker");
+
+    const animationCollapse = figure.locator(
+      '.fiddle-collapse[data-collapse-target="animation"]',
+    );
+    await animationCollapse.click();
+    await expect(figure.locator(".fiddle-pane-animation")).toBeHidden();
+    // The iframe stays mounted (hidden, not torn down) — no reload.
+    await expect(figure.locator("iframe")).toHaveCount(1);
+
+    await animationCollapse.click();
+    await expect(figure.locator(".fiddle-pane-animation")).toBeVisible();
+    await expect(content).toContainText("survives-collapse-marker");
+  });
+});
+
+test.describe("fiddle fullscreen chip", () => {
+  test("clicking it requests fullscreen on the animation pane and reflects the state on the button", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    const chip = figure.locator(".fiddle-pane-animation .mc-frame__fullscreen");
+    await expect(chip).toHaveAttribute("aria-pressed", "false");
+
+    // Same DOM-state technique as player-frame.spec.ts's fullscreen chip
+    // test — fullscreen itself is flaky/unsupported under headless
+    // Chromium, so assert the state BaseLayout's fullscreenchange listener
+    // drives rather than document.fullscreenElement directly.
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true", { timeout: 5000 });
+    await expect(chip).toHaveText("Exit fullscreen");
+
+    // Must not also trigger the broad activation surface.
+    await expect(figure.locator("iframe")).toHaveCount(0);
+
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "false", { timeout: 5000 });
+    await expect(chip).toHaveText("Fullscreen");
   });
 });

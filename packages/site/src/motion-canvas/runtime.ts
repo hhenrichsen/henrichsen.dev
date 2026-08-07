@@ -89,6 +89,11 @@ async function initializeContainer(
   // back to. The caption is detached now and re-appended after the canvas
   // and controls so it renders last regardless of outcome.
   const poster = container.querySelector<HTMLImageElement>(".mc-poster");
+  // Controls live inside `.mc-frame`'s body, not as a direct child of the
+  // figure (the figure also carries the frame div and, when set, the
+  // caption as a sibling outside it) — appendChild has to target this, not
+  // `container`, or hydrated controls render outside the bordered frame.
+  const body = container.querySelector<HTMLElement>(".mc-body") ?? container;
   const existingCaption = container.querySelector<HTMLElement>(".mc-caption");
   if (existingCaption) {
     existingCaption.remove();
@@ -97,9 +102,12 @@ async function initializeContainer(
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  canvas.style.aspectRatio = `${width} / ${height}`;
   canvas.hidden = true;
-  container.appendChild(canvas);
+  // The media rect (`.mc-canvas-media`) sizes and positions the canvas via
+  // CSS (see global.css) — appending it there instead of directly on
+  // `container` is what puts it inside the letterboxed, hatch-backed box.
+  const mediaBox = container.querySelector<HTMLElement>(".mc-canvas-media");
+  (mediaBox ?? container).appendChild(canvas);
 
   const presenter = new MotionCanvasPresenter();
 
@@ -145,7 +153,7 @@ async function initializeContainer(
     // right before insertion is a no-op visually — no overlay button, no
     // layout jump.
     container.querySelector(".mc-controls[data-mc-static]")?.remove();
-    container.appendChild(controls);
+    body.appendChild(controls);
 
     // hasSlides is known up front (compile-time detection), but segment
     // timings only exist after the Presenter's first recalculation, which
@@ -168,6 +176,7 @@ async function initializeContainer(
       controls.setWaiting(pendingAdvance ? activeIdx + 1 : -1);
       controls.setLooping(waiting && !pendingAdvance);
       controls.setSegmentProgress(presenter.currentFrame);
+      controls.setTime(presenter.currentFrame, presenter.totalFrames);
     });
 
     const unsubscribeSegments = presenter.onSegmentsAvailable(
@@ -256,9 +265,9 @@ async function initializeContainer(
       "mc-player-controls",
     ) as McPlayerControls;
     container.querySelector(".mc-controls[data-mc-static]")?.remove();
-    container.appendChild(controls);
+    body.appendChild(controls);
 
-    controls.configure(presenter.fps, container, {
+    controls.configure(presenter.fps, {
       onToggle: (playing) => presenter.togglePlayback(playing),
       onSeek: (frame) => presenter.requestSeek(frame),
     });

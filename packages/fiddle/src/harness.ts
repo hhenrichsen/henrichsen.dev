@@ -98,6 +98,10 @@ class FiddleHarness {
   private sceneOnReplaced: ValueDispatcher<FullSceneDescription> | null = null;
   private generations = new GenerationTracker();
   private port: MessagePort | null = null;
+  // The host's `configure` message (the fence's declared render size) always
+  // precedes the first `run` over the port, so this is set before mount —
+  // scenes without one render at the 16:9 default.
+  private size = DEFAULT_SIZE;
 
   constructor() {
     this.canvas = document.createElement("canvas");
@@ -140,6 +144,9 @@ class FiddleHarness {
 
   private handleMessage(message: HostToHarnessMessage): void {
     switch (message.type) {
+      case "configure":
+        this.size = new Vector2(message.width, message.height);
+        break;
       case "run":
         void this.handleRun(message.generation, message.code);
         break;
@@ -204,7 +211,7 @@ class FiddleHarness {
     const { project, onReplaced } = buildProject({ ...description, meta }, this.logger, {});
     this.sceneOnReplaced = onReplaced;
 
-    const player = new Player(project, { size: DEFAULT_SIZE, fps: 30 });
+    const player = new Player(project, { size: this.size, fps: 30 });
     player.toggleLoop(true);
     player.onRender.subscribe(() => this.render());
     // Subscriptions outlive the mounting run: stamp each message with the
@@ -272,7 +279,7 @@ class FiddleHarness {
     if (!this.player) return;
     if (!this.stage) {
       this.stage = new Stage();
-      this.stage.configure({ size: DEFAULT_SIZE });
+      this.stage.configure({ size: this.size });
     }
     try {
       await this.stage.render(this.player.playback.currentScene, this.player.playback.previousScene);

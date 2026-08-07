@@ -16,11 +16,9 @@ function formatTime(seconds: number): string {
 
 export class McPlayerControls extends HTMLElement {
   private playBtn!: HTMLButtonElement;
-  private fullscreenBtn!: HTMLButtonElement;
   private track!: HTMLDivElement;
   private fill!: HTMLDivElement;
   private timeLabel!: HTMLSpanElement;
-  private container: HTMLElement | null = null;
 
   private callbacks: PlayerControlsCallbacks | null = null;
   private fps = 30;
@@ -42,14 +40,6 @@ export class McPlayerControls extends HTMLElement {
     if (this.track.hasPointerCapture(event.pointerId)) {
       this.track.releasePointerCapture(event.pointerId);
     }
-  };
-
-  private readonly handleFullscreenChange = (): void => {
-    const isFullscreen = document.fullscreenElement === this.container;
-    this.fullscreenBtn.setAttribute(
-      "aria-label",
-      isFullscreen ? "Exit fullscreen" : "Fullscreen",
-    );
   };
 
   connectedCallback(): void {
@@ -121,26 +111,11 @@ export class McPlayerControls extends HTMLElement {
     timeLabel.className = "mc-time";
     timeLabel.textContent = "0:00 / 0:00";
 
-    const fullscreenBtn = document.createElement("button");
-    fullscreenBtn.className = "mc-ctrl-btn mc-fullscreen-btn";
-    fullscreenBtn.setAttribute("aria-label", "Fullscreen");
-    fullscreenBtn.textContent = "⛶";
-    fullscreenBtn.addEventListener("click", () => {
-      if (!this.container) return;
-      if (document.fullscreenElement === this.container) {
-        void document.exitFullscreen();
-      } else {
-        void this.container.requestFullscreen();
-      }
-    });
-
     this.appendChild(playBtn);
     this.appendChild(wrapper);
     this.appendChild(timeLabel);
-    this.appendChild(fullscreenBtn);
 
     this.playBtn = playBtn;
-    this.fullscreenBtn = fullscreenBtn;
     this.track = track;
     this.fill = fill;
     this.timeLabel = timeLabel;
@@ -148,25 +123,18 @@ export class McPlayerControls extends HTMLElement {
     document.addEventListener("pointermove", this.handlePointerMove);
     document.addEventListener("pointerup", this.endDrag);
     document.addEventListener("pointercancel", this.endDrag);
-    document.addEventListener("fullscreenchange", this.handleFullscreenChange);
   }
 
   disconnectedCallback(): void {
     document.removeEventListener("pointermove", this.handlePointerMove);
     document.removeEventListener("pointerup", this.endDrag);
     document.removeEventListener("pointercancel", this.endDrag);
-    document.removeEventListener("fullscreenchange", this.handleFullscreenChange);
     this.isDragging = false;
     this.activePointerId = null;
   }
 
-  configure(
-    fps: number,
-    container: HTMLElement,
-    callbacks: PlayerControlsCallbacks,
-  ): void {
+  configure(fps: number, callbacks: PlayerControlsCallbacks): void {
     this.fps = fps;
-    this.container = container;
     this.callbacks = callbacks;
   }
 

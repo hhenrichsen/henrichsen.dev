@@ -2,6 +2,34 @@ import { describe, it, expect } from "vitest";
 import { createPlayerNode } from "../src/remark-motion-canvas";
 import { makeBlock } from "./helpers";
 
+interface JsxLike {
+  type?: string;
+  name?: string;
+  attributes: Array<{ name: string; value: string | null }>;
+  children: unknown[];
+}
+
+function asJsx(node: unknown): JsxLike {
+  if (!node || typeof node !== "object" || !("attributes" in node)) {
+    throw new Error("expected an mdxJsxFlowElement");
+  }
+  return node as JsxLike;
+}
+
+function findByClass(node: { children: unknown[] }, className: string): JsxLike | null {
+  for (const child of node.children) {
+    if (child && typeof child === "object" && "attributes" in child) {
+      const el = asJsx(child);
+      if (el.attributes.some((a) => a.name === "class" && a.value === className)) {
+        return el;
+      }
+      const nested = findByClass(el, className);
+      if (nested) return nested;
+    }
+  }
+  return null;
+}
+
 describe("createPlayerNode", () => {
   it("creates a figure element", () => {
     const node = createPlayerNode(makeBlock());
@@ -18,13 +46,13 @@ describe("createPlayerNode", () => {
   it("uses default 1920/1080 aspect ratio", () => {
     const node = createPlayerNode(makeBlock());
     const style = node.attributes.find((a) => a.name === "style");
-    expect(style?.value).toBe("--mc-ar: 1920 / 1080");
+    expect(style?.value).toBe("--mc-ar: 1920 / 1080; --mc-ar-decimal: 1.777778");
   });
 
   it("uses custom width/height for aspect ratio", () => {
     const node = createPlayerNode(makeBlock({ width: 800, height: 600 }));
     const style = node.attributes.find((a) => a.name === "style");
-    expect(style?.value).toBe("--mc-ar: 800 / 600");
+    expect(style?.value).toBe("--mc-ar: 800 / 600; --mc-ar-decimal: 1.333333");
   });
 
   it("includes data-width and data-height when set", () => {
@@ -49,66 +77,96 @@ describe("createPlayerNode", () => {
     expect(node.attributes.find((a) => a.name === "data-title")).toBeUndefined();
   });
 
-  it("includes static player chrome as the first child (no manifest entry)", () => {
+  it("emits a mc-frame with a header and body", () => {
     const node = createPlayerNode(makeBlock());
-    const controls = node.children[0]!;
-    expect(controls.type).toBe("mdxJsxFlowElement");
-    if (controls.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    expect(controls.name).toBe("div");
-    expect(controls.attributes.find((a) => a.name === "class")?.value).toBe(
-      "mc-controls",
-    );
+    const frame = node.children[0]!;
+    if (frame.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    expect(frame.attributes.find((a) => a.name === "class")?.value).toBe("mc-frame");
+    expect(findByClass(frame, "mc-frame__header")).not.toBeNull();
+    expect(findByClass(frame, "mc-body")).not.toBeNull();
+  });
+
+  it("labels the header ANIMATION plus the title when set", () => {
+    const node = createPlayerNode(makeBlock({ title: "Sharding" }));
+    const frame = asJsx(node.children[0]);
+    const label = findByClass(frame, "mc-frame__label")!;
+    expect(label.children[0]).toEqual({ type: "text", value: "ANIMATION · Sharding" });
+  });
+
+  it("omits the title suffix from the header label when not set", () => {
+    const node = createPlayerNode(makeBlock());
+    const frame = asJsx(node.children[0]);
+    const label = findByClass(frame, "mc-frame__label")!;
+    expect(label.children[0]).toEqual({ type: "text", value: "ANIMATION" });
+  });
+
+  it("includes a functional fullscreen chip in the header", () => {
+    const node = createPlayerNode(makeBlock());
+    const frame = asJsx(node.children[0]);
+    const chip = findByClass(frame, "mc-frame__fullscreen")!;
+    expect(chip.name).toBe("button");
+    expect(chip.attributes.find((a) => a.name === "aria-pressed")?.value).toBe("false");
+  });
+
+  it("includes static player chrome inside the frame body (no manifest entry)", () => {
+    const node = createPlayerNode(makeBlock());
+    const frame = asJsx(node.children[0]);
+    const controls = findByClass(frame, "mc-controls")!;
     expect(controls.attributes.find((a) => a.name === "data-mc-static")?.value).toBe(
       "true",
     );
-    const playBtn = controls.children[0]!;
-    if (playBtn.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    const playBtn = asJsx(controls.children[0]);
     expect(playBtn.name).toBe("button");
     expect(playBtn.attributes.find((a) => a.name === "aria-label")?.value).toBe(
       "Play",
     );
     expect(playBtn.children[0]).toEqual({ type: "text", value: "▶" });
-    const time = controls.children[2]!;
-    if (time.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    const time = asJsx(controls.children[2]);
     expect(time.name).toBe("span");
     expect(time.children[0]).toEqual({ type: "text", value: "0:00 / 0:00" });
   });
 
   it("emits no .mc-activate overlay button", () => {
     const node = createPlayerNode(makeBlock());
-    const hasActivate = node.children.some(
-      (c) =>
-        c.type === "mdxJsxFlowElement" &&
-        c.attributes.some((a) => a.name === "class" && a.value?.includes("mc-activate")),
-    );
-    expect(hasActivate).toBe(false);
+    const hasActivate = findByClass(node, "mc-activate");
+    expect(hasActivate).toBeNull();
   });
 
   it("uses static slide chrome (prev/next + progress bar) for slide scenes", () => {
     const node = createPlayerNode(makeBlock({ hasSlides: true }));
-    const controls = node.children[0]!;
-    if (controls.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    const prevBtn = controls.children[0]!;
-    if (prevBtn.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    const frame = asJsx(node.children[0]);
+    const controls = findByClass(frame, "mc-controls")!;
+    const prevBtn = asJsx(controls.children[0]);
     expect(prevBtn.name).toBe("button");
     expect(prevBtn.attributes.find((a) => a.name === "aria-label")?.value).toBe(
       "Previous slide",
     );
     expect(prevBtn.attributes.some((a) => a.name === "disabled")).toBe(true);
-    const progressWrapper = controls.children[1]!;
-    if (progressWrapper.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    const progressWrapper = asJsx(controls.children[1]);
     expect(progressWrapper.attributes.find((a) => a.name === "class")?.value).toBe(
       "mc-progress-wrapper",
     );
   });
 
-  it("includes figcaption child after the controls when caption is set", () => {
+  it("includes a time readout after next in static slide chrome", () => {
+    const node = createPlayerNode(makeBlock({ hasSlides: true }));
+    const frame = asJsx(node.children[0]);
+    const controls = findByClass(frame, "mc-controls")!;
+    const time = asJsx(controls.children[3]);
+    expect(time.attributes.find((a) => a.name === "class")?.value).toBe("mc-time");
+    expect(time.children[0]).toEqual({ type: "text", value: "0:00 / 0:00" });
+  });
+
+  it("includes figcaption as a sibling of the frame, after it, when caption is set", () => {
     const node = createPlayerNode(makeBlock({ caption: "Example" }));
     expect(node.children).toHaveLength(2);
     const figcaption = node.children[1]!;
     expect(figcaption.type).toBe("mdxJsxFlowElement");
     if (figcaption.type === "mdxJsxFlowElement") {
       expect(figcaption.name).toBe("figcaption");
+      expect(figcaption.attributes.find((a) => a.name === "class")?.value).toBe(
+        "mc-caption",
+      );
       expect(figcaption.children[0]).toEqual({
         type: "text",
         value: "Example",
@@ -116,7 +174,7 @@ describe("createPlayerNode", () => {
     }
   });
 
-  it("only includes the controls when caption is not set", () => {
+  it("only includes the frame when caption is not set", () => {
     const node = createPlayerNode(makeBlock());
     expect(node.children).toHaveLength(1);
   });
@@ -137,12 +195,10 @@ describe("createPlayerNode", () => {
 
   it("omits the poster img when no poster is passed", () => {
     const node = createPlayerNode(makeBlock());
-    expect(node.children.some((c) => c.type === "mdxJsxFlowElement" && c.name === "img")).toBe(
-      false,
-    );
+    expect(findByClass(node, "mc-poster")).toBeNull();
   });
 
-  it("adds a poster img before the controls when a poster is passed", () => {
+  it("adds a poster img inside the letterboxed media box when a poster is passed", () => {
     const node = createPlayerNode(makeBlock({ caption: "Example" }), {
       src: "/posters/abc123-def456.png",
       width: 800,
@@ -151,11 +207,8 @@ describe("createPlayerNode", () => {
       fps: 30,
       slides: [],
     });
-    const img = node.children[0]!;
-    expect(img.type).toBe("mdxJsxFlowElement");
-    if (img.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    const img = findByClass(node, "mc-poster")!;
     expect(img.name).toBe("img");
-    expect(img.attributes.find((a) => a.name === "class")?.value).toBe("mc-poster");
     expect(img.attributes.find((a) => a.name === "src")?.value).toBe(
       "/posters/abc123-def456.png",
     );
@@ -163,9 +216,9 @@ describe("createPlayerNode", () => {
     expect(img.attributes.find((a) => a.name === "height")?.value).toBe("600");
     expect(img.attributes.find((a) => a.name === "loading")?.value).toBe("lazy");
     expect(img.attributes.find((a) => a.name === "decoding")?.value).toBe("async");
-    // controls come next, figcaption still follows.
+    // The frame and the figcaption still both render alongside it.
+    expect(node.children[0]?.type).toBe("mdxJsxFlowElement");
     expect(node.children[1]?.type).toBe("mdxJsxFlowElement");
-    expect(node.children[2]?.type).toBe("mdxJsxFlowElement");
   });
 
   it("uses the block title as poster alt text when set", () => {
@@ -177,9 +230,8 @@ describe("createPlayerNode", () => {
       fps: 30,
       slides: [],
     });
-    const imgWithTitle = withTitle.children[0]!;
-    if (imgWithTitle.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    expect(imgWithTitle.attributes.find((a) => a.name === "alt")?.value).toBe("My Anim");
+    const img = findByClass(withTitle, "mc-poster")!;
+    expect(img.attributes.find((a) => a.name === "alt")?.value).toBe("My Anim");
   });
 
   it("falls back to the caption as poster alt text when there is no title", () => {
@@ -191,8 +243,7 @@ describe("createPlayerNode", () => {
       fps: 30,
       slides: [],
     });
-    const img = withCaption.children[0]!;
-    if (img.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    const img = findByClass(withCaption, "mc-poster")!;
     expect(img.attributes.find((a) => a.name === "alt")?.value).toBe("A caption");
   });
 
@@ -205,8 +256,7 @@ describe("createPlayerNode", () => {
       fps: 30,
       slides: [],
     });
-    const img = withNeither.children[0]!;
-    if (img.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    const img = findByClass(withNeither, "mc-poster")!;
     expect(img.attributes.find((a) => a.name === "alt")?.value).toBe("");
   });
 
@@ -219,10 +269,8 @@ describe("createPlayerNode", () => {
       fps: 30,
       slides: [],
     });
-    const controls = node.children[1]!;
-    if (controls.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    const time = controls.children[2]!;
-    if (time.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    const controls = findByClass(node, "mc-controls")!;
+    const time = asJsx(controls.children[2]);
     expect(time.children[0]).toEqual({ type: "text", value: "0:00 / 0:05" });
   });
 
@@ -235,20 +283,33 @@ describe("createPlayerNode", () => {
       fps: 30,
       slides: [{ name: "Intro", time: 1 }, { name: "Outro", time: 2 }],
     });
-    const controls = node.children[1]!;
-    if (controls.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    const progressWrapper = controls.children[1]!;
-    if (progressWrapper.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    const progressBar = progressWrapper.children[0]!;
-    if (progressBar.type !== "mdxJsxFlowElement") throw new Error("expected element");
+    const controls = findByClass(node, "mc-controls")!;
+    const progressWrapper = asJsx(controls.children[1]);
+    const progressBar = asJsx(progressWrapper.children[0]);
     expect(progressBar.children).toHaveLength(3);
-    const labelRow = progressWrapper.children[1]!;
-    if (labelRow.type !== "mdxJsxFlowElement") throw new Error("expected element");
-    const labels = labelRow.children.map((c) =>
-      c.type === "mdxJsxFlowElement" && c.children[0]?.type === "text"
-        ? c.children[0].value
-        : null,
-    );
+    const labelRow = asJsx(progressWrapper.children[1]);
+    const labels = labelRow.children.map((c) => {
+      const el = asJsx(c);
+      return el.children[0] && (el.children[0] as { type: string }).type === "text"
+        ? (el.children[0] as { value: string }).value
+        : null;
+    });
     expect(labels).toEqual(["Start", "Intro", "Outro"]);
+  });
+
+  it("sizes slide segments proportionally to their duration via inline flex", () => {
+    const node = createPlayerNode(makeBlock({ hasSlides: true }), {
+      src: "/posters/x.png",
+      width: 100,
+      height: 100,
+      durationFrames: 90,
+      fps: 30,
+      slides: [{ name: "Intro", time: 1 }, { name: "Outro", time: 2 }],
+    });
+    const controls = findByClass(node, "mc-controls")!;
+    const progressWrapper = asJsx(controls.children[1]);
+    const progressBar = asJsx(progressWrapper.children[0]);
+    const first = asJsx(progressBar.children[0]);
+    expect(first.attributes.find((a) => a.name === "style")?.value).toBe("flex: 30 1 0");
   });
 });

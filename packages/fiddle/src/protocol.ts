@@ -5,11 +5,15 @@
 // later message flows over that port. `run`/`play`/`pause`/`seek` all carry
 // the current generation; the harness's `state`/`frame`/`duration`/`error`/
 // `console` replies echo it back, so either side can drop a stale message.
+// `configure` carries no generation: it's static per-fiddle setup (the
+// fence's declared render size), sent once before the first `run` — port
+// message order guarantees it lands first.
 
 export type ConsoleLevel = "log" | "info" | "warn" | "error" | "debug";
 export type ErrorKind = "compile" | "runtime";
 
 export type HostToHarnessMessage =
+  | { type: "configure"; width: number; height: number }
   | { type: "run"; generation: number; code: string }
   | { type: "play"; generation: number }
   | { type: "pause"; generation: number }

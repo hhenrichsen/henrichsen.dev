@@ -172,6 +172,14 @@ function renderFrameHtml(importMap: FiddleImportMap, harnessFileName: string, ha
 <html>
   <head>
     <meta charset="utf-8" />
+    <style>
+      /* Without an explicit height, the canvas's CSS height:100% (set in
+         harness.ts) has no definite containing block to resolve against and
+         falls back to the canvas's intrinsic pixel height (the project
+         resolution, e.g. 1080px) instead of the letterboxed iframe box —
+         that mismatch is what makes this document scroll. */
+      html, body { height: 100%; margin: 0; overflow: hidden; }
+    </style>
     <script type="importmap">${JSON.stringify(importMap)}</script>
   </head>
   <body>

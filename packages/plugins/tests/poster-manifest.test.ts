@@ -41,17 +41,31 @@ function figureOf(tree: Root): MdxImgLike {
   return tree.children[0] as unknown as MdxImgLike;
 }
 
+// The poster img now lives inside the letterboxed media box
+// (mc-frame > mc-body > mc-canvas-box > mc-canvas-media > img), not as a
+// direct figure child, so these tests search descendants instead of
+// figure.children directly.
+function findImg(node: MdxImgLike): MdxImgLike | undefined {
+  if (node.name === "img") return node;
+  for (const child of node.children) {
+    if (!child || typeof child !== "object" || !("name" in child)) continue;
+    const found = findImg(child as MdxImgLike);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 describe("remark-motion-canvas poster manifest", () => {
   it("emits no poster img when the manifest is null (dev mode)", () => {
     const tree = process(null);
     const figure = figureOf(tree);
-    expect(figure.children.some((c) => (c as MdxImgLike).name === "img")).toBe(false);
+    expect(findImg(figure)).toBeUndefined();
   });
 
   it("emits no poster img when the manifest has no matching entry (dev mode)", () => {
     const tree = process({ version: 1, entries: {} });
     const figure = figureOf(tree);
-    expect(figure.children.some((c) => (c as MdxImgLike).name === "img")).toBe(false);
+    expect(findImg(figure)).toBeUndefined();
   });
 
   it("emits a poster img when the manifest has a matching entry", () => {
@@ -70,9 +84,9 @@ describe("remark-motion-canvas poster manifest", () => {
     };
     const tree = process(manifest);
     const figure = figureOf(tree);
-    const img = figure.children.find((c) => (c as MdxImgLike).name === "img") as MdxImgLike;
+    const img = findImg(figure);
     expect(img).toBeDefined();
-    expect(img.attributes.find((a) => a.name === "src")?.value).toBe("/posters/x.png");
+    expect(img?.attributes.find((a) => a.name === "src")?.value).toBe("/posters/x.png");
   });
 
   it("does not emit a poster img when the manifest only has an entry for a different variant", () => {
@@ -91,7 +105,7 @@ describe("remark-motion-canvas poster manifest", () => {
     };
     const tree = process(manifest);
     const figure = figureOf(tree);
-    expect(figure.children.some((c) => (c as MdxImgLike).name === "img")).toBe(false);
+    expect(findImg(figure)).toBeUndefined();
   });
 
   it("throws with the scene hash and source file when posters are required and missing", () => {

@@ -427,11 +427,181 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
     );
   }
 
+  // Toggles fullscreen on a `.mc-frame__fullscreen` chip's target — the
+  // standalone player's `.mc-frame`, or (via `data-fullscreen-target`) the
+  // fiddle's `.fiddle-pane-animation` — reflects state on the button itself
+  // (aria-pressed + label) rather than waiting on the lazy motion-canvas/
+  // fiddle runtime chunks, since the chip has to work pre-activation the
+  // same way the fiddle's Copy button does. One delegate/listener pair
+  // generalized over both call sites instead of a second copy.
+  function fullscreenTargetOf(button: HTMLElement): HTMLElement | null {
+    const selector = button.dataset.fullscreenTarget || ".mc-frame";
+    return button.closest<HTMLElement>(selector);
+  }
+
+  function toggleFrameFullscreen(button: HTMLElement): void {
+    const target = fullscreenTargetOf(button);
+    if (!target) return;
+    if (document.fullscreenElement === target) {
+      void document.exitFullscreen();
+    } else {
+      void target.requestFullscreen();
+    }
+  }
+
+  function initFrameFullscreen(): void {
+    document.addEventListener("fullscreenchange", () => {
+      const activeElement = document.fullscreenElement;
+      document
+        .querySelectorAll<HTMLElement>(".mc-frame__fullscreen")
+        .forEach((button) => {
+          const isActive = fullscreenTargetOf(button) === activeElement;
+          button.setAttribute("aria-pressed", String(isActive));
+          button.textContent = isActive ? "Exit fullscreen" : "Fullscreen";
+        });
+    });
+  }
+
+  // Resizable divider between a fiddle's code and animation panes: pointer
+  // drag + keyboard nudge, both writing `--fiddle-anim-width` onto the
+  // closest `.fiddle-split`. Session-only by design (no persistence) — the
+  // inline style simply lives as long as the DOM node does, so a reload
+  // resets it for free. Bounds mirror remark-motion-canvas.ts's
+  // FIDDLE_ANIM_MIN_WIDTH/MAX_WIDTH/DEFAULT_WIDTH (a different package, no
+  // shared constants module — keep both in sync if either changes).
+  const FIDDLE_ANIM_MIN = 180;
+  const FIDDLE_ANIM_MAX = 480;
+  const FIDDLE_ANIM_DEFAULT = 296;
+  const FIDDLE_ANIM_STEP = 16;
+
+  function fiddleAnimWidth(split: HTMLElement): number {
+    const pane = split.querySelector<HTMLElement>(".fiddle-pane-animation");
+    return pane?.getBoundingClientRect().width ?? FIDDLE_ANIM_DEFAULT;
+  }
+
+  function setFiddleAnimWidth(split: HTMLElement, px: number): void {
+    const clamped = Math.min(FIDDLE_ANIM_MAX, Math.max(FIDDLE_ANIM_MIN, px));
+    split.style.setProperty("--fiddle-anim-width", `${clamped}px`);
+    split
+      .querySelector<HTMLElement>(".fiddle-divider")
+      ?.setAttribute("aria-valuenow", String(Math.round(clamped)));
+  }
+
+  function resetFiddleAnimWidth(split: HTMLElement): void {
+    split.style.removeProperty("--fiddle-anim-width");
+    split
+      .querySelector<HTMLElement>(".fiddle-divider")
+      ?.setAttribute("aria-valuenow", String(FIDDLE_ANIM_DEFAULT));
+  }
+
+  interface DividerDrag {
+    split: HTMLElement;
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+  }
+  let dividerDrag: DividerDrag | null = null;
+
+  function initFiddleDivider(): void {
+    document.addEventListener("pointerdown", (e) => {
+      if (!(e.target instanceof Element)) return;
+      const divider = e.target.closest<HTMLElement>(".fiddle-divider");
+      const split = divider?.closest<HTMLElement>(".fiddle-split");
+      if (!divider || !split) return;
+      divider.setPointerCapture(e.pointerId);
+      dividerDrag = {
+        split,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startWidth: fiddleAnimWidth(split),
+      };
+    });
+
+    document.addEventListener("pointermove", (e) => {
+      if (!dividerDrag || e.pointerId !== dividerDrag.pointerId) return;
+      // The divider sits to the left of the animation pane — dragging left
+      // (negative clientX delta) grows it, dragging right shrinks it.
+      const delta = dividerDrag.startX - e.clientX;
+      setFiddleAnimWidth(dividerDrag.split, dividerDrag.startWidth + delta);
+    });
+
+    const endDrag = (e: PointerEvent) => {
+      if (dividerDrag && e.pointerId === dividerDrag.pointerId) dividerDrag = null;
+    };
+    document.addEventListener("pointerup", endDrag);
+    document.addEventListener("pointercancel", endDrag);
+
+    document.addEventListener("dblclick", (e) => {
+      if (!(e.target instanceof Element)) return;
+      const divider = e.target.closest<HTMLElement>(".fiddle-divider");
+      const split = divider?.closest<HTMLElement>(".fiddle-split");
+      if (!divider || !split) return;
+      resetFiddleAnimWidth(split);
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (!(e.target instanceof HTMLElement) || !e.target.classList.contains("fiddle-divider"))
+        return;
+      const split = e.target.closest<HTMLElement>(".fiddle-split");
+      if (!split) return;
+      const current = fiddleAnimWidth(split);
+      switch (e.key) {
+        case "ArrowLeft":
+          e.preventDefault();
+          setFiddleAnimWidth(split, current + FIDDLE_ANIM_STEP);
+          break;
+        case "ArrowRight":
+          e.preventDefault();
+          setFiddleAnimWidth(split, current - FIDDLE_ANIM_STEP);
+          break;
+        case "Home":
+          e.preventDefault();
+          setFiddleAnimWidth(split, FIDDLE_ANIM_MIN);
+          break;
+        case "End":
+          e.preventDefault();
+          setFiddleAnimWidth(split, FIDDLE_ANIM_MAX);
+          break;
+      }
+    });
+  }
+
+  // Collapse/restore toggle chips (shared header row — the fiddle has no
+  // per-pane header of its own): only one pane can be collapsed at a time,
+  // so collapsing the other pane implicitly restores whichever was
+  // collapsed before. `.fiddle-split`'s `data-collapsed` drives the CSS;
+  // `display:none` on the hidden pane keeps CodeMirror/the iframe mounted
+  // rather than tearing them down.
+  function toggleFiddleCollapse(chip: HTMLElement): void {
+    const target = chip.dataset.collapseTarget;
+    if (target !== "code" && target !== "animation") return;
+    const frame = chip.closest<HTMLElement>(".fiddle-frame");
+    const split = frame?.querySelector<HTMLElement>(".fiddle-split");
+    if (!frame || !split) return;
+    const next = split.dataset.collapsed === target ? "none" : target;
+    split.dataset.collapsed = next;
+    frame.querySelectorAll<HTMLElement>(".fiddle-collapse").forEach((otherChip) => {
+      otherChip.setAttribute("aria-pressed", String(otherChip.dataset.collapseTarget === next));
+    });
+  }
+
   function initMotionCanvasActivator() {
     if (bound) return;
     bound = true;
+    initFrameFullscreen();
+    initFiddleDivider();
     document.addEventListener("click", (e) => {
       if (!(e.target instanceof Element)) return;
+      const fullscreenButton = e.target.closest<HTMLElement>(".mc-frame__fullscreen");
+      if (fullscreenButton) {
+        toggleFrameFullscreen(fullscreenButton);
+        return;
+      }
+      const collapseChip = e.target.closest<HTMLElement>(".fiddle-collapse");
+      if (collapseChip) {
+        toggleFiddleCollapse(collapseChip);
+        return;
+      }
       const copyButton = e.target.closest<HTMLElement>(".fiddle-copy");
       if (copyButton) {
         copyFiddleSource(copyButton);

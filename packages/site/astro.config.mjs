@@ -5,6 +5,7 @@ import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 import rehypeSlug from "rehype-slug";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
+import { visit } from "unist-util-visit";
 import remarkDirective from "remark-directive";
 import pagefind from "astro-pagefind";
 import { remarkMotionCanvas } from "@henrichsen.dev/plugins/remark";
@@ -15,6 +16,34 @@ import {
   remarkTerminal,
   remarkCodeShell,
 } from "@henrichsen.dev/code-shell";
+
+// The heading row renders as flex ([#-anchor | text | fading rule]), and a
+// flex container turns every text run and inline element (like `code`) into
+// its own flex item — inter-word spaces collapse and the gap gets injected
+// between them instead. Wrapping everything after the anchor in one span
+// keeps the heading's content in normal inline flow.
+/** @returns {(tree: import('hast').Root) => void} */
+function rehypeHeadingTextSpan() {
+  return (tree) => {
+    visit(tree, "element", (/** @type {import('hast').Element} */ node) => {
+      if (!/^h[1-6]$/.test(node.tagName)) return;
+      const [first, ...rest] = node.children;
+      if (!first || first.type !== "element" || rest.length === 0) return;
+      const className = first.properties?.className;
+      const classes = Array.isArray(className) ? className : [className];
+      if (!classes.includes("heading-anchor")) return;
+      node.children = [
+        first,
+        {
+          type: "element",
+          tagName: "span",
+          properties: { className: ["heading-text"] },
+          children: rest,
+        },
+      ];
+    });
+  };
+}
 
 // https://astro.build/config
 export default defineConfig({
@@ -67,6 +96,7 @@ export default defineConfig({
         "@codemirror/autocomplete",
         "@codemirror/commands",
         "typescript",
+        "@typescript/vfs",
       ],
     },
     build: {
@@ -112,6 +142,7 @@ export default defineConfig({
           },
         },
       ],
+      rehypeHeadingTextSpan,
     ],
   },
   integrations: [

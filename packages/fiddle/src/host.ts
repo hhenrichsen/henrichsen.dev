@@ -11,6 +11,11 @@ const DEFAULT_DEBOUNCE_MS = 250;
 export interface FiddleHostOptions {
   container: HTMLElement;
   manifest: FiddleVendorManifest;
+  /** The fence's declared render size — the harness renders its project at
+   *  this resolution (default 1920x1080 when omitted), so a non-16:9 scene
+   *  keeps its aspect ratio instead of stretching to its box. */
+  width?: number;
+  height?: number;
   debounceMs?: number;
   onDiagnostics?: (diagnostics: FiddleDiagnostic[]) => void;
   onState?: (paused: boolean) => void;
@@ -154,6 +159,13 @@ export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
   }
 
   window.addEventListener("message", handleReadyMessage);
+
+  // Queued before any run (setSource comes later, and the outbound queue
+  // preserves order across the port handshake), so the harness knows its
+  // render size before it ever mounts a player.
+  if (options.width && options.height) {
+    sendToHarness({ type: "configure", width: options.width, height: options.height });
+  }
 
   return {
     setSource(code: string): void {

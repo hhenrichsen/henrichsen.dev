@@ -335,14 +335,24 @@ function createStaticSlideControls(
 ): MdxJsxFlowElement {
   const durationFrames = entry?.durationFrames ?? 0;
   const fps = entry?.fps ?? 30;
+  const durationLabel = formatStaticTime(durationFrames / fps);
   const segments = computeStaticSegments(entry?.slides ?? [], fps, durationFrames);
 
   const segmentNodes: MdxJsxFlowElement[] = segments.map((seg, index) => {
+    // Segment width is proportional to its duration in frames (mockup frame
+    // 03's segmented bar), not an equal split — `flex-basis: 0` alongside a
+    // duration-weighted `flex-grow` makes the segment's rendered width track
+    // its share of the total duration.
     const attributes: MdxJsxAttribute[] = [
       {
         type: "mdxJsxAttribute",
         name: "class",
         value: index === 0 ? "mc-segment mc-segment-active" : "mc-segment",
+      },
+      {
+        type: "mdxJsxAttribute",
+        name: "style",
+        value: `flex: ${Math.max(1, seg.end - seg.start)} 1 0`,
       },
     ];
     if (seg.slideName) {
@@ -389,11 +399,19 @@ function createStaticSlideControls(
       type: "mdxJsxFlowElement",
       name: "div",
       attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-label-row" }],
+      // Same duration-weighted flex as the corresponding segment above, so
+      // each label stays centered under its segment instead of a plain
+      // equal split.
       children: segments.map((seg, index) => ({
         type: "mdxJsxFlowElement",
         name: "span",
         attributes: [
           { type: "mdxJsxAttribute", name: "class", value: "mc-segment-label" },
+          {
+            type: "mdxJsxAttribute",
+            name: "style",
+            value: `flex: ${Math.max(1, seg.end - seg.start)} 1 0`,
+          },
         ],
         children: [
           { type: "text", value: index === 0 ? "Start" : (seg.slideName ?? "") },
@@ -442,6 +460,12 @@ function createStaticSlideControls(
         ],
         children: [{ type: "text", value: "»" }],
       },
+      {
+        type: "mdxJsxFlowElement",
+        name: "span",
+        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-time" }],
+        children: [{ type: "text", value: `0:00 / ${durationLabel}` }],
+      },
     ],
   };
 }
@@ -455,18 +479,122 @@ function createControlsNode(
     : createStaticPlayerControls(poster);
 }
 
+// The frame header: glowing status dot, "ANIMATION · <NAME>" mono label
+// (the block's fence `title=` metadata — no scene-export name is available
+// at remark time, since the scene module itself only compiles later in the
+// Vite pipeline), a spacer, and the FULLSCREEN chip. The chip is wired up by
+// a page-chrome-level click delegate (BaseLayout.astro) rather than the lazy
+// motion-canvas runtime chunk, so it works pre-activation the same way the
+// fiddle's Copy button does.
+function createPlayerHeader(block: MotionCanvasBlock): MdxJsxFlowElement {
+  const label = block.title ? `ANIMATION · ${block.title}` : "ANIMATION";
+
+  return {
+    type: "mdxJsxFlowElement",
+    name: "header",
+    attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-frame__header" }],
+    children: [
+      {
+        type: "mdxJsxFlowElement",
+        name: "span",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "mc-frame__dot" },
+          { type: "mdxJsxAttribute", name: "aria-hidden", value: "true" },
+        ],
+        children: [],
+      },
+      {
+        type: "mdxJsxFlowElement",
+        name: "span",
+        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-frame__label" }],
+        children: [{ type: "text", value: label }],
+      },
+      {
+        type: "mdxJsxFlowElement",
+        name: "span",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "code-shell__rule" },
+          { type: "mdxJsxAttribute", name: "aria-hidden", value: "true" },
+        ],
+        children: [],
+      },
+      {
+        type: "mdxJsxFlowElement",
+        name: "button",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "mc-frame__fullscreen" },
+          { type: "mdxJsxAttribute", name: "type", value: "button" },
+          { type: "mdxJsxAttribute", name: "aria-pressed", value: "false" },
+        ],
+        children: [{ type: "text", value: "Fullscreen" }],
+      },
+    ],
+  };
+}
+
+// The letterboxed media box: a poster occupies it before activation, a
+// canvas after (runtime.ts appends the canvas into `.mc-canvas-media`
+// itself). Same container-query letterbox technique as the fiddle's
+// `.fiddle-canvas-box`/`.fiddle-canvas-media` (proven there against the
+// "hatch binds to the wrong box" bug) — the outer box gets a definite size
+// from `--mc-ar`/`--mc-ar-decimal` instead of a sibling pane's flex height,
+// since a standalone player has no such sibling.
+function createPlayerCanvasBox(
+  block: MotionCanvasBlock,
+  poster: PosterManifestEntry | null,
+): MdxJsxFlowElement {
+  const mediaChildren: MdxJsxFlowElement["children"] = [];
+
+  if (poster) {
+    mediaChildren.push({
+      type: "mdxJsxFlowElement",
+      name: "img",
+      attributes: [
+        { type: "mdxJsxAttribute", name: "class", value: "mc-poster" },
+        { type: "mdxJsxAttribute", name: "src", value: poster.src },
+        {
+          type: "mdxJsxAttribute",
+          name: "alt",
+          value: block.title ?? block.caption ?? "",
+        },
+        { type: "mdxJsxAttribute", name: "width", value: String(poster.width) },
+        { type: "mdxJsxAttribute", name: "height", value: String(poster.height) },
+        { type: "mdxJsxAttribute", name: "loading", value: "lazy" },
+        { type: "mdxJsxAttribute", name: "decoding", value: "async" },
+      ],
+      children: [],
+    });
+  }
+
+  return {
+    type: "mdxJsxFlowElement",
+    name: "div",
+    attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-canvas-box" }],
+    children: [
+      {
+        type: "mdxJsxFlowElement",
+        name: "div",
+        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-canvas-media" }],
+        children: mediaChildren,
+      },
+    ],
+  };
+}
+
 export function createPlayerNode(
   block: MotionCanvasBlock,
   poster?: PosterManifestEntry | null,
 ): MdxJsxFlowElement {
   const w = block.width || 1920;
   const h = block.height || 1080;
+  const posterEntry = poster ?? null;
+  const arDecimal = (w / h).toFixed(6);
 
   const attributes: MdxJsxAttribute[] = [
     {
       type: "mdxJsxAttribute",
       name: "class",
-      value: "motion-canvas-container",
+      value: "mc-figure",
     },
     {
       type: "mdxJsxAttribute",
@@ -476,7 +604,7 @@ export function createPlayerNode(
     {
       type: "mdxJsxAttribute",
       name: "style",
-      value: `--mc-ar: ${w} / ${h}`,
+      value: `--mc-ar: ${w} / ${h}; --mc-ar-decimal: ${arDecimal}`,
     },
   ];
 
@@ -520,38 +648,25 @@ export function createPlayerNode(
     });
   }
 
-  const children: MdxJsxFlowElement["children"] = [];
+  const frame: MdxJsxFlowElement = {
+    type: "mdxJsxFlowElement",
+    name: "div",
+    attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-frame" }],
+    children: [
+      createPlayerHeader(block),
+      {
+        type: "mdxJsxFlowElement",
+        name: "div",
+        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-body" }],
+        children: [
+          createPlayerCanvasBox(block, posterEntry),
+          createControlsNode(block, posterEntry),
+        ],
+      },
+    ],
+  };
 
-  if (poster) {
-    children.push({
-      type: "mdxJsxFlowElement",
-      name: "img",
-      attributes: [
-        { type: "mdxJsxAttribute", name: "class", value: "mc-poster" },
-        { type: "mdxJsxAttribute", name: "src", value: poster.src },
-        {
-          type: "mdxJsxAttribute",
-          name: "alt",
-          value: block.title ?? block.caption ?? "",
-        },
-        {
-          type: "mdxJsxAttribute",
-          name: "width",
-          value: String(poster.width),
-        },
-        {
-          type: "mdxJsxAttribute",
-          name: "height",
-          value: String(poster.height),
-        },
-        { type: "mdxJsxAttribute", name: "loading", value: "lazy" },
-        { type: "mdxJsxAttribute", name: "decoding", value: "async" },
-      ],
-      children: [],
-    });
-  }
-
-  children.push(createControlsNode(block, poster ?? null));
+  const children: MdxJsxFlowElement["children"] = [frame];
 
   if (block.caption) {
     children.push({
@@ -576,13 +691,88 @@ export function createPlayerNode(
   };
 }
 
+// The animation pane's own min/max width in the resizable split, and the
+// default the static grid (and a divider double-click/Home/End reset) uses.
+// Duplicated in BaseLayout.astro's divider drag/keyboard handlers (a
+// different package — no shared constants module exists for this) — keep
+// both in sync if either changes.
+export const FIDDLE_ANIM_MIN_WIDTH = 180;
+export const FIDDLE_ANIM_MAX_WIDTH = 480;
+export const FIDDLE_ANIM_DEFAULT_WIDTH = 296;
+
+// The pane-resize divider sitting between the code and animation panes
+// (window-splitter ARIA pattern: a focusable role="separator", not a
+// button). BaseLayout.astro's page-chrome delegate drags/nudges it by
+// writing `--fiddle-anim-width` onto the closest `.fiddle-split`; this node
+// only has to exist and be reachable pre-activation, same as the fullscreen
+// and copy chips.
+function createFiddleDivider(): MdxJsxFlowElement {
+  return {
+    type: "mdxJsxFlowElement",
+    name: "div",
+    attributes: [
+      { type: "mdxJsxAttribute", name: "class", value: "fiddle-divider" },
+      { type: "mdxJsxAttribute", name: "role", value: "separator" },
+      { type: "mdxJsxAttribute", name: "aria-orientation", value: "vertical" },
+      {
+        type: "mdxJsxAttribute",
+        name: "aria-label",
+        value: "Resize code and preview panes",
+      },
+      {
+        type: "mdxJsxAttribute",
+        name: "aria-valuemin",
+        value: String(FIDDLE_ANIM_MIN_WIDTH),
+      },
+      {
+        type: "mdxJsxAttribute",
+        name: "aria-valuemax",
+        value: String(FIDDLE_ANIM_MAX_WIDTH),
+      },
+      {
+        type: "mdxJsxAttribute",
+        name: "aria-valuenow",
+        value: String(FIDDLE_ANIM_DEFAULT_WIDTH),
+      },
+      { type: "mdxJsxAttribute", name: "tabindex", value: "0" },
+    ],
+    children: [],
+  };
+}
+
 // The fiddle frame's shared header: window-dot chrome tag, filename,
 // language badge, and copy/run/reset — the same header spans both
 // the code and animation panes in both the static and activated states, so
 // it's built once here rather than per-state. Reuses code-shell's own bar
 // classes (`.code-shell__bar`/`__tag`/`__title`/`__rule`) instead of forking
 // a parallel set — the fiddle-* classes below only exist for the buttons
-// code-shell doesn't have.
+// code-shell doesn't have. The two collapse chips live here (not a per-pane
+// header) since the fiddle only has this one shared header row; each toggles
+// `data-collapsed` on the sibling `.fiddle-split` via BaseLayout's delegate.
+// A collapse/restore toggle chip for one pane — quiet chrome (border box,
+// mono microlabel) matching `.mc-frame__fullscreen`'s vocabulary rather than
+// the colored action buttons (Copy/Run/Reset). `data-collapse-target`
+// names which pane it hides; BaseLayout's delegate reads it to flip
+// `.fiddle-split`'s `data-collapsed` and keep both chips' aria-pressed in
+// sync (only one pane can be collapsed at a time).
+function createFiddleCollapseChip(
+  target: "code" | "animation",
+  label: string,
+): MdxJsxFlowElement {
+  return {
+    type: "mdxJsxFlowElement",
+    name: "button",
+    attributes: [
+      { type: "mdxJsxAttribute", name: "class", value: "fiddle-collapse" },
+      { type: "mdxJsxAttribute", name: "type", value: "button" },
+      { type: "mdxJsxAttribute", name: "data-collapse-target", value: target },
+      { type: "mdxJsxAttribute", name: "aria-pressed", value: "false" },
+      { type: "mdxJsxAttribute", name: "aria-label", value: `Collapse ${label} pane` },
+    ],
+    children: [{ type: "text", value: label }],
+  };
+}
+
 function createFiddleFrameHeader(block: MotionCanvasBlock): MdxJsxFlowElement {
   const language = resolveLanguage("typescript");
   const filename = block.title ?? "fiddle.tsx";
@@ -646,6 +836,8 @@ function createFiddleFrameHeader(block: MotionCanvasBlock): MdxJsxFlowElement {
         ],
         children: [{ type: "text", value: "Reset" }],
       },
+      createFiddleCollapseChip("code", "Code"),
+      createFiddleCollapseChip("animation", "Preview"),
     ],
   };
 }
@@ -691,6 +883,40 @@ function createFiddleCanvasBox(
         name: "div",
         attributes: [{ type: "mdxJsxAttribute", name: "class", value: "fiddle-canvas-media" }],
         children: mediaChildren,
+      },
+    ],
+  };
+}
+
+// The animation pane's own header row: just the fullscreen chip, right-
+// aligned above the letterboxed box. Reuses `.mc-frame__fullscreen`'s class
+// (so BaseLayout's one delegate/CSS handles both the standalone player and
+// the fiddle) with `data-fullscreen-target` pointed at the pane instead of
+// the whole `.mc-frame` — fullscreening the pane, not the frame, keeps the
+// code editor and frame chrome out of the fullscreen view while leaving the
+// preview's own play/seek controls (appended into this same pane) usable.
+function createFiddlePaneHeader(): MdxJsxFlowElement {
+  return {
+    type: "mdxJsxFlowElement",
+    name: "div",
+    attributes: [
+      { type: "mdxJsxAttribute", name: "class", value: "fiddle-pane-animation__header" },
+    ],
+    children: [
+      {
+        type: "mdxJsxFlowElement",
+        name: "button",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "mc-frame__fullscreen" },
+          { type: "mdxJsxAttribute", name: "type", value: "button" },
+          { type: "mdxJsxAttribute", name: "aria-pressed", value: "false" },
+          {
+            type: "mdxJsxAttribute",
+            name: "data-fullscreen-target",
+            value: ".fiddle-pane-animation",
+          },
+        ],
+        children: [{ type: "text", value: "Fullscreen" }],
       },
     ],
   };
@@ -796,6 +1022,11 @@ export function createFiddleNode(
     { type: "mdxJsxAttribute", name: "class", value: "fiddle-figure" },
     { type: "mdxJsxAttribute", name: "data-fiddle", value: "true" },
     { type: "mdxJsxAttribute", name: "data-scene-hash", value: block.hash },
+    // The harness renders at this size (fiddle-runtime forwards it via the
+    // host's configure message) — without it every scene renders at the
+    // 1920x1080 default and non-16:9 fences stretch to fit their box.
+    { type: "mdxJsxAttribute", name: "data-width", value: String(w) },
+    { type: "mdxJsxAttribute", name: "data-height", value: String(h) },
     {
       type: "mdxJsxAttribute",
       name: "style",
@@ -830,7 +1061,10 @@ export function createFiddleNode(
       {
         type: "mdxJsxFlowElement",
         name: "div",
-        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "fiddle-split" }],
+        attributes: [
+          { type: "mdxJsxAttribute", name: "class", value: "fiddle-split" },
+          { type: "mdxJsxAttribute", name: "data-collapsed", value: "none" },
+        ],
         children: [
           {
             type: "mdxJsxFlowElement",
@@ -840,6 +1074,7 @@ export function createFiddleNode(
             ],
             children: [codeNode],
           },
+          createFiddleDivider(),
           {
             type: "mdxJsxFlowElement",
             name: "div",
@@ -851,6 +1086,7 @@ export function createFiddleNode(
               },
             ],
             children: [
+              createFiddlePaneHeader(),
               createFiddleCanvasBox(block, posterEntry),
               createStaticPlayerControls(posterEntry),
             ],
