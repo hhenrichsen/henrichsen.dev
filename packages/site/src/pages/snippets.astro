@@ -2,14 +2,20 @@
 import BaseLayout from "../components/core/BaseLayout.astro";
 import IndexHeader from "../components/post/IndexHeader.astro";
 import HeatFill from "../components/post/HeatFill.astro";
-import IndexThumb from "../components/post/IndexThumb.astro";
-import { getPublishedCollection, canonicalPath } from "../content.config";
+import { getPublishedCollection } from "../content.config";
 import { displayTitle } from "../util/DisplayTitle";
 import { formatDotDate } from "../util/formatDate";
+import { render } from "astro:content";
 
 const posts = (await getPublishedCollection("snippets")).sort(
   (a, b) => b.data.date.getTime() - a.data.date.getTime()
 );
+
+// A continuous stream, not an index of previews: every entry's full body
+// renders inline, anchored by id. No lazy loading — at current volume the
+// owner judged that more trouble than it's worth, so every entry's content
+// resolves up front.
+const rendered = await Promise.all(posts.map((post) => render(post)));
 ---
 
 <BaseLayout title="Snippets" command="ls snippets/">
@@ -19,41 +25,47 @@ const posts = (await getPublishedCollection("snippets")).sort(
       title="Snippets"
       description="Things I learned, links worth keeping, observations too small to be posts."
     />
-    <ul class="stream">
+    <div class="stream">
       {
-        posts.map((post) => (
-          <li class="stream-row">
-            <div class="stream-row__meta" transition:name={`meta-${post.collection}-${post.id}`}>
-              <span class="stream-row__date">{formatDotDate(post.data.date)}</span>
-              {post.data.heat && <HeatFill heat={post.data.heat} size="sm" />}
-            </div>
-            <IndexThumb hero={post.data.hero} />
-            <a class="stream-row__body" href={canonicalPath(post)}>
-              {post.data.link ? (
-                <div class="stream-embed">
-                  <div class="stream-embed__source">{new URL(post.data.link).hostname}</div>
-                  <div
-                    class="stream-embed__title"
-                    transition:name={`title-${post.collection}-${post.id}`}
-                  >
-                    {displayTitle(post.data, post.id)}
-                  </div>
-                </div>
-              ) : (
-                <div
-                  class="stream-row__title"
-                  transition:name={`title-${post.collection}-${post.id}`}
-                >
-                  {displayTitle(post.data, post.id)}
-                </div>
+        posts.map((post, i) => {
+          const { Content } = rendered[i];
+          const permalink = `/snippets#${post.id}`;
+          return (
+            <article
+              id={post.id}
+              class="stream-entry"
+              data-pagefind-body
+            >
+              <div class="stream-entry__meta" transition:name={`meta-${post.collection}-${post.id}`}>
+                {/* The permalink affordance lives on the date — same self-link
+                    convention as heading anchors elsewhere on the site. */}
+                <a class="stream-entry__permalink" href={permalink} aria-label="Permalink to this snippet">
+                  <span class="stream-entry__date">{formatDotDate(post.data.date)}</span>
+                </a>
+                {post.data.heat && <HeatFill heat={post.data.heat} size="sm" />}
+              </div>
+              {post.data.title && (
+                <h2 class="stream-entry__title">{displayTitle(post.data, post.id)}</h2>
               )}
-              {post.data.description && <p class="stream-row__desc">{post.data.description}</p>}
-            </a>
-          </li>
-        ))
+              {post.data.link && (
+                <a class="stream-entry__link" href={post.data.link}>
+                  {new URL(post.data.link).hostname} ↗
+                </a>
+              )}
+              {/* e-content isn't a layout choice here (max-width is
+                  overridden right below) — it's how this picks up
+                  Post.astro's :global(p)/:global(img)/:global(.code-shell)
+                  rules so rendered markdown looks the same as it does on a
+                  real post. */}
+              <div class="stream-entry__body e-content">
+                <Content />
+              </div>
+            </article>
+          );
+        })
       }
-      {posts.length === 0 && <li class="index-empty">Nothing published yet.</li>}
-    </ul>
+      {posts.length === 0 && <p class="index-empty">Nothing published yet.</p>}
+    </div>
   </div>
 </BaseLayout>
 
@@ -66,73 +78,65 @@ const posts = (await getPublishedCollection("snippets")).sort(
   }
 
   .stream {
-    list-style: none;
     margin: 30px 0 0;
-    padding: 0;
   }
 
-  .stream-row {
-    display: flex;
-    gap: 20px;
-    padding: 26px 0;
+  .stream-entry {
+    padding: 30px 0;
     border-bottom: 1px solid var(--surface);
+    /* No fixed header to clear today (the shell header isn't sticky/fixed),
+       but every anchor target keeps a hair of breathing room regardless —
+       cheap insurance against that changing later. */
+    scroll-margin-top: 24px;
   }
 
-  .stream-row:first-child {
+  .stream-entry:first-child {
     padding-top: 0;
   }
 
-  .stream-row__meta {
-    width: 78px;
-    flex: none;
+  .stream-entry__meta {
     display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font: 400 10.5px/1.5 "Ellograph CF", monospace;
-    color: var(--subtext);
+    align-items: center;
+    gap: 10px;
   }
 
-  .stream-row__body {
-    flex: 1;
-    min-width: 0;
+  .stream-entry__permalink {
     color: inherit;
+    text-decoration: none;
   }
 
-  .stream-row__title {
-    font: 400 19px/1.4 "Addington CF", Georgia, serif;
-    color: var(--text);
+  .stream-entry__date {
+    font: 400 10.5px/1.5 "Ellograph CF", monospace;
+    letter-spacing: 0.04em;
+    color: var(--subtext);
     transition: color 150ms ease;
   }
 
-  .stream-row__body:hover .stream-row__title,
-  .stream-row__body:hover .stream-embed__title {
-    color: var(--yellow);
-  }
-
-  .stream-row__desc {
-    margin: 9px 0 0;
-    font: 400 15px/1.65 "Addington CF", Georgia, serif;
-    color: var(--subtext);
-  }
-
-  .stream-embed {
-    position: relative;
-    border: 1px solid var(--surface);
-    background: var(--mantle);
-    padding: 14px 16px;
-  }
-
-  .stream-embed__source {
-    font: 500 9.5px/1 "Ellograph CF", monospace;
-    letter-spacing: 0.12em;
+  .stream-entry__permalink:hover .stream-entry__date {
     color: var(--peach);
   }
 
-  .stream-embed__title {
-    margin-top: 7px;
-    font: 600 15px/1.35 "Addington CF", Georgia, serif;
+  .stream-entry__title {
+    margin-top: 10px;
+    font: 600 19px/1.4 "Addington CF", Georgia, serif;
     color: var(--text);
-    transition: color 150ms ease;
+  }
+
+  .stream-entry__link {
+    display: inline-block;
+    margin-top: 8px;
+    font: 500 10.5px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.06em;
+    color: var(--green);
+  }
+
+  .stream-entry__body {
+    margin-top: 12px;
+    max-width: none;
+  }
+
+  .stream-entry__body :global(p:first-child) {
+    margin-top: 0;
   }
 
   .index-empty {
@@ -144,16 +148,6 @@ const posts = (await getPublishedCollection("snippets")).sort(
   @media (max-width: 720px) {
     .index {
       padding: 24px 18px 30px;
-    }
-    .stream-row {
-      flex-direction: column;
-      gap: 10px;
-    }
-    .stream-row__meta {
-      width: auto;
-      flex-direction: row;
-      align-items: center;
-      gap: 10px;
     }
   }
 </style>

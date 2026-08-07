@@ -1,0 +1,18 @@
+---
+title: "Two flags that make pnpm why readable"
+date: 2026-02-14
+type: "snippet"
+draft: true
+link: "https://pnpm.io/cli/why"
+tags: ["pnpm", "monorepo"]
+---
+
+Full trees are unreadable; one hop tells you who pulled the duplicate in.
+
+`pnpm why --depth 1 <package>` skips the recursive dependency tree pnpm
+prints by default and just shows the direct culprits. Pair it with `-r` in
+a workspace and it checks every package instead of just the one you're
+standing in.
+
+Second fixture — draft-only, e2e stream test needs two entries with real
+inline content to assert against, not just the placeholder.
