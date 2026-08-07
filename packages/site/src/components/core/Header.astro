@@ -63,18 +63,23 @@ const { command = "ls /" } = Astro.props;
       var(--crt-line, rgb(0 0 0 / 0.28)) 0 1px,
       transparent 1px 3px
     );
+    /* Two-sided frame-line (mocks 1b/2a) instead of a single border-bottom —
+       the band now reads as a plate with its own top and bottom edge,
+       flush against the viewport with no gap above it. */
+    border-top: 1px solid var(--surface);
     border-bottom: 1px solid var(--surface);
     color: var(--text);
     font-family: "Ellograph CF", monospace;
   }
 
-  /* Full-bleed band; content stays aligned to the 1120px shell column. The
+  /* Full-bleed band; the row inside it centers in the same wide container
+     the shell body uses (--container-max), not the full-bleed width. The
      search overlay panel (appended here by search/overlay.ts) and the
-     corner ticks both position against this, not the full-bleed header. */
+     corner ticks both position against this. */
   .shell-header__inner {
     position: relative;
     width: 100%;
-    max-width: 1120px;
+    max-width: var(--container-max);
     margin: 0 auto;
   }
 

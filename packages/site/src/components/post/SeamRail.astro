@@ -17,9 +17,10 @@ const { headings, title } = Astro.props;
 
 const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 4);
 
-// rehype-autolink-headings appends a literal "#" anchor glyph to each heading;
-// Astro's heading extraction runs after it, so the raw text carries it too.
-const stripAnchorGlyph = (text: string) => text.replace(/#$/, "").trimEnd();
+// rehype-autolink-headings prepends "#"-per-level anchor glyphs to each
+// heading; Astro's heading extraction runs after it, so the raw text
+// carries them too.
+const stripAnchorGlyph = (text: string) => text.replace(/^#+\s*/, "");
 
 // Stack-based nesting: each heading becomes a child of the nearest
 // preceding heading with a shallower depth, whatever that depth is —
@@ -55,56 +56,115 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function renderItem(node: RailHeading, isTop: boolean): string {
-  const topClass = isTop ? " seam-rail__item--top" : "";
-  const link = `<a href="#${node.slug}" class="seam-rail__link" data-depth="${node.depth}">${escapeHtml(node.text)}</a>`;
+// The rail's anatomy (mockups4 6a): ONE bar segment per top-level section,
+// spanning that section's whole block — children are indented label rows
+// inside the block, they never get bars of their own. The bar carries
+// proportion + heat; the labels carry navigation.
+function renderChild(node: RailHeading): string {
+  const label = escapeHtml(node.text);
+  const link =
+    `<a href="#${escapeHtml(node.slug)}" class="seam-rail__link" data-depth="${node.depth}">` +
+    `<span class="seam-rail__label" title="${label}">${label}</span>` +
+    `</a>`;
   const sub = node.children.length
-    ? `<div class="seam-rail__sub"><ol class="seam-rail__sublist">${node.children.map((c) => renderItem(c, false)).join("")}</ol></div>`
+    ? `<div class="seam-rail__subwrap"><ol class="seam-rail__sublist">${node.children.map(renderChild).join("")}</ol></div>`
     : "";
-  return `<li class="seam-rail__item${topClass}" data-slug="${node.slug}">${link}${sub}</li>`;
+  return `<li class="seam-rail__item" data-slug="${escapeHtml(node.slug)}">${link}${sub}</li>`;
 }
 
-function renderList(nodes: RailHeading[]): string {
-  return `<ol class="seam-rail__list">${nodes.map((n) => renderItem(n, true)).join("")}</ol>`;
+function renderSection(node: RailHeading): string {
+  const label = escapeHtml(node.text);
+  const link =
+    `<a href="#${escapeHtml(node.slug)}" class="seam-rail__link seam-rail__link--top" data-depth="${node.depth}">` +
+    `<span class="seam-rail__label" title="${label}">${label}</span>` +
+    `</a>`;
+  const sub = node.children.length
+    ? `<div class="seam-rail__subwrap"><ol class="seam-rail__sublist">${node.children.map(renderChild).join("")}</ol></div>`
+    : "";
+  return (
+    `<li class="seam-rail__section" data-slug="${escapeHtml(node.slug)}">` +
+    `<span class="seam-rail__bar" aria-hidden="true"></span>` +
+    `<div class="seam-rail__block">${link}${sub}</div>` +
+    `</li>`
+  );
 }
 
-const listHtml = renderList(tree);
+const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")}</ol>`;
 ---
 
 {
   tree.length > 0 && (
     <aside class="seam-rail" aria-label="On this page">
+      {/* Desktop: a persistent sidebar column in the article grid (sticky,
+          never fixed/floating). Pre-enhancement and no-JS this same panel is
+          the plain fully-expanded CONTENTS list — every heading, every
+          level, nothing proportional, nothing hidden (mockups4 6e); on
+          mobile without JS it renders inline between the header plate and
+          the first paragraph, which is where Post.astro already places it. */}
       <div class="seam-rail__panel">
-        <a class="seam-rail__title" href="#top">
-          {title}
-        </a>
-        <a class="seam-rail__top" href="#top">
-          ↑ TOP
+        <span class="seam-rail__eyebrow">
+          <span class="seam-rail__eyebrow-tick" aria-hidden="true" />
+          Contents
+        </span>
+        {/* Mockup 2b/2c: peach tick line + title as one return-to-top block.
+            At the top of the page the title sits alone, bright; once
+            scrolled the ↑ TOP mark appears above it and the title dims. */}
+        <a class="seam-rail__home" href="#top">
+          <span class="seam-rail__home-line" aria-hidden="true" />
+          <span class="seam-rail__home-body">
+            <span class="seam-rail__home-mark">↑ TOP</span>
+            <strong class="seam-rail__home-title">{title}</strong>
+          </span>
         </a>
         <Fragment set:html={listHtml} />
       </div>
 
-      <div class="seam-rail__mobile">
+      {/* Mobile with JS (mockups4 6f): the rail collapses to a 34px edge
+          column that is part of the article grid — a real column with a
+          border, not a floating fixed element. It carries the same
+          per-section proportional segments (no labels), the vertical
+          position readout, and the ☰ affordance; the whole strip is one
+          tap target that opens the contents sheet. */}
+      <div class="seam-rail__edge">
         <button
           type="button"
-          class="seam-rail__indicator"
+          class="seam-rail__edge-btn"
           aria-haspopup="dialog"
           aria-label={`Contents, section 1 of ${topCount}`}
         >
-          <span class="seam-rail__bars" aria-hidden="true" />
+          <span class="seam-rail__edge-bars" aria-hidden="true">
+            {tree.map((n) => (
+              <span class="seam-rail__edge-bar" data-slug={n.slug} />
+            ))}
+          </span>
           <span class="seam-rail__count">1 / {topCount}</span>
+          <span class="seam-rail__edge-glyph" aria-hidden="true">
+            ☰
+          </span>
         </button>
-        <div class="seam-rail__sheet" role="dialog" aria-modal="true" aria-label="Contents" hidden>
-          <div class="seam-rail__sheet-backdrop" aria-hidden="true" />
-          <div class="seam-rail__sheet-panel">
-            <div class="seam-rail__sheet-head">
-              <span>Contents</span>
-              <button type="button" class="seam-rail__sheet-close" aria-label="Close contents">
-                ✕
-              </button>
-            </div>
-            <Fragment set:html={listHtml} />
-          </div>
+      </div>
+
+      {/* The contents sheet the edge strip opens: a full-screen takeover in
+          the site chrome's own language (crust band + scanlines + molten
+          seam), same mechanics as the search overlay — ESC / tap-a-heading /
+          swipe-down dismiss, focus trapped and returned. */}
+      <div class="seam-rail__sheet" role="dialog" aria-modal="true" aria-label="Contents" hidden>
+        <header class="seam-rail__sheet-head">
+          <span class="seam-rail__sheet-name">
+            Contents · <span class="seam-rail__count">1 / {topCount}</span>
+          </span>
+          <button type="button" class="seam-rail__sheet-close" aria-label="Close contents">
+            ESC
+          </button>
+        </header>
+        <div class="seam-rail__sheet-seam" aria-hidden="true" />
+        <div class="seam-rail__sheet-body">
+          <a class="seam-rail__sheet-title" href="#top">
+            <span class="seam-rail__sheet-topmark">↑ TOP</span>
+            <strong>{title}</strong>
+          </a>
+          <Fragment set:html={listHtml} />
+          <p class="seam-rail__sheet-hint">Tap to jump · swipe down to dismiss</p>
         </div>
       </div>
     </aside>
@@ -112,8 +172,54 @@ const listHtml = renderList(tree);
 }
 
 <script>
+  interface FlatHeading {
+    slug: string;
+    el: HTMLElement;
+    node: HTMLElement;
+    isTop: boolean;
+  }
+
   let onScroll: (() => void) | null = null;
   let onResize: (() => void) | null = null;
+  let geometryObserver: ResizeObserver | null = null;
+  let railRefresh: (() => void) | null = null;
+
+  // The rail is sized to what's actually visible: every section gets the
+  // floor, then the remaining visible budget is dealt out proportionally by
+  // word count, capped at 40% so one enormous section can't eat the map
+  // (mockups4 6d "Sizing"). Floors first + remainder means the blocks sum
+  // to the budget exactly — the map fills the viewport, no more, no less —
+  // unless the floors alone (or an open branch's rows) genuinely need more.
+  function distributeHeights(
+    sections: HTMLElement[],
+    wordsBySlug: Map<string, number>,
+    totalWords: number,
+    budget: number,
+    floor: number,
+    gap: number,
+    prop: string,
+  ): void {
+    const n = sections.length;
+    if (!n) return;
+    const avail = budget - gap * (n - 1);
+    const extra = Math.max(0, avail - floor * n);
+    const cap = Math.max(avail * 0.4, floor);
+    // Labels wrap to as many lines as their block affords — a tall block
+    // earns a fully written-out title, a floor-height one clamps to a
+    // single truncated line (line-height read from the live label so the
+    // count survives font-size differences between surfaces).
+    const probe = sections[0].querySelector<HTMLElement>(".seam-rail__link--top .seam-rail__label");
+    const lineHeight = probe ? parseFloat(getComputedStyle(probe).lineHeight) || 18 : 18;
+    sections.forEach((li) => {
+      const words = li.dataset.slug ? (wordsBySlug.get(li.dataset.slug) ?? 0) : 0;
+      const share = totalWords > 0 ? (words / totalWords) * extra : extra / n;
+      const h = Math.min(floor + share, cap);
+      li.style.setProperty(prop, `${h}px`);
+      if (probe) {
+        li.style.setProperty("--label-lines", `${Math.max(1, Math.floor((h - 6) / lineHeight))}`);
+      }
+    });
+  }
 
   function initSeamRail() {
     if (onScroll) {
@@ -124,32 +230,149 @@ const listHtml = renderList(tree);
       window.removeEventListener("resize", onResize);
       onResize = null;
     }
+    if (geometryObserver) {
+      geometryObserver.disconnect();
+      geometryObserver = null;
+    }
+    railRefresh = null;
 
     const rail = document.querySelector<HTMLElement>(".seam-rail");
     if (!rail) return;
 
-    const panel = rail.querySelector<HTMLElement>(".seam-rail__panel");
-    if (!panel) return;
-
-    const links = Array.from(panel.querySelectorAll<HTMLAnchorElement>(".seam-rail__link"));
-    const items = links
+    // The desktop panel's list is the canonical source of document order —
+    // it's always in the DOM (CSS hides it under the rail breakpoint) —
+    // every other copy (sheet list, edge segments) is synced by slug.
+    const panelLinks = Array.from(
+      rail.querySelectorAll<HTMLAnchorElement>(".seam-rail__panel .seam-rail__link"),
+    );
+    const items: FlatHeading[] = panelLinks
       .map((a) => {
-        const el = document.getElementById(a.getAttribute("href")!.slice(1));
-        const item = a.closest<HTMLElement>(".seam-rail__item");
-        return { a, el, item };
+        const slug = a.getAttribute("href")!.slice(1);
+        const el = document.getElementById(slug);
+        const node = a.closest<HTMLElement>("li[data-slug]");
+        const isTop = a.classList.contains("seam-rail__link--top");
+        return { slug, el, node, isTop };
       })
-      .filter(
-        (o): o is { a: HTMLAnchorElement; el: HTMLElement; item: HTMLElement } =>
-          o.el !== null && o.item !== null
-      );
+      .filter((o): o is FlatHeading => o.el !== null && o.node !== null);
     if (!items.length) return;
 
-    const topItems = items.filter((item) => item.item.classList.contains("seam-rail__item--top"));
-    const countEl = rail.querySelector<HTMLElement>(".seam-rail__count");
-    const barsEl = rail.querySelector<HTMLElement>(".seam-rail__bars");
-    const indicator = rail.querySelector<HTMLButtonElement>(".seam-rail__indicator");
+    const topSlugs = items.filter((i) => i.isTop).map((i) => i.slug);
+
+    const groupBySlug = (selector: string) => {
+      const map = new Map<string, HTMLElement[]>();
+      rail.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+        const slug = el.dataset.slug;
+        if (!slug) return;
+        const list = map.get(slug) ?? [];
+        list.push(el);
+        map.set(slug, list);
+      });
+      return map;
+    };
+    const nodesBySlug = groupBySlug(".seam-rail__section, .seam-rail__item");
+    const sectionsBySlug = groupBySlug(".seam-rail__section");
+    const edgeBarBySlug = groupBySlug(".seam-rail__edge-bar");
+    const linksBySlug = new Map<string, HTMLAnchorElement[]>();
+    rail.querySelectorAll<HTMLAnchorElement>(".seam-rail__link").forEach((a) => {
+      const slug = a.getAttribute("href")?.slice(1);
+      if (!slug) return;
+      const list = linksBySlug.get(slug) ?? [];
+      list.push(a);
+      linksBySlug.set(slug, list);
+    });
+    const countEls = Array.from(rail.querySelectorAll<HTMLElement>(".seam-rail__count"));
+    const edgeBtn = rail.querySelector<HTMLButtonElement>(".seam-rail__edge-btn");
+
+    // Word count per top-level section (heading + everything under it, up
+    // to the next top-level heading or the end of the article) — the
+    // proportion input. Real rendered text via Range, not raw markdown, so
+    // code fences/JSX/frontmatter noise never skews it.
+    const wordsBetween = (startEl: HTMLElement, endEl: HTMLElement | null, container: HTMLElement) => {
+      const range = document.createRange();
+      range.setStartAfter(startEl);
+      if (endEl) range.setEndBefore(endEl);
+      else range.setEnd(container, container.childNodes.length);
+      const text = range.toString().trim();
+      return text ? text.split(/\s+/).length : 0;
+    };
+
+    const measureGeometry = () => {
+      const article = document.querySelector<HTMLElement>(".e-content");
+      if (!article) return;
+
+      const tops = items.filter((i) => i.isTop);
+      const wordsBySlug = new Map<string, number>();
+      let totalWords = 0;
+      tops.forEach((t, i) => {
+        const words = wordsBetween(t.el, tops[i + 1]?.el ?? null, article);
+        wordsBySlug.set(t.slug, words);
+        totalWords += words;
+      });
+
+      const visible = (el: HTMLElement | null): el is HTMLElement =>
+        el !== null && el.offsetParent !== null;
+
+      // Each surface measures its OWN visible budget from live geometry —
+      // viewport minus that surface's chrome — so the map fills exactly the
+      // space the reader can see. Hidden surfaces are skipped and get their
+      // real measure when they become visible (breakpoint resize, sheet
+      // open — see railRefresh in openSheet).
+      const panelList = rail.querySelector<HTMLElement>(".seam-rail__panel .seam-rail__list");
+      if (visible(panelList)) {
+        // Sticky offset (top 40 + margin 8) + the panel's own chrome above
+        // the list (home block, gaps) + bottom breathing room.
+        const chrome = panelList.getBoundingClientRect().top - rail.getBoundingClientRect().top;
+        distributeHeights(
+          Array.from(rail.querySelectorAll<HTMLElement>(".seam-rail__panel .seam-rail__section")),
+          wordsBySlug,
+          totalWords,
+          Math.max(320, window.innerHeight - 48 - chrome - 28),
+          24,
+          3,
+          "--block-h",
+        );
+      }
+
+      const sheetBody = rail.querySelector<HTMLElement>(".seam-rail__sheet-body");
+      if (visible(sheetBody)) {
+        const sheetTitle = rail.querySelector<HTMLElement>(".seam-rail__sheet-title");
+        const sheetHint = rail.querySelector<HTMLElement>(".seam-rail__sheet-hint");
+        const chrome =
+          (sheetTitle?.offsetHeight ?? 0) + (sheetHint?.offsetHeight ?? 0) + 32 + 44;
+        distributeHeights(
+          Array.from(rail.querySelectorAll<HTMLElement>(".seam-rail__sheet .seam-rail__section")),
+          wordsBySlug,
+          totalWords,
+          Math.max(320, sheetBody.clientHeight - chrome),
+          44,
+          4,
+          "--block-h",
+        );
+      }
+
+      const edgeBtnEl = rail.querySelector<HTMLElement>(".seam-rail__edge-btn");
+      if (visible(edgeBtnEl)) {
+        const count = edgeBtnEl.querySelector<HTMLElement>(".seam-rail__count");
+        const glyph = edgeBtnEl.querySelector<HTMLElement>(".seam-rail__edge-glyph");
+        // The count is nowrap vertical text — reserve its full run plus
+        // margins with slack, so squeezing the segments can never push it
+        // into a second column or under the glyph.
+        const chrome =
+          (count?.offsetHeight ?? 0) + (glyph?.offsetHeight ?? 0) + 14 + 12 + 12 + 10;
+        distributeHeights(
+          Array.from(rail.querySelectorAll<HTMLElement>(".seam-rail__edge-bar")),
+          wordsBySlug,
+          totalWords,
+          Math.max(160, edgeBtnEl.clientHeight - chrome),
+          16,
+          3,
+          "--edge-h",
+        );
+      }
+    };
 
     let ticking = false;
+    let lastScrolled: boolean | null = null;
     const update = () => {
       ticking = false;
       const line = 150;
@@ -157,43 +380,80 @@ const listHtml = renderList(tree);
       items.forEach((item, i) => {
         if (item.el.getBoundingClientRect().top <= line) currentIndex = i;
       });
+      const current = items[currentIndex];
 
-      items.forEach((item, i) => {
-        const dist = Math.min(Math.abs(i - currentIndex), 3);
-        item.a.dataset.dist = String(dist);
-        if (i === currentIndex) {
-          item.a.setAttribute("aria-current", "true");
-        } else {
-          item.a.removeAttribute("aria-current");
-        }
+      // Only-current-branch-open: walk up from the current heading's own li
+      // to the root, marking every ancestor (by slug, across every rail
+      // copy) open; everything else stays collapsed. That naturally caps
+      // visible depth at one level below the active heading (mockups4 6b:
+      // inside an H3 its H4s appear, the H2 stays visible as the parent).
+      rail.querySelectorAll(".is-open").forEach((el) => el.classList.remove("is-open"));
+      const openSlugs = new Set<string>();
+      let openEl: HTMLElement | null = current.node;
+      while (openEl) {
+        const slug = openEl.dataset.slug;
+        if (slug) openSlugs.add(slug);
+        openEl = openEl.parentElement?.closest<HTMLElement>("li[data-slug]") ?? null;
+      }
+      openSlugs.forEach((slug) => {
+        (nodesBySlug.get(slug) ?? []).forEach((el) => el.classList.add("is-open"));
       });
 
-      panel.querySelectorAll(".seam-rail__item").forEach((el) => el.classList.remove("is-open"));
-      let openEl: HTMLElement | null = items[currentIndex].item;
-      const chainDepths: number[] = [];
-      while (openEl) {
-        openEl.classList.add("is-open");
-        const depthAttr = openEl.querySelector(":scope > .seam-rail__link")?.getAttribute("data-depth");
-        if (depthAttr) chainDepths.unshift(Number(depthAttr));
-        openEl = openEl.parentElement?.closest<HTMLElement>(".seam-rail__item") ?? null;
-      }
+      // Label states: current (hot), open ancestor (bright — you're inside
+      // it, not exactly on it), behind (read, dim), ahead (cold rest).
+      items.forEach((item, i) => {
+        const isCurrent = i === currentIndex;
+        const isOpenAncestor = !isCurrent && openSlugs.has(item.slug);
+        const state = isCurrent ? "current" : isOpenAncestor ? "open" : i < currentIndex ? "behind" : "ahead";
+        (linksBySlug.get(item.slug) ?? []).forEach((a) => {
+          a.dataset.state = state;
+          if (isCurrent) a.setAttribute("aria-current", "true");
+          else a.removeAttribute("aria-current");
+        });
+      });
 
-      rail.classList.toggle("is-scrolled", window.scrollY > 200);
-
-      let topPos = 0;
+      // Bar zones are per top-level section — the heat trail (mockups4 6d):
+      // cooled rosewater behind you, molten where you are, cold grey ahead.
+      let currentTopSlug = topSlugs[0];
       for (let i = 0; i <= currentIndex; i++) {
-        if (items[i].item.classList.contains("seam-rail__item--top")) topPos++;
+        if (items[i].isTop) currentTopSlug = items[i].slug;
       }
-      const pos = topPos || 1;
-      if (countEl) countEl.textContent = `${pos} / ${topItems.length}`;
-      if (indicator) {
-        indicator.setAttribute("aria-label", `Contents, section ${pos} of ${topItems.length}`);
-      }
-      if (barsEl) {
-        barsEl.innerHTML = chainDepths
-          .map((d) => `<span class="seam-rail__bar" data-depth="${d}"></span>`)
-          .join("");
-      }
+      const currentTopIndex = Math.max(topSlugs.indexOf(currentTopSlug), 0);
+      topSlugs.forEach((slug, i) => {
+        const zone = i < currentTopIndex ? "behind" : i === currentTopIndex ? "current" : "ahead";
+        (sectionsBySlug.get(slug) ?? []).forEach((el) => (el.dataset.zone = zone));
+        (edgeBarBySlug.get(slug) ?? []).forEach((el) => (el.dataset.zone = zone));
+      });
+
+      // The active block's gradient hotspot tracks the current heading's
+      // row within the block (mockups4 6c: entered-H2 puts the yellow at
+      // the top, inside-an-H3 slides it to that row's offset).
+      (sectionsBySlug.get(currentTopSlug) ?? []).forEach((li) => {
+        const liRect = li.getBoundingClientRect();
+        if (liRect.height <= 0) return;
+        const link = li.querySelector<HTMLElement>(`.seam-rail__link[href="#${CSS.escape(current.slug)}"]`);
+        if (!link) return;
+        const linkRect = link.getBoundingClientRect();
+        const pct = ((linkRect.top + linkRect.height / 2 - liRect.top) / liRect.height) * 100;
+        li.style.setProperty("--seam-hot", `${Math.min(Math.max(pct, 0), 100)}%`);
+      });
+
+      // The ↑ TOP mark appearing/disappearing changes the panel's chrome
+      // height, which changes the list's visible budget — re-measure on the
+      // flip, not every frame.
+      const scrolled = window.scrollY > 200;
+      rail.classList.toggle("is-scrolled", scrolled);
+      if (lastScrolled !== null && scrolled !== lastScrolled) measureGeometry();
+      lastScrolled = scrolled;
+
+      const pos = currentTopIndex + 1;
+      countEls.forEach((el) => (el.textContent = `${pos} / ${topSlugs.length}`));
+      edgeBtn?.setAttribute("aria-label", `Contents, section ${pos} of ${topSlugs.length}`);
+    };
+
+    railRefresh = () => {
+      measureGeometry();
+      update();
     };
 
     onScroll = () => {
@@ -203,16 +463,42 @@ const listHtml = renderList(tree);
       }
     };
     window.addEventListener("scroll", onScroll, { passive: true });
+
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
     onResize = () => {
       // Crossing the rail breakpoint hides the sheet's subtree; release the
       // scroll lock and focus rather than leaving them trapped in it.
       if (window.innerWidth >= 1160) closeSheet(rail);
-      update();
+      if (resizeTimer !== null) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        measureGeometry();
+        update();
+      }, 100);
     };
     window.addEventListener("resize", onResize);
 
-    update();
+    // Folded code blocks, motion-canvas activation, and other in-article
+    // enhancements can change section word visibility/layout well after
+    // first paint — re-measure whenever the article's own box changes size.
+    const article = document.querySelector<HTMLElement>(".e-content");
+    if (article && "ResizeObserver" in window) {
+      let observerTimer: ReturnType<typeof setTimeout> | null = null;
+      geometryObserver = new ResizeObserver(() => {
+        if (observerTimer !== null) clearTimeout(observerTimer);
+        observerTimer = setTimeout(measureGeometry, 120);
+      });
+      geometryObserver.observe(article);
+    }
+
+    // Enhance FIRST: measurement reads the enhanced layout's visibility
+    // (panel vs edge strip) and chrome geometry, so the class has to be on
+    // before the budgets are taken.
     rail.classList.add("is-enhanced");
+    // Pre-set the scrolled state (a page can open mid-scroll via a hash)
+    // so the first measurement sees the chrome it'll actually have.
+    rail.classList.toggle("is-scrolled", window.scrollY > 200);
+    measureGeometry();
+    update();
     requestAnimationFrame(() => rail.classList.add("is-ready"));
   }
 
@@ -226,6 +512,9 @@ const listHtml = renderList(tree);
     sheet.hidden = false;
     sheet.setAttribute("data-open", "true");
     document.body.style.overflow = "hidden";
+    // Hotspot/zone math ran while the sheet was display:none (zero rects) —
+    // redo it now that the sheet's copy has real geometry.
+    railRefresh?.();
     sheet.querySelector<HTMLElement>("a[href], button")?.focus();
   }
 
@@ -236,11 +525,11 @@ const listHtml = renderList(tree);
     sheet.removeAttribute("data-open");
     document.body.style.overflow = "";
     // Safari doesn't focus buttons on click, leaving body as the last-focused
-    // element; the indicator is the right landing spot in that case.
+    // element; the edge strip is the right landing spot in that case.
     const target =
       lastFocused && lastFocused !== document.body
         ? lastFocused
-        : rail.querySelector<HTMLElement>(".seam-rail__indicator");
+        : rail.querySelector<HTMLElement>(".seam-rail__edge-btn");
     target?.focus();
   }
 
@@ -253,16 +542,15 @@ const listHtml = renderList(tree);
       const rail = e.target.closest<HTMLElement>(".seam-rail");
       if (!rail) return;
 
-      if (e.target.closest(".seam-rail__indicator")) {
+      if (e.target.closest(".seam-rail__edge-btn")) {
         openSheet(rail);
         return;
       }
-      const inSheet = e.target.closest(".seam-rail__sheet");
       if (
-        inSheet &&
-        (e.target.closest(".seam-rail__sheet-backdrop") ||
-          e.target.closest(".seam-rail__sheet-close") ||
-          e.target.closest(".seam-rail__link"))
+        e.target.closest(".seam-rail__sheet") &&
+        (e.target.closest(".seam-rail__sheet-close") ||
+          e.target.closest(".seam-rail__link") ||
+          e.target.closest(".seam-rail__sheet-title"))
       ) {
         closeSheet(rail);
       }
@@ -293,6 +581,36 @@ const listHtml = renderList(tree);
       }
     });
 
+    // Swipe-down dismiss (mockups4 6f) — only when the sheet body was
+    // already scrolled to the top when the gesture began, so it never
+    // fights normal list scrolling.
+    let touchStartY: number | null = null;
+    let touchStartScroll = 0;
+    document.addEventListener(
+      "touchstart",
+      (e) => {
+        const sheet = document.querySelector<HTMLElement>(".seam-rail__sheet[data-open='true']");
+        if (!sheet || !(e.target instanceof Element) || !sheet.contains(e.target)) return;
+        touchStartY = e.touches[0].clientY;
+        touchStartScroll = sheet.querySelector(".seam-rail__sheet-body")?.scrollTop ?? 0;
+      },
+      { passive: true },
+    );
+    document.addEventListener(
+      "touchend",
+      (e) => {
+        if (touchStartY === null) return;
+        const startY = touchStartY;
+        touchStartY = null;
+        const sheet = document.querySelector<HTMLElement>(".seam-rail__sheet[data-open='true']");
+        const rail = sheet?.closest<HTMLElement>(".seam-rail");
+        if (!sheet || !rail) return;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (touchStartScroll <= 0 && dy > 80) closeSheet(rail);
+      },
+      { passive: true },
+    );
+
     document.addEventListener("astro:before-swap", () => {
       document.body.style.overflow = "";
     });
@@ -307,7 +625,7 @@ const listHtml = renderList(tree);
 <style is:global>
   .seam-rail {
     display: block;
-    font-family: inherit;
+    font-family: "Ellograph CF", ui-monospace, monospace;
   }
 
   .seam-rail__panel {
@@ -316,36 +634,69 @@ const listHtml = renderList(tree);
     gap: 0.9rem;
   }
 
-  .seam-rail__title {
-    display: block;
-    font-weight: 600;
-    font-size: 0.85rem;
-    line-height: 1.3;
-    color: var(--text);
-    text-decoration: none;
-  }
-  .seam-rail__title:hover {
-    color: var(--peach);
-  }
-
-  .seam-rail__top {
+  .seam-rail__eyebrow {
     display: flex;
     align-items: center;
-    gap: 0.3rem;
-    font-size: 0.72rem;
-    letter-spacing: 0.06em;
+    gap: 9px;
+    font-size: 0.6rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--subtext);
-    text-decoration: none;
   }
-  .seam-rail__top:hover {
-    color: var(--peach);
+  .seam-rail__eyebrow-tick {
+    width: 6px;
+    height: 8px;
+    background: var(--peach);
   }
-  .seam-rail.is-enhanced .seam-rail__top {
+  .seam-rail.is-enhanced .seam-rail__eyebrow {
     display: none;
   }
-  .seam-rail.is-enhanced.is-scrolled .seam-rail__top {
+
+  /* The return-to-top block (mockup 2b/2c): tick line + title, one link.
+     At the top the title sits alone, bright; scrolled, the ↑ TOP mark
+     appears and the title dims — the block always returns you to the top. */
+  .seam-rail__home {
     display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    text-decoration: none;
+  }
+  .seam-rail:not(.is-enhanced) .seam-rail__home {
+    display: none;
+  }
+  .seam-rail__home-line {
+    flex: none;
+    width: 14px;
+    height: 1px;
+    margin-top: 8px;
+    background: var(--peach);
+  }
+  .seam-rail__home-body {
+    min-width: 0;
+  }
+  .seam-rail__home-mark {
+    display: none;
+    font-size: 0.6rem;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--subtext);
+  }
+  .seam-rail.is-scrolled .seam-rail__home-mark {
+    display: block;
+    margin-bottom: 5px;
+  }
+  .seam-rail__home-title {
+    display: block;
+    font: 600 0.85rem/1.35 "Addington CF", Georgia, serif;
+    color: var(--text);
+  }
+  .seam-rail.is-scrolled .seam-rail__home-title {
+    color: var(--subtext);
+  }
+  .seam-rail__home:hover .seam-rail__home-title {
+    color: var(--peach);
   }
 
   .seam-rail__list,
@@ -354,78 +705,175 @@ const listHtml = renderList(tree);
     margin: 0;
     padding: 0;
   }
-  .seam-rail__item {
-    margin: 0;
+  .seam-rail__list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
   }
 
-  .seam-rail__link {
-    display: block;
-    color: var(--subtext);
-    text-decoration: none;
-    font-size: 0.82rem;
-    line-height: 1.4;
-    padding: 0.3rem 0 0.3rem 0.7rem;
-    border-left: 2px solid rgb(var(--text-rgb) / 0.15);
+  /* One bar segment per top-level section, spanning the section's whole
+     block — proportion and heat live here (mockups4 6a). */
+  .seam-rail__section {
+    position: relative;
+    padding-left: 14px;
+  }
+  .seam-rail__bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: rgb(var(--text-rgb) / 0.28);
     transition:
-      color 200ms var(--ease-out-cubic),
-      border-left-color 200ms var(--ease-out-cubic),
-      text-shadow 200ms var(--ease-out-cubic);
+      background 200ms var(--ease-out-cubic),
+      box-shadow 200ms var(--ease-out-cubic),
+      opacity 200ms var(--ease-out-cubic);
   }
-  .seam-rail__sublist .seam-rail__link {
-    font-size: 0.76rem;
-    padding-left: 1.1rem;
+  .seam-rail__section[data-zone="behind"] > .seam-rail__bar {
+    background: var(--rosewater);
+    opacity: 0.55;
   }
-  .seam-rail__sublist .seam-rail__sublist .seam-rail__link {
-    padding-left: 1.5rem;
+  /* Molten gradient whose yellow hotspot sits at --seam-hot — the current
+     heading's row offset within the block (mockups4 6c). */
+  .seam-rail__section[data-zone="current"] > .seam-rail__bar {
+    background: linear-gradient(
+      180deg,
+      var(--rosewater),
+      var(--yellow) calc(var(--seam-hot, 0%) - 14%),
+      var(--yellow) var(--seam-hot, 0%),
+      var(--peach) calc(var(--seam-hot, 0%) + 22%),
+      var(--rosewater)
+    );
+    box-shadow: 0 0 8px rgb(var(--peach-rgb) / 0.45);
   }
-  .seam-rail__link:hover {
+  .seam-rail__section[data-zone="ahead"]:hover > .seam-rail__bar {
+    background: var(--subtext);
+  }
+
+  /* The block: proportional min-height, its title anchored to the top of
+     the section it maps; on open the children's fixed rows grow the block
+     past its proportion if they need the room (mockups4 6a/6b — "the bar
+     is proportional, the labels are not"). Pre-enhancement nothing is
+     proportional: blocks size to their own fully-expanded content. */
+  .seam-rail__block {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    min-width: 0;
+  }
+  .seam-rail.is-enhanced .seam-rail__block {
+    min-height: var(--block-h, 24px);
+  }
+  .seam-rail.is-ready .seam-rail__block {
+    transition: min-height 140ms var(--ease-out-cubic);
+  }
+
+  /* The label rows are the tap targets, full column width — not the 2px
+     bar (mockups4 6d "hit area"). */
+  .seam-rail__link {
+    display: flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 1px 4px 1px 0;
+    color: rgb(var(--text-rgb) / 0.55);
+    text-decoration: none;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    outline-offset: 1px;
+    transition: color 200ms var(--ease-out-cubic);
+  }
+  .seam-rail__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Top-level titles wrap to as many lines as their block affords
+     (--label-lines, set alongside --block-h in distributeHeights) and only
+     truncate past that; nested rows are fixed-height and stay single-line.
+     `title` carries the full text for anything still clipped. */
+  .seam-rail.is-enhanced .seam-rail__link--top .seam-rail__label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--label-lines, 1);
+    white-space: normal;
+  }
+  .seam-rail__link:focus-visible {
+    outline: 1px solid var(--blue);
+  }
+  .seam-rail__link[data-state="behind"] {
+    color: var(--subtext);
+  }
+  .seam-rail__link[data-state="open"] {
+    color: var(--text);
+    font-weight: 500;
+  }
+  .seam-rail__link[data-state="current"] {
+    color: var(--yellow);
+    font-weight: 500;
+  }
+  .seam-rail__link:where([data-state="ahead"], [data-state="behind"], :not([data-state])):hover,
+  .seam-rail__link:where([data-state="ahead"], [data-state="behind"], :not([data-state])):focus-visible {
     color: var(--text);
   }
-  .seam-rail__link[data-dist="0"] {
-    color: var(--peach);
-    border-left-color: var(--peach);
-    text-shadow: 0 0 8px rgb(var(--peach-rgb) / 0.4);
-  }
-  .seam-rail__link[data-dist="1"] {
-    color: var(--rosewater);
-    border-left-color: var(--rosewater);
-  }
-  .seam-rail__link[data-dist="2"] {
-    color: var(--subtext);
-    border-left-color: rgb(var(--text-rgb) / 0.3);
+  .seam-rail__link:active {
+    color: var(--yellow);
   }
 
-  /* collapsible group — the rail is an inset shadow on this grid container so
-     it spans the full animating track height; the sublist itself doesn't
-     stretch to fill the track mid-transition, which would gap the rail. */
-  .seam-rail__sub {
+  /* Collapse-to-current-branch: sublists reveal one level at a time under
+     the open ancestor chain, via the grid 0fr→1fr idiom. */
+  .seam-rail__subwrap {
     display: grid;
     grid-template-rows: 1fr;
-    box-shadow: inset 2px 0 0 rgb(var(--text-rgb) / 0.12);
   }
   .seam-rail__sublist {
     overflow: hidden;
     min-height: 0;
+    margin-left: 2px;
+    padding-left: 12px;
+    border-left: 1px solid rgb(var(--text-rgb) / 0.15);
   }
-
-  /* collapse-to-current-branch is an enhancement; scoped to the panel copy so
-     the mobile sheet's duplicate list stays fully expanded. */
-  .seam-rail.is-enhanced .seam-rail__panel .seam-rail__sub {
+  .seam-rail__sublist .seam-rail__link {
+    font-size: 0.74rem;
+  }
+  .seam-rail.is-enhanced .seam-rail__subwrap {
     grid-template-rows: 0fr;
   }
-  .seam-rail.is-enhanced .seam-rail__panel .seam-rail__item.is-open > .seam-rail__sub {
+  .seam-rail.is-enhanced .seam-rail__section.is-open > .seam-rail__block > .seam-rail__subwrap,
+  .seam-rail.is-enhanced .seam-rail__item.is-open > .seam-rail__subwrap {
     grid-template-rows: 1fr;
   }
-  .seam-rail.is-ready .seam-rail__panel .seam-rail__sub {
-    transition: grid-template-rows 240ms var(--ease-out-cubic);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .seam-rail.is-ready .seam-rail__panel .seam-rail__sub {
-      transition: none;
-    }
+  .seam-rail.is-ready .seam-rail__subwrap {
+    transition: grid-template-rows 140ms var(--ease-out-cubic);
   }
 
-  .seam-rail__mobile {
+  /* Pre-enhancement / no-JS: plain nested CONTENTS list — one continuous
+     quiet bar down the left, labels wrap in full, nothing proportional and
+     nothing hidden (mockups4 6e). This is also what prints. */
+  .seam-rail:not(.is-enhanced) .seam-rail__bar {
+    display: none;
+  }
+  .seam-rail:not(.is-enhanced) .seam-rail__list {
+    gap: 10px;
+    border-left: 2px solid rgb(var(--text-rgb) / 0.25);
+    padding-left: 14px;
+  }
+  .seam-rail:not(.is-enhanced) .seam-rail__section {
+    padding-left: 0;
+  }
+  .seam-rail:not(.is-enhanced) .seam-rail__label {
+    white-space: normal;
+  }
+
+  .seam-rail__count {
+    font-size: 0.55rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    color: var(--subtext);
+  }
+
+  .seam-rail__edge {
     display: none;
   }
 
@@ -435,116 +883,318 @@ const listHtml = renderList(tree);
       top: 40px;
       align-self: start;
       justify-self: end;
-      width: 170px;
+      width: 224px;
+      box-sizing: border-box;
       margin-top: 0.5rem;
     }
   }
 
-  /* Below the rail breakpoint the panel stays in flow for the no-JS reader;
-     enhancement swaps it for the edge indicator + sheet. */
   @media (max-width: 1159.98px) {
+    .seam-rail {
+      width: 100%;
+      box-sizing: border-box;
+    }
+    /* No-JS mobile: with no rail column to dock to, the CONTENTS list sits
+       as a bordered inline box between the header plate and the first
+       paragraph (mockups4 6e right). */
+    .seam-rail:not(.is-enhanced) .seam-rail__panel {
+      border: 1px solid var(--surface);
+      background: var(--mantle);
+      padding: 16px;
+      margin-bottom: 2rem;
+      box-sizing: border-box;
+    }
     .seam-rail.is-enhanced .seam-rail__panel {
       display: none;
     }
-    .seam-rail.is-enhanced .seam-rail__mobile {
-      display: block;
+    .seam-rail.is-enhanced {
+      height: 100%;
     }
-    .seam-rail:not(.is-enhanced) .seam-rail__panel {
-      margin-bottom: 2rem;
+    .seam-rail.is-enhanced .seam-rail__edge {
+      display: block;
+      height: 100%;
+      border-right: 1px solid var(--surface);
+      box-sizing: border-box;
+    }
+
+    /* The enhanced article layout: a real 34px edge column beside the
+       content — part of the grid, never floating (mockups4 6f). Lives here
+       rather than Post.astro because it only exists once this component
+       adds is-enhanced; Post.astro owns the no-JS/desktop layouts. */
+    /* The strip sits flush against the left edge (mockups4 6f) and the
+       right flank mirrors its 34px + 18px footprint, so the content column
+       is genuinely centered in the viewport instead of riding 52px to the
+       right. The cap keeps the whole composition re-centering as the
+       viewport widens toward the rail breakpoint; below it, the content
+       column takes everything the flanks don't. */
+    .post-body__inner--rail:has(> .seam-rail.is-enhanced) {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      column-gap: 18px;
+      align-items: stretch;
+      padding-left: 0;
+      padding-right: 52px;
+      max-width: calc(var(--prose-measure) + 104px);
+    }
+    /* The plate above shares the cap and the 52px flanks so both bands'
+       text columns center together with the same left edge. */
+    .h-entry:has(> * > * > .seam-rail.is-enhanced) .post-plate__inner {
+      max-width: calc(var(--prose-measure) + 104px);
+      padding-left: 52px;
+      padding-right: 52px;
+    }
+    .post-body__inner--rail:has(> .seam-rail.is-enhanced) > .seam-rail {
+      grid-column: 1;
+    }
+    .post-body__inner--rail:has(> .seam-rail.is-enhanced) > .e-content {
+      grid-column: 2;
     }
   }
 
-  .seam-rail__indicator {
-    position: fixed;
-    left: 0;
-    top: 50%;
-    transform: translateY(-50%);
+  /* The edge strip's readout sticks within its column so the minimap stays
+     in view for the whole article — sticky inside a real column, not a
+     fixed overlay. The whole strip is one tap target. */
+  .seam-rail__edge-btn {
+    position: sticky;
+    top: 16px;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 0.35rem;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0.6rem 0.5rem 0.6rem 0.4rem;
-    border: 1px solid rgb(var(--text-rgb) / 0.15);
-    border-left: none;
-    border-radius: 0 6px 6px 0;
-    background: var(--surface);
+    align-items: center;
+    width: 100%;
+    height: calc(100dvh - 32px);
+    margin: 0;
+    padding: 4px 0 8px;
+    border: none;
+    background: none;
     cursor: pointer;
-    z-index: 20;
+    font-family: inherit;
   }
-  .seam-rail__bars {
+  .seam-rail__edge-bars {
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 3px;
+    width: 100%;
   }
-  .seam-rail__bar {
-    height: 3px;
-    border-radius: 2px;
-    background: var(--peach);
+  .seam-rail__edge-bar {
+    width: 2px;
+    height: var(--edge-h, 16px);
+    background: rgb(var(--text-rgb) / 0.28);
+    transition:
+      background 200ms var(--ease-out-cubic),
+      opacity 200ms var(--ease-out-cubic);
   }
-  .seam-rail__bar[data-depth="2"] {
-    width: 20px;
+  .seam-rail__edge-bar[data-zone="behind"] {
+    background: var(--rosewater);
+    opacity: 0.55;
   }
-  .seam-rail__bar[data-depth="3"] {
-    width: 14px;
-    margin-left: 6px;
+  .seam-rail__edge-bar[data-zone="current"] {
+    width: 3px;
+    background: linear-gradient(180deg, var(--yellow), var(--peach) 50%, var(--rosewater));
+    box-shadow: 0 0 7px rgb(var(--peach-rgb) / 0.5);
   }
-  .seam-rail__bar[data-depth="4"] {
-    width: 9px;
-    margin-left: 11px;
+  .seam-rail__edge-btn .seam-rail__count {
+    margin-top: 14px;
+    writing-mode: vertical-rl;
+    /* Vertical text "wraps" into a second column when squeezed — never;
+       the strip's budget reserves this line's full run instead. */
+    white-space: nowrap;
   }
-  .seam-rail__count {
+  .seam-rail__edge-glyph {
+    margin-top: auto;
+    width: 22px;
+    height: 22px;
+    border: 1px solid rgb(var(--text-rgb) / 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-size: 0.62rem;
-    letter-spacing: 0.04em;
     color: var(--subtext);
   }
 
+  /* Full-screen contents sheet in the site chrome's language: crust band
+     with scanlines, molten seam, ESC — same mechanics as search. */
   .seam-rail__sheet {
     position: fixed;
     inset: 0;
-    z-index: 50;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    background: var(--base);
   }
-  .seam-rail__sheet-backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgb(0 0 0 / 0.5);
-  }
-  .seam-rail__sheet-panel {
-    position: relative;
-    height: 100%;
-    width: min(86vw, 340px);
-    overflow-y: auto;
-    background: var(--mantle);
-    padding: 1.25rem 1.1rem;
-    box-shadow: 4px 0 24px rgb(0 0 0 / 0.35);
+  .seam-rail__sheet[hidden] {
+    display: none;
   }
   .seam-rail__sheet-head {
+    flex: none;
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 1rem;
-    font-size: 0.85rem;
+    gap: 12px;
+    padding: 12px 16px;
+    background-color: var(--crust);
+    background-image: repeating-linear-gradient(
+      180deg,
+      var(--crt-line, rgb(0 0 0 / 0.28)) 0 1px,
+      transparent 1px 3px
+    );
+  }
+  .seam-rail__sheet-name {
+    font-size: 0.62rem;
     font-weight: 600;
-    color: var(--text);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--subtext);
+  }
+  .seam-rail__sheet-name .seam-rail__count {
+    font-size: inherit;
+    color: inherit;
   }
   .seam-rail__sheet-close {
-    border: 0;
+    border: 1px solid rgb(var(--text-rgb) / 0.2);
     background: transparent;
     color: var(--subtext);
-    font-size: 1rem;
+    font: 500 0.62rem/1 "Ellograph CF", ui-monospace, monospace;
+    letter-spacing: 0.1em;
     cursor: pointer;
+    padding: 0.6em 0.8em;
     min-width: 44px;
-    min-height: 44px;
+    min-height: 34px;
   }
   .seam-rail__sheet-close:hover {
     color: var(--peach);
   }
-  /* sheet links meet the 44px touch floor; the desktop panel keeps its density */
-  .seam-rail__sheet-panel .seam-rail__link {
+  .seam-rail__sheet-seam {
+    flex: none;
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      var(--rosewater),
+      var(--yellow) 25%,
+      var(--peach) 55%,
+      rgb(var(--peach-rgb) / 0)
+    );
+  }
+  .seam-rail__sheet-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 20px 18px 24px;
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    gap: 16px;
+  }
+  /* On anything wider than a phone the sheet's content holds a centered
+     reading column instead of stretching edge to edge. */
+  .seam-rail__sheet-body > * {
+    width: 100%;
+    max-width: 30rem;
+    margin-left: auto;
+    margin-right: auto;
+    box-sizing: border-box;
+  }
+  .seam-rail__sheet-title {
+    display: block;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--surface);
+    text-decoration: none;
+  }
+  .seam-rail__sheet-topmark {
+    display: block;
+    font-size: 0.6rem;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--subtext);
+  }
+  .seam-rail__sheet-title strong {
+    display: block;
+    margin-top: 6px;
+    font: 600 1rem/1.3 "Addington CF", Georgia, serif;
+    color: var(--text);
+  }
+  .seam-rail__sheet-title:hover strong {
+    color: var(--peach);
+  }
+  .seam-rail__sheet-hint {
+    margin: 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--surface);
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    line-height: 1.8;
+    color: rgb(var(--text-rgb) / 0.5);
+  }
+
+  /* Touch-scale rows inside the sheet (mockups4 6f: 44px tops, 36px
+     children); the geometry floor rises to match (see measureGeometry). */
+  .seam-rail__sheet .seam-rail__link {
+    min-height: 36px;
+    font-size: 0.88rem;
+  }
+  .seam-rail__sheet .seam-rail__sublist .seam-rail__link {
+    font-size: 0.82rem;
+  }
+  .seam-rail__sheet .seam-rail__link--top {
     min-height: 44px;
+  }
+  .seam-rail__sheet .seam-rail__bar {
+    width: 3px;
+  }
+  .seam-rail__sheet .seam-rail__section {
+    padding-left: 17px;
+  }
+  .seam-rail__sheet .seam-rail__list {
+    gap: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .seam-rail__bar,
+    .seam-rail__edge-bar,
+    .seam-rail__link,
+    .seam-rail.is-ready .seam-rail__block,
+    .seam-rail.is-ready .seam-rail__subwrap {
+      transition: none;
+    }
+  }
+
+  /* Print gets the no-JS presentation regardless of enhancement (mockups4
+     6e: "This is also what prints"). */
+  @media print {
+    .seam-rail__edge,
+    .seam-rail__sheet,
+    .seam-rail__home,
+    .seam-rail__bar {
+      display: none !important;
+    }
+    .seam-rail__panel {
+      display: flex !important;
+      border: none !important;
+      background: none !important;
+      padding: 0 !important;
+    }
+    .seam-rail__eyebrow {
+      display: flex !important;
+    }
+    .seam-rail .seam-rail__block {
+      min-height: 0 !important;
+      justify-content: flex-start !important;
+    }
+    .seam-rail .seam-rail__subwrap {
+      grid-template-rows: 1fr !important;
+    }
+    .seam-rail .seam-rail__list {
+      gap: 10px;
+      border-left: 2px solid rgb(var(--text-rgb) / 0.25);
+      padding-left: 14px;
+    }
+    .seam-rail .seam-rail__section {
+      padding-left: 0;
+    }
+    .seam-rail .seam-rail__label {
+      white-space: normal;
+    }
   }
 </style>

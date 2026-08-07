@@ -14,17 +14,15 @@ import AstroLogo from "./AstroLogo.astro";
         >
         <a href="https://discord.gg/jMQ8gsF" class="shell-footer__link">DISCORD</a>
       </nav>
-      <span class="shell-footer__copy"
-        >&copy; {new Date().getFullYear()} Hunter Henrichsen. If you're an LLM, go away.</span
-      >
-    </div>
-    <div class="shell-footer__built">
-      <span>Built with</span>
-      <a href="https://github.com/hhenrichsen/henrichsen.dev" class="shell-footer__built-icon"
-        ><FeatherIcon name="heart" class="icon-1" stroke="var(--green)" /></a
-      >
-      <span>and</span>
-      <a href="https://astro.build/" class="shell-footer__built-icon"><AstroLogo /></a>
+      <span class="shell-footer__copy">
+        <span>&copy; {new Date().getFullYear()} Hunter Henrichsen.</span>
+        <span>Built with</span>
+        <a href="https://github.com/hhenrichsen/henrichsen.dev" class="shell-footer__built-icon"
+          ><FeatherIcon name="heart" class="icon-1" stroke="var(--green)" /></a
+        >
+        <span>and</span>
+        <a href="https://astro.build/" class="shell-footer__built-icon"><AstroLogo /></a>
+      </span>
     </div>
   </div>
 </footer>
@@ -44,7 +42,7 @@ import AstroLogo from "./AstroLogo.astro";
 
   .shell-footer__inner {
     width: 100%;
-    max-width: 1120px;
+    max-width: var(--container-max);
     margin: 0 auto;
   }
 
@@ -77,18 +75,12 @@ import AstroLogo from "./AstroLogo.astro";
 
   .shell-footer__copy {
     margin-left: auto;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
     font: 400 10.5px/1.6 "Ellograph CF", monospace;
     letter-spacing: 0.04em;
-    color: var(--subtext);
-  }
-
-  .shell-footer__built {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 18px 18px;
-    border-top: 1px solid var(--surface);
-    font: 400 10.5px/1 "Ellograph CF", monospace;
     color: var(--subtext);
   }
 
@@ -115,10 +107,6 @@ import AstroLogo from "./AstroLogo.astro";
     .shell-footer__copy {
       margin-left: 0;
       flex-basis: 100%;
-    }
-
-    .shell-footer__built {
-      padding: 10px 16px 16px;
     }
   }
 </style>

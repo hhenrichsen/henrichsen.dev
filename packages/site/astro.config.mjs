@@ -31,6 +31,7 @@ export default defineConfig({
   // with `configFile: false`, so vite.* config in this file never reaches it).
   server: {
     headers: { "Access-Control-Allow-Origin": "*" },
+    allowedHosts: ["oni"],
   },
   vite: {
     plugins: [viteMotionCanvasPlugin()],
@@ -98,11 +99,14 @@ export default defineConfig({
       [
         rehypeAutolinkHeadings,
         {
-          behavior: "append",
-          content: {
+          behavior: "prepend",
+          // One "#" per heading level (Worldsmythe's leading-## treatment):
+          // ## for h2, ### for h3, and so on.
+          /** @param {import('hast').Element} heading */
+          content: (heading) => ({
             type: "text",
-            value: "#",
-          },
+            value: "#".repeat(Number(heading.tagName.slice(1)) || 1),
+          }),
           properties: {
             className: "heading-anchor",
           },

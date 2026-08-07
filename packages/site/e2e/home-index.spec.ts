@@ -115,7 +115,10 @@ test.describe("footer — full-bleed band", () => {
       footer.locator('a[href="https://github.com/hhenrichsen"]'),
     ).toHaveAttribute("rel", "me");
     await expect(footer.locator('a[href*="linkedin.com"]')).toHaveAttribute("rel", "me");
-    await expect(footer.getByText("If you're an LLM, go away.")).toHaveCount(1);
+    // The built-with credit reads as a sentence after the copyright, in the
+    // same line — not a separate row.
+    await expect(footer.locator(".shell-footer__copy")).toContainText("Built with");
+    await expect(footer.locator(".shell-footer__built")).toHaveCount(0);
   });
 });
 

@@ -17,6 +17,17 @@
   --text-rgb: var(--ctp-mocha-text-rgb);
 
   --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1);
+  /* Article headings' text family — the single knob for flipping prose
+     headings from serif to mono; the leading #-prefix anchor stays mono
+     (Ellograph CF) regardless of this var. */
+  --prose-heading-font: "Addington CF", Georgia, serif;
+  /* Shared container cap for header/footer band content and home/index
+     pages (BaseLayout's .shell, Header's __inner, Footer's __inner) — the
+     mocks' 1120px is a floor, not a ceiling: on wide viewports these
+     center within this wider column instead of running edge to edge or
+     stopping dead at 1120. Post articles use their own narrower measure
+     (Post.astro's --article-max), not this var. */
+  --container-max: 1320px;
   /* Theme-chrome scanline tint (header/footer bands). Code frames keep their
      own pinned-dark scanlines and don't read this. */
   --crt-line: rgb(0 0 0 / 0.28);
@@ -272,13 +283,38 @@ tr {
   border-bottom: 1px solid var(--text);
 }
 
+/* Leading "#"-per-level heading prefix (Worldsmythe's treatment), plus a
+   fading rule that closes out the heading row (mockup 2b) — scoped to
+   headings that actually got the autolink anchor via :has(), so it never
+   touches unrelated headings elsewhere (door titles, index headers) that
+   don't run through rehype-autolink-headings. */
+:where(h1, h2, h3, h4, h5, h6):has(> .heading-anchor) {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  font-family: var(--prose-heading-font);
+}
+
+:where(h1, h2, h3, h4, h5, h6):has(> .heading-anchor)::after {
+  content: "";
+  flex: 1 1 auto;
+  align-self: center;
+  height: 1px;
+  margin-left: 0.4em;
+  background: linear-gradient(90deg, rgb(var(--peach-rgb) / 0.45), transparent);
+}
+
 .heading-anchor {
-  margin-left: 0.5rem;
+  flex: none;
+  font-family: "Ellograph CF", monospace;
+  font-weight: 600;
+  font-size: 0.7em;
+  letter-spacing: 0.04em;
   color: rgb(var(--text-rgb) / 0.5);
 }
 
 .heading-anchor:hover {
-  color: rgb(var(--text-rgb) / 1);
+  color: var(--peach);
 }
 
 .motion-canvas-container {
@@ -1480,7 +1516,7 @@ html,
 .code-result__output pre,
 .cm-scroller,
 .fiddle-drawer__body,
-.seam-rail__sheet-panel,
+.seam-rail__sheet-body,
 .search-overlay__results {
   scrollbar-width: thin;
   scrollbar-color: var(--frame-line, var(--surface)) transparent;
@@ -1492,7 +1528,7 @@ html::-webkit-scrollbar,
 .code-result__output pre::-webkit-scrollbar,
 .cm-scroller::-webkit-scrollbar,
 .fiddle-drawer__body::-webkit-scrollbar,
-.seam-rail__sheet-panel::-webkit-scrollbar,
+.seam-rail__sheet-body::-webkit-scrollbar,
 .search-overlay__results::-webkit-scrollbar {
   height: 10px;
   width: 10px;
@@ -1504,7 +1540,7 @@ html::-webkit-scrollbar-thumb,
 .code-result__output pre::-webkit-scrollbar-thumb,
 .cm-scroller::-webkit-scrollbar-thumb,
 .fiddle-drawer__body::-webkit-scrollbar-thumb,
-.seam-rail__sheet-panel::-webkit-scrollbar-thumb,
+.seam-rail__sheet-body::-webkit-scrollbar-thumb,
 .search-overlay__results::-webkit-scrollbar-thumb {
   background: var(--frame-line, var(--surface));
   border: 3px solid var(--crust);
@@ -1516,7 +1552,7 @@ html::-webkit-scrollbar-thumb:hover,
 .code-result__output pre::-webkit-scrollbar-thumb:hover,
 .cm-scroller::-webkit-scrollbar-thumb:hover,
 .fiddle-drawer__body::-webkit-scrollbar-thumb:hover,
-.seam-rail__sheet-panel::-webkit-scrollbar-thumb:hover,
+.seam-rail__sheet-body::-webkit-scrollbar-thumb:hover,
 .search-overlay__results::-webkit-scrollbar-thumb:hover {
   background: var(--frame-mut, var(--subtext));
 }
@@ -1527,7 +1563,7 @@ html::-webkit-scrollbar-track,
 .code-result__output pre::-webkit-scrollbar-track,
 .cm-scroller::-webkit-scrollbar-track,
 .fiddle-drawer__body::-webkit-scrollbar-track,
-.seam-rail__sheet-panel::-webkit-scrollbar-track,
+.seam-rail__sheet-body::-webkit-scrollbar-track,
 .search-overlay__results::-webkit-scrollbar-track {
   background: transparent;
 }

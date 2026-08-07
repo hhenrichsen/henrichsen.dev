@@ -196,11 +196,16 @@ const archivedCourses = lectureCourses.filter((course) => !course.active);
       <ul class="door__list door__list--fill">
         {snippetPosts.slice(0, SNIPPETS_LINE_CAP).map((post) => (
           <li>
-            <a class="door__entry" href={canonicalPath(post)}>
-              <span class="door__entry-meta" transition:name={`meta-${post.collection}-${post.id}`}>
+            {/* Snippets have no standalone-page listing link anymore — the
+                stream at /snippets renders every entry's full content
+                inline, anchored by id, so this jumps straight there instead
+                of to the (still-live, still-canonical-for-search) standalone
+                page. */}
+            <a class="door__entry" href={`/snippets#${post.id}`}>
+              <span class="door__entry-meta">
                 {formatDotDate(post.data.date)}
               </span>
-              <span class="door__entry-title" transition:name={`title-${post.collection}-${post.id}`}>
+              <span class="door__entry-title">
                 {displayTitle(post.data, post.id)}
               </span>
             </a>
@@ -569,7 +574,7 @@ const archivedCourses = lectureCourses.filter((course) => !course.active);
       grid-template-columns: 1fr;
     }
     .door {
-      padding: 16px 0 16px 14px;
+      padding: 16px 14px;
     }
   }
 </style>

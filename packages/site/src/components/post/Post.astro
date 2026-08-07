@@ -29,6 +29,7 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
   canonicalPath={canonicalPath(post)}
   ogImageUrl={ogImageUrl}
   command={`cat ${collectionIndexPath(post.collection).slice(1)}/${post.id}.md`}
+  wide
 >
   <article id="top" class="h-entry" data-pagefind-body>
     {/* Full-width header plate (mockup 5a–5c): everything above the body —
@@ -36,64 +37,66 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
         hero — lives here. Unset fields simply aren't rendered; the plate
         never reserves space for them (5b). */}
     <div class="post-plate">
-      {/* data-pagefind-ignore excludes this chrome row from the searchable
-          body while still processing descendant filters; the meta row
-          doubles as the h-entry's category/heat readout. */}
-      <div
-        class="details"
-        data-pagefind-ignore
-        transition:name={`meta-${post.collection}-${post.id}`}
-      >
-        <a
-          href={collectionIndexPath(post.collection)}
-          class="post-plate__type"
-          style={`color: var(--${typeColorVar})`}
+      <div class="post-plate__inner">
+        {/* data-pagefind-ignore excludes this chrome row from the searchable
+            body while still processing descendant filters; the meta row
+            doubles as the h-entry's category/heat readout. */}
+        <div
+          class="details"
+          data-pagefind-ignore
+          transition:name={`meta-${post.collection}-${post.id}`}
         >
-          {frontmatter.type}
-        </a>
-        <span class="separator">⋄</span>
-        <span class="date">posted <Date date={frontmatter.date} /></span>
-        {frontmatter.updated && (
-          <>
-            <span class="separator">⋄</span>
-            <span class="updated">last updated <Date date={frontmatter.updated} /></span>
-          </>
+          <a
+            href={collectionIndexPath(post.collection)}
+            class="post-plate__type"
+            style={`color: var(--${typeColorVar})`}
+          >
+            {frontmatter.type}
+          </a>
+          <span class="separator">⋄</span>
+          <span class="date">posted <Date date={frontmatter.date} /></span>
+          {frontmatter.updated && (
+            <>
+              <span class="separator">⋄</span>
+              <span class="updated">last updated <Date date={frontmatter.updated} /></span>
+            </>
+          )}
+          {readingTime && (
+            <>
+              <span class="separator">⋄</span>
+              <span class="reading-time">{readingTime}</span>
+            </>
+          )}
+          {heat && (
+            <>
+              <span class="separator">⋄</span>
+              <HeatFill heat={heat} size="sm" />
+            </>
+          )}
+        </div>
+        <h1
+          class="p-name post-plate__title"
+          data-pagefind-meta="title"
+          transition:name={`title-${post.collection}-${post.id}`}
+        >
+          {title}
+        </h1>
+        {frontmatter.link && (
+          <a class="external-link" href={frontmatter.link}>{frontmatter.link} ↗</a>
         )}
-        {readingTime && (
-          <>
-            <span class="separator">⋄</span>
-            <span class="reading-time">{readingTime}</span>
-          </>
-        )}
-        {heat && (
-          <>
-            <span class="separator">⋄</span>
-            <HeatFill heat={heat} size="sm" />
-          </>
+        {frontmatter.subtitle && <p class="post-plate__subtitle">{frontmatter.subtitle}</p>}
+        {frontmatter.hero && (
+          <figure class="post-plate__hero">
+            <div class="post-plate__hero-frame">
+              <img src={`/img/${frontmatter.hero}`} alt="" />
+              <div class="post-plate__hero-scan" aria-hidden="true"></div>
+            </div>
+            {frontmatter.heroCaption && (
+              <figcaption class="post-plate__hero-caption">{frontmatter.heroCaption}</figcaption>
+            )}
+          </figure>
         )}
       </div>
-      <h1
-        class="p-name post-plate__title"
-        data-pagefind-meta="title"
-        transition:name={`title-${post.collection}-${post.id}`}
-      >
-        {title}
-      </h1>
-      {frontmatter.link && (
-        <a class="external-link" href={frontmatter.link}>{frontmatter.link} ↗</a>
-      )}
-      {frontmatter.subtitle && <p class="post-plate__subtitle">{frontmatter.subtitle}</p>}
-      {frontmatter.hero && (
-        <figure class="post-plate__hero">
-          <div class="post-plate__hero-frame">
-            <img src={`/img/${frontmatter.hero}`} alt="" />
-            <div class="post-plate__hero-scan" aria-hidden="true"></div>
-          </div>
-          {frontmatter.heroCaption && (
-            <figcaption class="post-plate__hero-caption">{frontmatter.heroCaption}</figcaption>
-          )}
-        </figure>
-      )}
     </div>
 
     {/* Machine-readable publish date for the dt-published microformat —
@@ -117,10 +120,12 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
 
     {/* Flat body (mockup 1h): no rounded card, frames carry the CRT. The
         seam rail sits in this region, re-anchored from the plate. */}
-    <div class:list={["post-body", { "post-body--rail": hasSeamRail }]}>
-      {hasSeamRail && <SeamRail headings={headings} title={title} />}
-      <div class="e-content">
-        <Content />
+    <div class="post-body">
+      <div class:list={["post-body__inner", { "post-body__inner--rail": hasSeamRail }]}>
+        {hasSeamRail && <SeamRail headings={headings} title={title} />}
+        <div class="e-content">
+          <Content />
+        </div>
       </div>
     </div>
   </article>
@@ -129,10 +134,21 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
 <style>
   article {
     width: 100%;
+    --prose-measure: 88ch;
+    /* SeamRail.astro's own width (200px) + padding-right (24px) at the
+       ≥1160px breakpoint — duplicated here rather than shared across files;
+       SeamRail.astro is the source of truth if it ever drifts. */
+    --rail-width: 224px;
+    /* Plate, body, and rail read as one centered composition (owner
+       correction): both bands cap their inner content to the same measure
+       and center it, rather than the plate running full width against a
+       narrower, separately-centered body. */
+    --article-max: calc(var(--rail-width) + var(--prose-measure));
   }
 
+  /* Full-bleed color band (like the header/footer); its content centers in
+     --article-max, same pattern as .shell/.shell-header__inner. */
   .post-plate {
-    position: relative;
     width: 100%;
     box-sizing: border-box;
     background-color: var(--crust);
@@ -142,6 +158,13 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
       transparent 1px 3px
     );
     border-bottom: 1px solid var(--surface);
+  }
+
+  .post-plate__inner {
+    position: relative;
+    max-width: var(--article-max);
+    margin: 0 auto;
+    box-sizing: border-box;
     padding: 34px 40px 28px;
   }
 
@@ -210,15 +233,28 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
     color: var(--subtext);
   }
 
-  /* Flat body: full-width surface below the plate, no rounded card. Below
-     the rail breakpoint this stacks the (fully expanded, no-JS-safe) rail
-     above the content column, same document order as before; at ≥1160px it
-     becomes the same 3-column grid the card layout used, re-anchored under
-     the plate instead of beside it. */
+  /* Full-bleed color band below the plate, no rounded card — same
+     band/centered-content split as .post-plate. */
   .post-body {
     width: 100%;
     box-sizing: border-box;
     background-color: var(--base);
+  }
+
+  /* Below the rail breakpoint this stacks the (fully expanded, no-JS-safe)
+     rail above the content column; at ≥1160px it becomes rail | content,
+     shrunk to its own combined width and centered as a unit — not balanced
+     against a trailing empty gutter (owner correction: killed the
+     auto|content|1fr grid). --prose-measure is the one knob for the
+     article's reading width — wider than the site used to run (owner
+     finding: "give things a bit more room to breathe"), still short of raw
+     100% because unbounded line length hurts readability regardless of how
+     much viewport is on offer. */
+  .post-body__inner {
+    width: 100%;
+    max-width: var(--article-max);
+    margin: 0 auto;
+    box-sizing: border-box;
     padding: 32px 40px 46px;
     display: flex;
     flex-direction: column;
@@ -226,22 +262,25 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
   }
 
   @media (min-width: 1160px) {
-    .post-body--rail {
+    .post-body__inner--rail {
       display: grid;
-      grid-template-columns: 1fr minmax(auto, 80ch) 1fr;
+      grid-template-columns: auto minmax(0, var(--prose-measure));
+      align-items: start;
     }
-    .post-body--rail > :global(.seam-rail) {
+    .post-body__inner--rail > :global(.seam-rail) {
       grid-column: 1;
     }
-    .post-body--rail > .e-content {
+    .post-body__inner--rail > .e-content {
       grid-column: 2;
       max-width: none;
+      padding-left: 40px;
+      border-left: 1px solid var(--surface);
     }
   }
 
   .e-content {
     width: 100%;
-    max-width: calc(min(100%, 80ch));
+    max-width: calc(min(100%, var(--prose-measure)));
     box-sizing: border-box;
   }
 
@@ -275,7 +314,7 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
   }
 
   @media (max-width: 720px) {
-    .post-plate {
+    .post-plate__inner {
       padding: 20px 18px 18px;
     }
     .post-plate__title {
@@ -285,7 +324,7 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
     .post-plate__hero-frame img {
       max-height: 220px;
     }
-    .post-body {
+    .post-body__inner {
       padding: 20px 18px 30px;
     }
   }

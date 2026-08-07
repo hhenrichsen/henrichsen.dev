@@ -32,8 +32,16 @@ const uiOptions = { showImages: false };
     --pagefind-ui-background: var(--mantle);
     --pagefind-ui-text: var(--text);
   }
+  /* This page is the no-JS/direct-nav fallback for search (the JS overlay
+     is the normal path — see BaseLayout's activator); the shell column that
+     used to center-cap this went full width in the phase 5 width pass, so
+     the fallback keeps its own reading-width cap and edge padding now. */
   .pagefind-ui {
     width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 24px 40px;
+    box-sizing: border-box;
   }
   .search-shell__input {
     width: 100%;

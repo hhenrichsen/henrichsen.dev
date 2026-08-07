@@ -18,6 +18,9 @@ interface Props {
   canonicalPath?: string;
   /** Absolute OG image URL; defaults to /img/<image>. Posts pass their generated card. */
   ogImageUrl?: string;
+  /** Drop the shell's container cap so full-bleed page bands (post plate/body)
+      reach the viewport edges; the page's own inner columns keep centering. */
+  wide?: boolean;
 }
 
 const {
@@ -27,6 +30,7 @@ const {
   command = "ls /",
   canonicalPath,
   ogImageUrl,
+  wide = false,
 }: Props = Astro.props;
 
 // Astro.site is the config's `site` URL, stable regardless of the request —
@@ -162,7 +166,7 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
   <body>
     <Header command={command} />
 
-    <div class="shell">
+    <div class:list={["shell", { "shell--wide": wide }]}>
       <main transition:animate="fade">
         <slot />
       </main>
@@ -173,22 +177,30 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
 </html>
 
 <style>
-  /* Header and footer are full-bleed bands (own styles); only the page
-     body between them is constrained to the 1120px column. */
+  /* Header/footer are full-bleed BANDS (own styles); the page body between
+     them is a centered container — wider than the mocks' 1120px reference
+     (that's a floor, not a cap) but never left-aligned or edge to edge.
+     Individual pages/components still carry their own horizontal padding
+     inside this column (post plate, index lists, doors). */
   .shell {
     display: flex;
     flex-direction: column;
     flex-grow: 1;
     width: 100%;
-    max-width: 1120px;
+    max-width: var(--container-max);
     margin: 0 auto;
+  }
+
+  /* Pages built from full-bleed bands (posts): the bands paint edge to
+     edge; each band's inner column does its own centering. */
+  .shell--wide {
+    max-width: none;
   }
 
   main {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 1rem;
   }
 </style>
 
