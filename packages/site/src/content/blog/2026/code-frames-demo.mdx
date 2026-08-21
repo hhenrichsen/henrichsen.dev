@@ -423,12 +423,24 @@ Something that will actually break if ignored — the custom-title slot
 doubles as a secondary hazard label here instead of a serif custom title.
 :::
 
+An attributed quote, in the owner's authoring shape — a trailing `--` line
+restructured into a `<footer>` at the remark stage:
+
 :::aside[On copyright]
 A third note, named, so its marker sits far enough down the page to be
 independent of the stacking pair above. The directive label becomes the
 note's name: `3 · ON COPYRIGHT` in the margin header and on the card, and
 an italic serif title on its collected row.
 :::
+
+> "This incident involves actually a team of agents working collaboratively,
+> which is wild to see in the wild."
+> -- Eric Wallace, Alignment and Security Research at OpenAI, "[Black Hat USA
+> 2026 talk](https://example.test/black-hat-2026)"
+
+And a plain quote, no attribution line, rendered unchanged:
+
+> Not every blockquote is a citation — some are just quotes.
 
 Inline code and inline math in the same sentence: the chip background on
 `getColors()` should read the same tone as the one on $x = \frac{-b \pm

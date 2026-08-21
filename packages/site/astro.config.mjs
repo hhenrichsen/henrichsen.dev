@@ -16,6 +16,7 @@ import { rehypeTypeset } from "@henrichsen.dev/plugins/rehype";
 import {
   remarkMarginFootnotes,
   remarkAdmonition,
+  remarkQuoteAttribution,
   remarkDerivation,
   MATH_ERROR_COLOR,
 } from "@henrichsen.dev/plugins/remark-prose";
@@ -142,6 +143,7 @@ export default defineConfig({
       remarkAdmonition,
       remarkMotionCanvas,
       remarkCodeShell,
+      remarkQuoteAttribution,
       remarkMath,
       remarkMathFlag,
       // Must run after remarkMath (needs the `$$...$$` align block already

@@ -757,6 +757,78 @@ tr {
   margin-bottom: 0;
 }
 
+/* ---- quotes — blockquote + attribution (remark-quote-attribution.ts) ----
+   Anatomy: glyph / body / hairline / attribution. Both attributed and plain
+   blockquotes get the larger serif-italic body; only an attributed one has
+   the footer + hairline below it. */
+.e-content blockquote {
+  position: relative;
+  margin: 1.8em 0;
+  padding: 0.1em 0 0.1em 1.3em;
+  /* Restrained peach tint on the rail, same register as the admonition
+     border/dot treatment — a tone lift, not a bright accent. */
+  border-left: 2px solid rgb(var(--peach-rgb) / 0.4);
+}
+
+.e-content blockquote::before {
+  content: "\201C";
+  position: absolute;
+  left: 0.02em;
+  top: -0.05em;
+  font-family: "Addington CF", Georgia, serif;
+  font-style: normal;
+  font-size: 2.4em;
+  line-height: 1;
+  color: rgb(var(--peach-rgb) / 0.55);
+}
+
+.e-content blockquote p {
+  font-size: 1.1em;
+  font-style: italic;
+  line-height: 1.6;
+}
+
+/* The `--` marker itself is stripped at the remark stage; the hairline
+   above the footer carries the separating role instead. Uppercase/
+   letter-spacing is a pure CSS transform — the authored text is never
+   rewritten. */
+.quote__attribution {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin-top: 0.8em;
+  padding: 0.6em 0 0 1.3em;
+  border-top: 1px solid rgb(var(--text-rgb) / 0.14);
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-style: normal;
+  text-align: left;
+  color: var(--subtext);
+}
+.quote__attribution::before {
+  content: "";
+  flex: none;
+  align-self: flex-start;
+  margin-top: 0.35em;
+  width: 6px;
+  height: 6px;
+  background: var(--peach);
+  box-shadow: 0 0 6px rgb(var(--peach-rgb) / 0.7);
+}
+/* The whole attribution is one inline run inside a single flex item — see
+   remark-quote-attribution.ts. Without the wrapper, the footer's flex
+   formatting context makes the name and the source link separate items that
+   wrap at their own box edges instead of flowing as one line of text. */
+.quote__attribution-text {
+  min-width: 0;
+}
+.quote__attribution a {
+  color: var(--peach);
+}
+
 /* ---- inline chips — inline `code` and inline `.katex` ----
    Scoped to .e-content and reset inside `pre` so the code frames
    (code-shell/terminal/stepwise/fiddle, all `<pre><code>`) keep owning

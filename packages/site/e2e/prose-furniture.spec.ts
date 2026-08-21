@@ -355,6 +355,118 @@ test.describe("admonitions", () => {
   });
 });
 
+test.describe("attributed quote", () => {
+  test("renders a footer with the link intact and no literal leading --", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const footer = page.locator(".quote__attribution");
+    await expect(footer).toBeVisible();
+    await expect(footer).toContainText("Eric Wallace");
+
+    const link = footer.locator("a");
+    await expect(link).toHaveAttribute("href", "https://example.test/black-hat-2026");
+
+    const text = await footer.evaluate((el) => el.textContent ?? "");
+    expect(text.trimStart().startsWith("--")).toBe(false);
+  });
+
+  test("the attribution reads in the microlabel register — glowing dot, mono uppercase, peach link", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const footer = page.locator(".quote__attribution");
+
+    const dot = await footer.evaluate((el) => {
+      const style = getComputedStyle(el, "::before");
+      return {
+        content: style.content,
+        width: style.width,
+        background: style.backgroundColor,
+        shadow: style.boxShadow,
+      };
+    });
+    expect(dot.content).not.toBe("none");
+    expect(dot.width).toBe("6px");
+    expect(dot.shadow).not.toBe("none");
+
+    const [peach, dotBackground, transform, tracking, family] = await Promise.all([
+      page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue("--peach").trim(),
+      ),
+      Promise.resolve(dot.background),
+      footer.evaluate((el) => getComputedStyle(el).textTransform),
+      footer.evaluate((el) => getComputedStyle(el).letterSpacing),
+      footer.evaluate((el) => getComputedStyle(el).fontFamily),
+    ]);
+    expect(peach.length).toBeGreaterThan(0);
+    expect(dotBackground).not.toBe("rgba(0, 0, 0, 0)");
+    expect(transform).toBe("uppercase");
+    expect(family).toContain("Ellograph");
+    // 0.12em at the footer's own size.
+    const size = await footer.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    expect(parseFloat(tracking)).toBeCloseTo(size * 0.12, 1);
+
+    // The uppercase is a CSS transform — the authored text is never rewritten.
+    const authored = await footer.evaluate((el) => el.textContent ?? "");
+    expect(authored).toContain("Eric Wallace");
+
+    const linkColor = await footer.locator("a").evaluate((el) => getComputedStyle(el).color);
+    const peachColor = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--peach)";
+      document.body.append(probe);
+      const value = getComputedStyle(probe).color;
+      probe.remove();
+      return value;
+    });
+    expect(linkColor).toBe(peachColor);
+  });
+
+  test("the attribution wraps as one inline run, not per-element boxes", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const footer = page.locator(".quote__attribution");
+    const text = footer.locator(".quote__attribution-text");
+
+    // One flex item holds all of it; the dot is the only other child.
+    await expect(text).toHaveCount(1);
+    const display = await text.evaluate((el) => getComputedStyle(el).display);
+    expect(display).not.toContain("flex");
+    const childCount = await footer.evaluate((el) => el.children.length);
+    expect(childCount).toBe(1);
+
+    // Narrow enough to force wrapping: the name and the link must share
+    // line boxes rather than each wrapping at its own box edge.
+    await page.setViewportSize({ width: 380, height: 900 });
+    const [textBox, linkBox] = await Promise.all([
+      text.boundingBox(),
+      footer.locator("a").boundingBox(),
+    ]);
+    expect(textBox!.height).toBeGreaterThan(20);
+    // The link sits inside the run's own box, on one of its lines — not in
+    // a separate column of its own beside the author text.
+    expect(linkBox!.x).toBeGreaterThanOrEqual(textBox!.x - 1);
+    expect(linkBox!.x + linkBox!.width).toBeLessThanOrEqual(textBox!.x + textBox!.width + 1);
+    expect(linkBox!.height).toBeLessThan(textBox!.height + 1);
+  });
+
+  test("the quote's rail and opening glyph are unchanged", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const quote = page.locator(".e-content blockquote").first();
+    const [borderWidth, glyph] = await Promise.all([
+      quote.evaluate((el) => getComputedStyle(el).borderLeftWidth),
+      quote.evaluate((el) => getComputedStyle(el, "::before").content),
+    ]);
+    expect(borderWidth).toBe("2px");
+    expect(glyph).toContain("“");
+  });
+
+  test("a plain quote with no attribution line renders with no footer", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const plainQuote = page.locator("blockquote", { hasText: "some are just quotes" });
+    await expect(plainQuote).toBeVisible();
+    await expect(plainQuote.locator(".quote__attribution")).toHaveCount(0);
+  });
+});
+
 test.describe("inline chips", () => {
   test("inline code and inline math get a chip background distinct from the paragraph", async ({
     page,
