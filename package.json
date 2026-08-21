@@ -4,9 +4,9 @@
   "scripts": {
     "inst": "bun --cwd packages/plugins install && bun --cwd packages/site install",
     "build": "bun run --cwd packages/site build",
-    "dev": "bun --cwd packages/site run dev",
-    "test": "bun --cwd packages/plugins run test",
-    "test:e2e": "bun --cwd packages/plugins run test:e2e"
+    "dev": "bun run --cwd packages/site dev",
+    "test": "bun run --cwd packages/plugins test",
+    "test:e2e": "bun run --cwd packages/plugins test:e2e"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
