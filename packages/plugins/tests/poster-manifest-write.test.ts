@@ -39,6 +39,19 @@ describe("writeManifestAtomic", () => {
     const remaining = readdirSync(root);
     expect(remaining).toEqual(["manifest.json"]);
   });
+
+  it("leaves no temp file behind when the write fails", () => {
+    root = mkdtempSync(join(tmpdir(), "mc-manifest-"));
+    const outDir = join(root, "posters");
+    const manifestPath = join(outDir, "manifest.json");
+
+    // A directory where the manifest itself belongs: the write lands, the
+    // rename over a directory does not.
+    mkdirSync(manifestPath, { recursive: true });
+
+    expect(() => writeManifestAtomic(manifestPath, {})).toThrow();
+    expect(readdirSync(outDir)).toEqual(["manifest.json"]);
+  });
 });
 
 describe("resolveManifestWrite", () => {

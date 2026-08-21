@@ -9,8 +9,8 @@
     "./host": "./src/host.ts",
     "./worker": "./src/worker.ts",
     "./editor": "./src/editor.ts",
-    "./splitter": "./src/splitter.ts",
-    "./manifest": "./src/manifest.ts"
+    "./manifest": "./src/manifest.ts",
+    "./engine-version": "./src/engine-version.ts"
   },
   "scripts": {
     "test": "vitest run",

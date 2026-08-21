@@ -28,9 +28,10 @@ interface ContentCollection {
   extensions: string[];
 }
 
-// Mirrors the loader globs in packages/site/src/content.config.ts
-// (`**/[^_]*.mdx` for blog/guides/snippets, `**/[^_]*.md` for lecture) so the
-// scanner only visits files the site itself would actually render.
+// The collection roots and extensions of the loader globs in
+// packages/site/src/content.config.ts (`**/[^_]*.mdx` for blog/guides/
+// snippets, `**/[^_]*.md` for lecture). Kept in sync by hand — the site
+// package can't be imported from here.
 export const CONTENT_COLLECTIONS: ContentCollection[] = [
   { base: "blog", extensions: [".mdx"] },
   { base: "guides", extensions: [".mdx"] },
@@ -38,22 +39,26 @@ export const CONTENT_COLLECTIONS: ContentCollection[] = [
   { base: "lecture", extensions: [".md"] },
 ];
 
+// The loader globs constrain only the FILENAME's first character — `**/`
+// traverses underscore-prefixed directories like any other, so a post
+// under `_drafts/` is published and needs a poster.
 function findFiles(dir: string, extensions: string[]): string[] {
   if (!existsSync(dir)) return [];
   const results: string[] = [];
   for (const entry of readdirSync(dir)) {
-    if (entry.startsWith("_")) continue;
     const full = join(dir, entry);
     const stat = statSync(full);
     if (stat.isDirectory()) {
       results.push(...findFiles(full, extensions));
-    } else if (extensions.some((ext) => entry.endsWith(ext))) {
+    } else if (!entry.startsWith("_") && extensions.some((ext) => entry.endsWith(ext))) {
       results.push(full);
     }
   }
   return results;
 }
 
+// Parity target: every file Astro's content layer loads, drafts included. The
+// remark pipeline runs over all of them, and every scene it sees needs a poster.
 export function findContentFiles(contentRoot: string): string[] {
   return CONTENT_COLLECTIONS.flatMap((collection) =>
     findFiles(join(contentRoot, collection.base), collection.extensions),

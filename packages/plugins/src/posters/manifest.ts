@@ -1,4 +1,4 @@
-import { mkdirSync, renameSync, writeFileSync } from "fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "fs";
 import { dirname } from "path";
 import type { PosterManifest, PosterManifestEntry } from "../types";
 
@@ -12,8 +12,15 @@ export function writeManifestAtomic(
   mkdirSync(dirname(manifestPath), { recursive: true });
   const manifest: PosterManifest = { version: 2, entries };
   const tmpPath = `${manifestPath}.${process.pid}.tmp`;
-  writeFileSync(tmpPath, JSON.stringify(manifest, null, 2) + "\n");
-  renameSync(tmpPath, manifestPath);
+  try {
+    writeFileSync(tmpPath, JSON.stringify(manifest, null, 2) + "\n");
+    renameSync(tmpPath, manifestPath);
+  } finally {
+    // Everything under public/ ships with the site, so a failed write must
+    // not leave its temp file behind for prunePosterDir to trip over. A
+    // successful rename already moved it; force makes that a no-op.
+    rmSync(tmpPath, { force: true });
+  }
 }
 
 // A run with any failures must not touch the existing manifest — a partial

@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@henrichsen.dev/code-shell": "workspace:*",
+    "@henrichsen.dev/fiddle": "workspace:*",
     "katex": "^0.16.22",
     "unist-util-visit": "^5.1.0"
   },

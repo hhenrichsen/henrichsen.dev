@@ -16,6 +16,7 @@ import type {
   LogPayload,
   Versions,
 } from "@canvas-commons/core";
+import { ENGINE_VERSION } from "@henrichsen.dev/fiddle/engine-version";
 // Replaced by the harness's esbuild plugin with the compiled scene fence.
 // @ts-expect-error virtual module, resolved at bundle time
 import sceneDescription from "virtual:poster-scene";
@@ -43,8 +44,8 @@ declare global {
 }
 
 const VERSIONS: Versions = {
-  core: "0.3.1",
-  two: "0.3.1",
+  core: ENGINE_VERSION,
+  two: ENGINE_VERSION,
   ui: null,
   vitePlugin: null,
 };
@@ -77,10 +78,14 @@ function buildProject(
 window.__renderPoster = (spec, width, height, fps) => {
   return new Promise<PosterRenderResult>((resolve, reject) => {
     let settled = false;
+    // Assigned once player.onRender is subscribed, below — finish() can run
+    // before that (a logger error during project construction).
+    let unsubscribe: (() => void) | null = null;
     const finish = (run: () => void): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      unsubscribe?.();
       run();
     };
 
@@ -110,7 +115,7 @@ window.__renderPoster = (spec, width, height, fps) => {
     let seekRequested = false;
     let renderCount = 0;
 
-    const unsubscribe = player.onRender.subscribe(async () => {
+    unsubscribe = player.onRender.subscribe(async () => {
       if (settled) return;
 
       if (targetFrame === null) {
@@ -153,15 +158,14 @@ window.__renderPoster = (spec, width, height, fps) => {
           name: slide.name,
           time: slide.time,
         }));
-        finish(() => {
-          unsubscribe();
+        finish(() =>
           resolve({
             dataUrl,
             durationFrames: player.playback.duration,
             fps,
             slides,
-          });
-        });
+          }),
+        );
       } catch (error) {
         finish(() =>
           reject(error instanceof Error ? error : new Error(String(error))),

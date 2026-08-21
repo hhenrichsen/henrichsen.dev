@@ -127,4 +127,37 @@ describe("scanContent", () => {
     const scenes = await scanContent(root);
     expect(scenes).toHaveLength(2);
   });
+
+  // The loader globs (`**/[^_]*.mdx`) constrain the filename only, so a post
+  // under an underscore-prefixed directory is published and needs a poster.
+  it("descends into underscore-prefixed directories", async () => {
+    root = mkdtempSync(join(tmpdir(), "mc-poster-scan-"));
+    const nested = join(root, "blog", "_drafts");
+    mkdirSync(nested, { recursive: true });
+    writeFileSync(join(nested, "post.mdx"), FENCE());
+
+    const scenes = await scanContent(root);
+    expect(scenes).toHaveLength(1);
+    expect(scenes[0]!.sourceFile).toContain("post.mdx");
+  });
+});
+
+describe("draft handling", () => {
+  const DRAFT = `---\ntitle: Draft\ndraft: true\n---\n\n${FENCE()}`;
+  const PUBLISHED = `---\ntitle: Live\ndraft: false\n---\n\n${FENCE()}`;
+
+  afterEach(() => {
+    delete process.env.INCLUDE_DRAFTS;
+  });
+
+  it("scans a draft's scenes without INCLUDE_DRAFTS, matching a plain production build", async () => {
+    delete process.env.INCLUDE_DRAFTS;
+    expect(await scanFile("draft.mdx", DRAFT)).toHaveLength(1);
+    expect(await scanFile("live.mdx", PUBLISHED)).toHaveLength(1);
+  });
+
+  it("scans a draft's scenes under INCLUDE_DRAFTS=1 too", async () => {
+    process.env.INCLUDE_DRAFTS = "1";
+    expect(await scanFile("draft.mdx", DRAFT)).toHaveLength(1);
+  });
 });
