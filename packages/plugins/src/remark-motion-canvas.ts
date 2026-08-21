@@ -1004,7 +1004,9 @@ export function createFiddleNode(
     { type: "mdxJsxAttribute", name: "data-scene-hash", value: block.hash },
     // The harness renders at this size (fiddle-runtime forwards it via the
     // host's configure message) — without it every scene renders at the
-    // 1920x1080 default and non-16:9 fences stretch to fit their box.
+    // 1920x1080 default and non-16:9 fences stretch to fit their box. Always
+    // the resolved size, defaults included, so there is exactly one pair of
+    // these attributes whether or not the fence declared dimensions.
     { type: "mdxJsxAttribute", name: "data-width", value: String(w) },
     { type: "mdxJsxAttribute", name: "data-height", value: String(h) },
     {
@@ -1016,12 +1018,6 @@ export function createFiddleNode(
 
   if (block.title) {
     attributes.push({ type: "mdxJsxAttribute", name: "data-title", value: block.title });
-  }
-  if (block.width) {
-    attributes.push({ type: "mdxJsxAttribute", name: "data-width", value: String(block.width) });
-  }
-  if (block.height) {
-    attributes.push({ type: "mdxJsxAttribute", name: "data-height", value: String(block.height) });
   }
 
   const frame: MdxJsxFlowElement = {

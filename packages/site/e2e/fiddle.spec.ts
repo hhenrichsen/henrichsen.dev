@@ -1255,6 +1255,35 @@ test.describe("collapsible panes", () => {
     await expect(codePane).toBeVisible();
   });
 
+  test("collapsing the code pane keeps the preview a real, ratio-correct box", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await activateFiddle(figure);
+    await expect(figure.locator("iframe")).toBeVisible();
+
+    const box = figure.locator(".fiddle-canvas-box");
+    const media = figure.locator(".fiddle-canvas-media");
+    const before = (await box.boundingBox())!;
+
+    await figure.locator('.fiddle-collapse[data-collapse-target="code"]').click();
+    await expect(figure.locator(".fiddle-pane-code")).toBeHidden();
+
+    // The animation box must not borrow its height from the (now hidden)
+    // code column — that would leave it at its min-height floor and
+    // resolve the media rect's cqh-based sizing to 0px.
+    const after = (await box.boundingBox())!;
+    expect(after.height).toBeGreaterThan(before.height * 0.5);
+    expect(after.height).toBeGreaterThan(100);
+    expect(after.width / after.height).toBeCloseTo(16 / 9, 1);
+
+    const mediaBox = (await media.boundingBox())!;
+    expect(mediaBox.width).toBeGreaterThan(0);
+    expect(mediaBox.height).toBeGreaterThan(0);
+    await expect(figure.locator("iframe")).toBeVisible();
+  });
+
   test("editor state survives a collapse/restore cycle", async ({ page }) => {
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).first();

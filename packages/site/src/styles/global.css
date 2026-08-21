@@ -1508,6 +1508,38 @@ tbody tr:last-child {
     margin-left: -2.5rem;
     margin-right: -2.5rem;
   }
+  /* The caption line is prose furniture, not part of the plate: it stays on
+     the column's own measure, so every kind's identifier lines up on one
+     left edge no matter how wide the block above it runs. Exactly inverts
+     the breakout above (and its rail-mode variant below). */
+  .fiddle-figure > .figure-number-line {
+    margin-left: 2.5rem;
+    margin-right: 2.5rem;
+  }
+}
+
+/* In the seam rail's narrow (edge-strip) form, `.e-content` carries none of
+   the desktop rail mode's own 40px inner padding + border that the -2.5rem
+   left breakout above is sized against (that inset only exists in
+   Post.astro's ≥1160px rail grid) — here the only buffer between the
+   fiddle and the 34px edge strip is SeamRail.astro's 18px column-gap, so
+   the unconditional -2.5rem overshoots it by 22px and lands inside the
+   rail. Capped to the actual free space (18px, flush with the rail's own
+   edge) rather than dropped to 0 — the right side keeps its full -2.5rem
+   since that gutter is plain padding, not a rail track. Left untouched at
+   ≥1160px, where the existing -2.5rem already lands flush against the
+   rail with no overlap. */
+@media (min-width: 721px) and (max-width: 1159.98px) {
+  .post-body__inner--rail:has(> .seam-rail.is-enhanced) .fiddle-figure {
+    width: calc(100% + 18px + 2.5rem);
+    max-width: calc(100% + 18px + 2.5rem);
+    margin-left: -18px;
+  }
+  .post-body__inner--rail:has(> .seam-rail.is-enhanced)
+    .fiddle-figure
+    > .figure-number-line {
+    margin-left: 18px;
+  }
 }
 
 .fiddle-frame {
@@ -1561,6 +1593,18 @@ tbody tr:last-child {
   .fiddle-split[data-collapsed="animation"] .fiddle-pane-animation,
   .fiddle-split[data-collapsed="animation"] .fiddle-divider {
     display: none;
+  }
+  /* Collapsing the code pane removes the tall column the box borrows its
+     height from: `flex: 1 1 auto` then resolves against the pane's own
+     content, the min-height floor becomes the whole height, and the size
+     container's cqh collapses the media rect to nothing. Same definite,
+     ratio-derived size the mobile stack and the fullscreen pane already
+     give it. */
+  .fiddle-split[data-collapsed="code"] .fiddle-canvas-box {
+    flex: none;
+    width: min(100%, 70dvh * var(--fiddle-ar-decimal, 1.777778));
+    margin: 0 auto;
+    aspect-ratio: var(--fiddle-ar, 16 / 9);
   }
 }
 
