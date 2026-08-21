@@ -369,6 +369,31 @@ rehypeTypeset's quote-curling never reaches inside `.katex`, since the
 raw LaTeX source (`f'(x)`) survives byte-identical in KaTeX's MathML
 annotation.
 
+## Prose furniture
+
+Asides, admonitions, attributed quotes, tables, inline chips, figures, and
+derivations — `packages/plugins/src/remark-margin-footnotes.ts`, `remark-admonition.ts`,
+`remark-quote-attribution.ts`, `remark-figure.ts`, `remark-table-wrap.ts`,
+and `remark-derivation.ts`.
+
+:::note
+A plain note, default title only.
+:::
+
+:::tip[Cache the expensive part]
+Admonitions support an optional custom title, rendered next to the kind
+label instead of replacing it.
+:::
+
+:::warning
+Something worth a second look before shipping.
+:::
+
+:::danger[Destructive]
+Something that will actually break if ignored — the custom-title slot
+doubles as a secondary hazard label here instead of a serif custom title.
+:::
+
 Inline code and inline math in the same sentence: the chip background on
 `getColors()` should read the same tone as the one on $x = \frac{-b \pm
 \sqrt{b^2 - 4ac}}{2a}$, without disturbing the line it sits on.

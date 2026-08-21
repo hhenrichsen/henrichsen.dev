@@ -379,6 +379,118 @@ tr {
   font-variant-caps: var(--small-caps-variant, normal);
 }
 
+/* ============================================================
+   PROSE FURNITURE — aside, admonitions, quote attribution, inline chips,
+   figures (packages/plugins/src/remark-margin-footnotes.ts, remark-admonition.ts,
+   remark-quote-attribution.ts, remark-figure.ts). Real mdast prose wrapped
+   in these elements (paragraphs, links) still renders through the normal
+   handlers, so it picks up the justify/hyphenate treatment above and
+   rehypeTypeset's quote-curling like any other paragraph.
+   ============================================================ */
+
+/* ---- admonitions (`:::note` / `:::tip` / `:::warning` / `:::danger` /
+   `:::info`) ---- surface-tone box; color only tints the indicator dot and
+   the left hairline, never a background wash. */
+.admonition {
+  --tone: var(--blue);
+  margin: 1.5em 0;
+  border: 1px solid var(--surface);
+  border-left: 2px solid var(--tone);
+  background: var(--mantle);
+  padding: 0.9em 1.1em;
+}
+.admonition--tip {
+  --tone: var(--green);
+}
+.admonition--warning {
+  --tone: var(--yellow);
+}
+.admonition--danger {
+  --tone: var(--red);
+}
+.admonition--info {
+  --tone: var(--sky);
+}
+
+/* Louder hazard treatment for caution/danger only (note/tip/info stay the
+   quiet surface-tone box above): a stronger border tint and a diagonal
+   stripe band behind the header, built the same way as .stripe-fill
+   but in the kind's own --tone instead of mantle/crust, and much
+   lower-contrast than that full-strength pattern. */
+.admonition--warning,
+.admonition--danger {
+  border-left-width: 3px;
+}
+.admonition--warning .admonition__header,
+.admonition--danger .admonition__header {
+  margin: -0.9em -1.1em 0.6em;
+  padding: 0.55em 1.1em;
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 10px,
+    color-mix(in srgb, var(--tone) 16%, transparent) 10px 20px
+  );
+}
+
+.admonition__header {
+  display: flex;
+  /* Center works because every item shares one font-size (the title is
+     pinned to the header's size below) — with equal line boxes, centering
+     is exact and the dot needs no baseline gymnastics. */
+  align-items: center;
+  gap: 0.6ch;
+  margin-bottom: 0.5em;
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.admonition__dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: var(--tone);
+  box-shadow: 0 0 6px var(--tone);
+}
+
+.admonition__kind {
+  color: var(--tone);
+}
+
+.admonition__title {
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+  font-family: "Addington CF", Georgia, serif;
+  font-weight: 600;
+  /* Same size as the kind label — equal line boxes are what make the
+     header's align-items: center hold together. */
+  font-size: 0.7rem;
+}
+
+/* Caution/danger's optional custom title reads as a secondary hazard
+   label ("DANGER · DESTRUCTIVE") rather than note/tip's serif custom-title
+   voice — same `:::danger[Destructive]` authoring mechanism, no new markup. */
+.admonition--warning .admonition__title,
+.admonition--danger .admonition__title {
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--tone);
+}
+.admonition--warning .admonition__title::before,
+.admonition--danger .admonition__title::before {
+  content: "· ";
+}
+
+.admonition__body > :last-child {
+  margin-bottom: 0;
+}
+
 /* ---- inline chips — inline `code` and inline `.katex` ----
    Scoped to .e-content and reset inside `pre` so the code frames
    (code-shell/terminal/stepwise/fiddle, all `<pre><code>`) keep owning
