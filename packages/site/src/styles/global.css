@@ -388,6 +388,272 @@ tr {
    rehypeTypeset's quote-curling like any other paragraph.
    ============================================================ */
 
+/* ---- footnotes (`:::aside`) ----
+   An aside reads as a numbered footnote (remark-margin-footnotes.ts): the running text
+   keeps only a mono peach marker, and the body renders twice — as an
+   `.footnote-note` at the directive's own position, and as a row in the
+   generated `## Footnotes` section at the foot of the page.
+
+   The `.footnote-note` has three presentations, in this file's order:
+   hidden by default (narrow, no JS — the marker is a plain anchor down to
+   the collected row, which is where the content lives); a true margin note
+   (Tufte-style) in the empty gutter to the RIGHT of the centered article
+   column at ≥1680px (position:absolute against .post-body__inner,
+   Post.astro); and, when BaseLayout's page script opens one below that
+   breakpoint, a card anchored at its marker (.footnote-note--card, whose
+   rules come last so they win over the margin form's).
+
+   In the margin form no `top` is set: for an absolutely positioned box the
+   CSS static-position rule uses the element's normal-flow position when
+   `top`/`bottom` are both auto, so the note tracks the paragraph its
+   marker sits in for free, no JS required. BaseLayout.astro's
+   syncFootnoteStacking is a progressive pass that nudges a LATER note down
+   with an explicit `top` if it would otherwise overlap an earlier one —
+   the no-JS fallback is that two notes anchored close together may
+   visually overlap there (an edge case; both stay fully reachable in the
+   collected section regardless).
+
+   Breakpoint math: --article-max (Post.astro) is --rail-width (224px) +
+   --prose-measure (88ch). At roughly 8.5px/ch for Addington CF's serif
+   digit advance, 88ch ≈ 748px, so --article-max ≈ 972px. A 300px note
+   needs a 32px gap plus a 24px outer margin clear on BOTH sides of that
+   centered column: 972 + 2 * (32 + 300 + 24) ≈ 1684px, rounded to 1680.
+   Kept in sync by hand with BaseLayout.astro's FOOTNOTE_BREAKPOINT — no
+   shared constant between a page script and this stylesheet. */
+.footnote-marker {
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.68em;
+  font-weight: 600;
+  line-height: 0;
+}
+
+.footnote-marker__link {
+  padding: 1px 3px;
+  border-radius: 2px;
+  color: var(--peach-text);
+  text-decoration: none;
+}
+
+/* Active (its card is open) — inverted. aria-expanded is set by the page
+   script, so this state only ever exists where the card does. */
+.footnote-marker__link[aria-expanded="true"] {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--peach);
+  color: var(--crust);
+}
+
+.footnote-note {
+  display: none;
+  font-size: 0.85em;
+  color: var(--subtext);
+}
+
+.footnote-note__header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7ch;
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--peach);
+}
+
+/* A `· ` separator ahead of the optional name (`:::aside[On copyright]`),
+   presentational so the authored text itself stays untouched. */
+.footnote-note__name::before {
+  content: " · ";
+}
+
+/* Card-only chrome: the margin form is a quiet hairline-ruled block with
+   no indicator dot and nothing to dismiss. */
+.footnote-note__dot,
+.footnote-note__dismiss {
+  display: none;
+}
+
+.footnote-note__body :is(p, blockquote):last-child {
+  margin-bottom: 0;
+}
+
+@media (min-width: 1680px) {
+  .footnote-note {
+    display: block;
+    position: absolute;
+    left: calc(100% + 32px);
+    width: 300px;
+    margin: 0;
+    border-left: 1px solid var(--surface);
+    padding-left: 1em;
+  }
+  .footnote-note__header {
+    margin-bottom: 0.4em;
+    padding-bottom: 0.4em;
+    border-bottom: 1px solid var(--surface);
+  }
+}
+
+/* The tap card: admonition anatomy — mantle box, surface border, 2px peach
+   left border — positioned by footnotes/cards.ts against .post-body__inner,
+   with a caret pointing back at the marker. */
+.footnote-note--card {
+  display: block;
+  position: absolute;
+  z-index: 40;
+  margin: 0;
+  border: 1px solid var(--surface);
+  border-left: 2px solid var(--peach);
+  background: var(--mantle);
+  padding: 0.8em 1em 0.9em;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.35);
+}
+
+.footnote-note--card::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: var(--footnote-caret-x, 24px);
+  margin-left: -6px;
+  width: 12px;
+  height: 12px;
+  background: var(--mantle);
+  border-left: 1px solid var(--surface);
+  border-top: 1px solid var(--surface);
+  transform: rotate(45deg);
+}
+
+.footnote-note--card .footnote-note__header {
+  margin-bottom: 0.6em;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.footnote-note--card .footnote-note__dot {
+  display: block;
+  flex: none;
+  align-self: baseline;
+  width: 6px;
+  height: 6px;
+  background: var(--peach);
+  box-shadow: 0 0 6px rgb(var(--peach-rgb) / 0.7);
+}
+
+.footnote-note--card .footnote-note__dismiss {
+  display: block;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: 0.14em;
+  color: var(--subtext);
+  cursor: pointer;
+}
+
+.footnote-note--card .footnote-note__dismiss:hover {
+  color: var(--text);
+}
+
+.footnote-note--card .footnote-note__dismiss:focus-visible {
+  outline: 2px solid var(--peach);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .footnote-note--card {
+    animation: footnote-card-in 140ms var(--ease-out-cubic);
+  }
+  /* It leaves the way it arrived, shorter than it came — the same ratio the
+     view transitions use (200ms in, 110ms out). The class is removed on
+     animationend by BaseLayout's closeFootnoteCard, so the exit needs its
+     own keyframe name rather than the entry played in reverse: switching
+     only the timing on an animation-name that is already running (and
+     finished) doesn't start a new animation, and no animationend arrives to
+     clear the card state. */
+  .footnote-note--card.footnote-note--closing {
+    animation: footnote-card-out 100ms var(--ease-out-cubic) both;
+  }
+}
+
+@keyframes footnote-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes footnote-card-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* ---- collected footnotes ----
+   The indexed copy and the universal link target: every marker points at a
+   row here, at every width and with no JS. Stays visible on wide viewports
+   too, where the margin note repeats it — a link that scrolls to a
+   display:none element is a broken link, and the section doubles as the
+   note index for print. */
+.footnotes {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4em;
+}
+
+.footnote {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  column-gap: 12px;
+  scroll-margin-top: 2rem;
+}
+
+.footnote__number {
+  padding-top: 0.15em;
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.82em;
+  font-weight: 600;
+  text-align: right;
+  color: var(--peach);
+}
+
+.footnote__meta {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8em;
+  margin-bottom: 0.25em;
+}
+
+.footnote__name {
+  font-style: italic;
+  font-weight: 600;
+}
+
+.footnote__back {
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.72em;
+  color: var(--subtext);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.footnote__body {
+  font-size: 0.9em;
+  color: var(--subtext);
+}
+
+.footnote__body :is(p, blockquote):last-child {
+  margin-bottom: 0;
+}
+
+/* Landing marker for a no-JS jump from the marker — the row the reader was
+   sent to says so. */
+.footnote:target .footnote__number {
+  text-shadow: 0 0 8px rgb(var(--peach-rgb) / 0.75);
+}
+
 /* ---- admonitions (`:::note` / `:::tip` / `:::warning` / `:::danger` /
    `:::info`) ---- surface-tone box; color only tints the indicator dot and
    the left hairline, never a background wash. */

@@ -255,6 +255,12 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
      100% because unbounded line length hurts readability regardless of how
      much viewport is on offer. */
   .post-body__inner {
+    /* Positioning root for `.aside` margin notes at wide viewports
+       (global.css) — `left: calc(100% + gap)` with no `top` set needs a
+       positioned ancestor whose right edge is the centered article
+       column's right edge, so the note lands in the real page gutter
+       beyond it rather than clipped to this box's own content. */
+    position: relative;
     width: 100%;
     max-width: var(--article-max);
     margin: 0 auto;

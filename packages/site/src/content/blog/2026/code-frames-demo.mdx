@@ -376,6 +376,35 @@ derivations — `packages/plugins/src/remark-margin-footnotes.ts`, `remark-admon
 `remark-quote-attribution.ts`, `remark-figure.ts`, `remark-table-wrap.ts`,
 and `remark-derivation.ts`.
 
+:::aside[On the margin form]
+A named note, and the one that proves a footnote holds real prose: the
+marker at the end of the paragraph above is the reference point, and this
+body sets in the gutter on wide viewports, opens as a card on a tap
+elsewhere, and gathers at the foot of the page either way. For more on the
+house grammar it borrows from, see the [typeset plugin's own test
+suite](https://example.test/rehype-typeset), which is where most of the
+justify/hyphenate rules were worked out first.
+
+A second paragraph, so the note also exercises inter-paragraph spacing,
+not just a single run of prose.
+:::
+
+Body copy continues past the marker above — the note itself has left the
+column entirely, so this paragraph reads without a disclosure folded into
+it, and carries a marker of its own. Enough sentences here that the two
+markers land close together vertically, which is exactly the case the
+margin column has to stack rather than overlap.
+
+:::aside
+An unnamed note falls back to its number alone — the rule stays, the title
+simply doesn't render. It's also the second half of the stacking case: its
+marker sits only a few lines below the first one, so without the pass in
+BaseLayout.astro's syncFootnoteStacking these two boxes would collide in
+the shared gutter. Padding this out with a few more sentences of
+typesetting trivia so the note has real height to clear, not a one-liner
+that trivially avoids any collision on its own.
+:::
+
 :::note
 A plain note, default title only.
 :::
@@ -392,6 +421,13 @@ Something worth a second look before shipping.
 :::danger[Destructive]
 Something that will actually break if ignored — the custom-title slot
 doubles as a secondary hazard label here instead of a serif custom title.
+:::
+
+:::aside[On copyright]
+A third note, named, so its marker sits far enough down the page to be
+independent of the stacking pair above. The directive label becomes the
+note's name: `3 · ON COPYRIGHT` in the margin header and on the card, and
+an italic serif title on its collected row.
 :::
 
 Inline code and inline math in the same sentence: the chip background on

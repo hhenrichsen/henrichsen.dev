@@ -750,4 +750,26 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
   document.addEventListener("astro:before-swap", () => {
     if (searchModule) void searchModule.then((mod) => mod.disposeSearchOverlay());
   });
+
+  // Gated on the page actually carrying markers. Without JS the markers
+  // stay plain anchors down to the collected footnote row.
+  let footnoteModule: Promise<typeof import("../../footnotes/cards")> | null = null;
+
+  function initFootnotes(): void {
+    if (!document.querySelector(".footnote-marker")) return;
+    footnoteModule ??= import("../../footnotes/cards");
+    void footnoteModule
+      .then((mod) => mod.initFootnoteCards())
+      .catch((error: unknown) => {
+        console.error("[footnotes] Failed to load the footnote card chunk:", error);
+        footnoteModule = null;
+      });
+  }
+
+  document.addEventListener("astro:page-load", initFootnotes);
+  initFootnotes();
+
+  document.addEventListener("astro:before-swap", () => {
+    if (footnoteModule) void footnoteModule.then((mod) => mod.disposeFootnoteCards());
+  });
 </script>

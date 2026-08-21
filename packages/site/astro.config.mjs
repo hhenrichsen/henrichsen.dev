@@ -14,6 +14,7 @@ import { remarkMotionCanvas } from "@henrichsen.dev/plugins/remark";
 import { viteMotionCanvasPlugin } from "@henrichsen.dev/plugins/vite";
 import { rehypeTypeset } from "@henrichsen.dev/plugins/rehype";
 import {
+  remarkMarginFootnotes,
   remarkAdmonition,
   remarkDerivation,
   MATH_ERROR_COLOR,
@@ -137,6 +138,7 @@ export default defineConfig({
       remarkStepwise,
       remarkResult,
       remarkTerminal,
+      remarkMarginFootnotes,
       remarkAdmonition,
       remarkMotionCanvas,
       remarkCodeShell,

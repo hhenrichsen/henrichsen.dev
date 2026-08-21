@@ -1,6 +1,278 @@
 import { test, expect } from "@playwright/test";
 import { DEMO_PATH, FOOTNOTE_CHUNK_PATTERN } from "./helpers";
 
+test("the footnote card chunk loads only on pages that carry markers", async ({ page }) => {
+  const requestUrls: string[] = [];
+  page.on("request", (req) => requestUrls.push(req.url()));
+
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator(".footnote-marker")).toHaveCount(0);
+  expect(requestUrls.some((url) => FOOTNOTE_CHUNK_PATTERN.test(url))).toBe(false);
+
+  // Loading a page that does have markers is what pulls the chunk in —
+  // confirms the assertion above is meaningful rather than the pattern
+  // never matching anything.
+  await page.goto(DEMO_PATH);
+  await expect
+    .poll(() => requestUrls.some((url) => FOOTNOTE_CHUNK_PATTERN.test(url)), { timeout: 10000 })
+    .toBe(true);
+});
+
+// The "Prose furniture" section on the code-frames demo post exercises every
+// component from packages/plugins/src/remark-margin-footnotes.ts, remark-admonition.ts,
+// remark-quote-attribution.ts, remark-figure.ts, and remark-table-wrap.ts in
+// one page (see packages/site/src/content/blog/2026/code-frames-demo.mdx).
+
+test.describe("footnotes — marker, margin note, tap card, collected section", () => {
+  test("with JS disabled the marker is a plain anchor into the collected section, and back again", async ({
+    browser,
+  }) => {
+    // reducedMotion swaps global.css's smooth scroll for an instant jump, so
+    // the anchor lands without a mid-animation actionability race.
+    const context = await browser.newContext({
+      javaScriptEnabled: false,
+      reducedMotion: "reduce",
+    });
+    const page = await context.newPage();
+    await page.goto(DEMO_PATH);
+
+    const marker = page.locator(".footnote-marker__link").first();
+    await expect(marker).toHaveAttribute("href", "#footnote-1");
+
+    await marker.click();
+    await expect(page).toHaveURL(new RegExp("#footnote-1$"));
+    const row = page.locator("#footnote-1");
+    await expect(row).toBeVisible();
+    await expect(row.locator(".footnote__body")).toContainText("the marker at the end of");
+
+    await row.locator(".footnote__back").click();
+    await expect(page).toHaveURL(new RegExp("#footnote-ref-1$"));
+    await expect(page.locator("#footnote-ref-1")).toBeVisible();
+
+    await context.close();
+  });
+
+  test("the collected section is a generated h2 that the seam rail lists like any other", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    await expect(page.locator(".e-content h2#footnotes .heading-text")).toHaveText("Footnotes");
+    await expect(page.locator(".footnotes .footnote")).toHaveCount(3);
+    // Named notes carry the italic serif title; the unnamed one has none.
+    await expect(page.locator("#footnote-1 .footnote__name")).toHaveText("On the margin form");
+    await expect(page.locator("#footnote-2 .footnote__name")).toHaveCount(0);
+    await expect(page.locator("#footnote-3 .footnote__name")).toHaveText("On copyright");
+  });
+
+  test.describe("wide viewport (>=1680px margin-note breakpoint)", () => {
+    test.use({ viewport: { width: 1900, height: 1200 } });
+
+    test("the note sets in the gutter outside the article column's right edge", async ({
+      page,
+    }) => {
+      await page.goto(DEMO_PATH);
+      const note = page.locator(".footnote-note").first();
+      const content = page.locator(".e-content");
+      await expect(note).toBeVisible();
+
+      const [noteBox, contentBox] = await Promise.all([note.boundingBox(), content.boundingBox()]);
+      expect(noteBox).not.toBeNull();
+      expect(contentBox).not.toBeNull();
+      expect(noteBox!.x).toBeGreaterThanOrEqual(contentBox!.x + contentBox!.width - 1);
+    });
+
+    test("the note sits level with the paragraph its marker is in", async ({ page }) => {
+      await page.goto(DEMO_PATH);
+      const marker = page.locator(".footnote-marker__link").first();
+      const paragraph = page.locator(".e-content p", { has: marker }).first();
+      const note = page.locator(".footnote-note").first();
+
+      const [paragraphBox, noteBox] = await Promise.all([
+        paragraph.boundingBox(),
+        note.boundingBox(),
+      ]);
+      expect(paragraphBox).not.toBeNull();
+      expect(noteBox).not.toBeNull();
+      // Static position: the note lands where it would have in flow, i.e.
+      // immediately after the paragraph carrying its marker.
+      expect(noteBox!.y).toBeGreaterThanOrEqual(paragraphBox!.y - 1);
+      expect(noteBox!.y).toBeLessThanOrEqual(paragraphBox!.y + paragraphBox!.height + 40);
+    });
+
+    test("two notes whose markers are close together stack rather than overlap", async ({
+      page,
+    }) => {
+      await page.goto(DEMO_PATH);
+      const first = page.locator(".footnote-note").nth(0);
+      const second = page.locator(".footnote-note").nth(1);
+      const [firstBox, secondBox] = await Promise.all([first.boundingBox(), second.boundingBox()]);
+      expect(firstBox).not.toBeNull();
+      expect(secondBox).not.toBeNull();
+
+      const overlapsY =
+        firstBox!.y < secondBox!.y + secondBox!.height &&
+        firstBox!.y + firstBox!.height > secondBox!.y;
+      // Same horizontal column (both margin notes) — only the vertical
+      // axis matters for the stacking pass.
+      expect(overlapsY).toBe(false);
+    });
+
+    test("the collected section stays visible here too — it's the marker's link target at every width", async ({
+      page,
+    }) => {
+      await page.goto(DEMO_PATH);
+      await expect(page.locator("#footnote-1")).toBeVisible();
+    });
+
+    test("the marker keeps its plain-anchor behaviour where the note is already in the margin", async ({
+      page,
+    }) => {
+      await page.goto(DEMO_PATH);
+      await page.locator(".footnote-marker__link").first().click();
+      await expect(page.locator(".footnote-note--card")).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp("#footnote-1$"));
+    });
+  });
+
+  test.describe("narrow viewport (below the breakpoint) — tap card", () => {
+    test.use({ viewport: { width: 1280, height: 900 } });
+
+    test("the margin note is hidden until a marker opens it as a card", async ({ page }) => {
+      await page.goto(DEMO_PATH);
+      const note = page.locator("#footnote-note-1");
+      await expect(note).not.toBeVisible();
+
+      const marker = page.locator(".footnote-marker__link").first();
+      await marker.click();
+      await expect(note).toBeVisible();
+      await expect(note).toHaveClass(/footnote-note--card/);
+      await expect(marker).toHaveAttribute("aria-expanded", "true");
+      await expect(marker).toHaveAttribute("aria-controls", "footnote-note-1");
+    });
+
+    test("the card is anchored just below its marker", async ({ page }) => {
+      await page.goto(DEMO_PATH);
+      const marker = page.locator(".footnote-marker__link").first();
+      await marker.click();
+      const note = page.locator("#footnote-note-1");
+      await expect(note).toBeVisible();
+
+      const [markerBox, noteBox] = await Promise.all([marker.boundingBox(), note.boundingBox()]);
+      expect(markerBox).not.toBeNull();
+      expect(noteBox).not.toBeNull();
+      expect(noteBox!.y).toBeGreaterThan(markerBox!.y);
+      expect(noteBox!.y - (markerBox!.y + markerBox!.height)).toBeLessThan(30);
+      const markerCenter = markerBox!.x + markerBox!.width / 2;
+      expect(markerCenter).toBeGreaterThanOrEqual(noteBox!.x - 1);
+      expect(markerCenter).toBeLessThanOrEqual(noteBox!.x + noteBox!.width + 1);
+    });
+
+    test("the active marker inverts while its card is open", async ({ page }) => {
+      await page.goto(DEMO_PATH);
+      const marker = page.locator(".footnote-marker__link").first();
+      const resting = await marker.evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(resting).toBe("rgba(0, 0, 0, 0)");
+
+      await marker.click();
+      await expect(page.locator("#footnote-note-1")).toBeVisible();
+      const active = await marker.evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(active).not.toBe(resting);
+    });
+
+    test("a tap outside, a second tap on the marker, and Escape each dismiss it", async ({
+      page,
+    }) => {
+      await page.goto(DEMO_PATH);
+      const marker = page.locator(".footnote-marker__link").first();
+      const note = page.locator("#footnote-note-1");
+
+      await marker.click();
+      await expect(note).toBeVisible();
+      await page.locator(".post-plate__title").click();
+      await expect(note).not.toBeVisible();
+      await expect(marker).toHaveAttribute("aria-expanded", "false");
+
+      await marker.click();
+      await expect(note).toBeVisible();
+      await marker.click();
+      await expect(note).not.toBeVisible();
+
+      await marker.click();
+      await expect(note).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(note).not.toBeVisible();
+      await expect(marker).toBeFocused();
+    });
+
+    test("the card's own TAP TO DISMISS control closes it, unlike any other tap inside", async ({
+      page,
+    }) => {
+      await page.goto(DEMO_PATH);
+      const marker = page.locator(".footnote-marker__link").first();
+      const note = page.locator("#footnote-note-1");
+
+      await marker.click();
+      await expect(note).toBeVisible();
+
+      // A tap on the note's prose leaves the card open.
+      await note.locator(".footnote-note__body").click();
+      await expect(note).toBeVisible();
+
+      const dismiss = note.locator(".footnote-note__dismiss");
+      await expect(dismiss).toBeVisible();
+      await dismiss.click();
+      await expect(note).not.toBeVisible();
+      await expect(marker).toHaveAttribute("aria-expanded", "false");
+      await expect(marker).toBeFocused();
+      expect(new URL(page.url()).hash).toBe("");
+    });
+
+    test("the dismiss control is a real button, and only reachable in card mode", async ({
+      page,
+    }) => {
+      await page.goto(DEMO_PATH);
+      const dismiss = page.locator("#footnote-note-1 .footnote-note__dismiss");
+      await expect(dismiss).toHaveJSProperty("tagName", "BUTTON");
+      await expect(dismiss).not.toBeVisible();
+    });
+
+    test("the marker never navigates away while JS is handling it", async ({ page }) => {
+      await page.goto(DEMO_PATH);
+      await page.locator(".footnote-marker__link").first().click();
+      expect(new URL(page.url()).hash).toBe("");
+    });
+  });
+
+  test.describe("pagefind", () => {
+    interface PagefindSearchResult {
+      data(): Promise<{ url: string }>;
+    }
+    interface PagefindApi {
+      init(): Promise<void>;
+      search(query: string | null): Promise<{ results: PagefindSearchResult[] }>;
+    }
+
+    test("a note's body is indexed once — the margin duplicate is pagefind-ignored", async ({
+      page,
+    }) => {
+      await page.goto(DEMO_PATH);
+      const urls = await page.evaluate(async () => {
+        // @ts-expect-error pagefind.js is a generated build artifact with no
+        // published type declarations.
+        const pagefind = (await import("/pagefind/pagefind.js")) as PagefindApi;
+        await pagefind.init();
+        const response = await pagefind.search("justify hyphenate rules were worked out first");
+        const entries = await Promise.all(response.results.map((r) => r.data()));
+        return entries.map((e) => e.url);
+      });
+
+      const paths = urls.map((url) => new URL(url, "http://example.test").pathname);
+      expect(paths.filter((p) => p.includes("code-frames-demo"))).toHaveLength(1);
+    });
+  });
+});
+
 test.describe("admonitions", () => {
   test("renders the kind label and a color indicator for each kind", async ({ page }) => {
     await page.goto(DEMO_PATH);
