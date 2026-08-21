@@ -19,8 +19,7 @@ export interface MotionCanvasBlock {
   poster?: number;
   // "fiddle" blocks compile through the same poster pipeline as
   // "motion-canvas" ones, but the runtime activates an editable fiddle
-  // instead of a read-only player. Defaults to "motion-canvas" wherever
-  // unset (older callers, existing tests).
+  // instead of a read-only player. Defaults to "motion-canvas" when unset.
   kind?: "motion-canvas" | "fiddle";
 }
 
@@ -34,9 +33,7 @@ export interface PosterManifestEntry {
   src: string;
   width: number;
   height: number;
-  // Reserved for a future animated (GIF/WebP) poster tier.
   animated?: string;
-  // Total scene length in frames, at `fps`.
   durationFrames: number;
   // The fps the poster harness rendered at (not necessarily the fps the
   // hydrated runtime plays at).

@@ -222,9 +222,9 @@ article .details {
   }
 }
 
-/* Shared diagonal-stripe surface (mockup 2h) — the course banner, the
-   unwritten-entry slot, and the missing-media slot all paint this same
-   pattern; only their overlay content differs. */
+/* Shared diagonal-stripe surface — the course banner, the unwritten-entry
+   slot, and the missing-media slot all paint this same pattern; only their
+   overlay content differs. */
 .stripe-fill {
   background-image: repeating-linear-gradient(
     135deg,
@@ -317,11 +317,11 @@ tbody tr:last-child {
   border-bottom: none;
 }
 
-/* Leading "#"-per-level heading prefix (Worldsmythe's treatment), plus a
-   fading rule that closes out the heading row (mockup 2b) — scoped to
-   headings that actually got the autolink anchor via :has(), so it never
-   touches unrelated headings elsewhere (door titles, index headers) that
-   don't run through rehype-autolink-headings. */
+/* Leading "#"-per-level heading prefix, plus a fading rule that closes out
+   the heading row — scoped to headings that actually got the autolink
+   anchor via :has(), so it never touches unrelated headings elsewhere
+   (door titles, index headers) that don't run through
+   rehype-autolink-headings. */
 :where(h1, h2, h3, h4, h5, h6):has(> .heading-anchor) {
   display: flex;
   align-items: baseline;
@@ -1086,9 +1086,9 @@ tbody tr:last-child {
 }
 
 /* ============================================================
-   ANIMATION PLAYER — standalone motion-canvas player (mockup frame
-   03 "ANIMATION"). Unlike the code frames below, this chrome is
-   THEME-AWARE: it reads the live --surface/--crust/--mantle/--peach
+   ANIMATION PLAYER — standalone motion-canvas player. Unlike the
+   code frames below, this chrome is THEME-AWARE: it reads the live
+   --surface/--crust/--mantle/--peach
    (Mocha in dark, Latte in light), not a pinned set, because the
    canvas content itself already follows the theme via colorConfig.
    `.mc-controls`/`.mc-ctrl-btn`/`.mc-segment*` etc. are also reused
@@ -1468,8 +1468,8 @@ tbody tr:last-child {
 }
 
 /* ---- fiddle (@henrichsen.dev/fiddle activation) ----
-   Mockup 3a: a shared header, a code/preview split that keeps both panes'
-   own width, and an output drawer under the whole frame. remark-motion-canvas
+   A shared header, a code/preview split that keeps both panes' own width,
+   and an output drawer under the whole frame. remark-motion-canvas
    emits this exact structure — the runtime never rebuilds it, only swaps pane
    contents in place (code-shell pre -> CodeMirror, poster -> canvas), so
    activation can't relayout the frame. `.fiddle-frame` joins the
@@ -1546,9 +1546,9 @@ tbody tr:last-child {
 
 /* Auto-size, not fixed: the code column is the taller element, so its
    content height drives the frame height (grid rows size to the tallest
-   cell by default). The preview column is a fixed 296px per the mockup, not
-   a fraction of the frame — it stays a modest box instead of stretching
-   into a huge pane. Static code-shell and the activated CodeMirror share
+   cell by default). The preview column is a fixed 296px, not a fraction of
+   the frame — it stays a modest box instead of stretching into a huge
+   pane. Static code-shell and the activated CodeMirror share
    font-size/line-height/padding (see editor.ts's theme), so the row's
    height doesn't move when one replaces the other; fiddle-runtime.ts also
    hands CodeMirror the pane's measured static height at swap time as a
@@ -1563,9 +1563,8 @@ tbody tr:last-child {
   display: grid;
   grid-template-columns: minmax(220px, 1fr) auto var(--fiddle-anim-width, 296px);
   /* Stretch, not start: the preview column centers its content vertically
-     into the row's full height (owner finding B) — that only has height to
-     center into if the grid item itself is stretched to match the taller
-     code column instead of shrinking to its own content. */
+     into the row's full height, which only exists if the grid item itself
+     is stretched to match the taller code column. */
   align-items: stretch;
 }
 
@@ -1650,8 +1649,8 @@ tbody tr:last-child {
 /* Window-splitter (ARIA separator) between the code and animation panes —
    pointer drag + keyboard nudge live in BaseLayout.astro's page-chrome
    delegate, so this works pre-activation like the fullscreen/copy chips.
-   Quiet by design (mockups3 draws no resize affordance): a hairline border
-   that only brightens peach on hover/focus, no visible "handle" shape. */
+   Quiet by design: a hairline border that only brightens peach on
+   hover/focus, no visible "handle" shape. */
 .fiddle-divider {
   flex: none;
   width: 10px;
@@ -2033,8 +2032,8 @@ tbody tr:last-child {
   font-family: var(--frame-font);
   overflow: hidden;
 }
-/* frame chrome per mockup treatment C: flat bar on the frame surface, CRT
-   scanlines on the chrome only, no rule across, lowercase filenames. */
+/* Flat bar on the frame surface, CRT scanlines on the chrome only, no rule
+   across, lowercase filenames. */
 .code-shell__bar {
   display: flex;
   align-items: center;

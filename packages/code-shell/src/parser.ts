@@ -55,18 +55,13 @@ function loadLanguage(grammar: string): Promise<Parser.Language> {
     return lang;
 }
 
-/**
- * Parses source with the tree-sitter grammar for `lang` and runs `extract` on the
- * tree, returning its result — or null when no grammar matches or parsing fails,
- * so callers fall back to a language-agnostic path.
- *
- * `extract` runs synchronously in the same continuation as the parse, with no
- * `await` between them. web-tree-sitter shares one WASM heap, so handing a tree
- * back across an `await` lets a concurrent parse (the build renders blocks in
- * parallel) overwrite the heap and corrupt it; keeping parse-and-read atomic
- * avoids that. Parsing is error-tolerant, so even the invalid interleaved diff
- * block still yields usable structure.
- */
+// Parses source with the tree-sitter grammar for `lang` and runs `extract`
+// on the tree — or null when no grammar matches or parsing fails.
+//
+// `extract` must run synchronously, with no `await` between parse and
+// read. web-tree-sitter shares one WASM heap, so handing a tree back
+// across an `await` lets a concurrent parse (the build renders blocks in
+// parallel) overwrite the heap and corrupt it.
 export async function withTree<T>(
     source: string,
     lang: string | null | undefined,

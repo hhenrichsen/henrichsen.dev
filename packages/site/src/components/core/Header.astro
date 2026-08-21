@@ -26,10 +26,8 @@ const { command = "ls /" } = Astro.props;
           <span class="shell-header__cursor" aria-hidden="true"></span>
           <span class="shell-header__tap" aria-hidden="true">TAP</span>
         </a>
-        {/* Statically present so the lazy overlay chunk never has to inject a
-            focusable control into the header itself — it only wires listeners
-            onto what's already here. Hidden until the header is in searching
-            mode (see the CSS below). */}
+        {/* Statically present so the lazy overlay chunk only wires listeners
+            onto it, hidden until the header is in searching mode. */}
         <input
           type="text"
           class="shell-header__search-input"
@@ -63,19 +61,17 @@ const { command = "ls /" } = Astro.props;
       var(--crt-line, rgb(0 0 0 / 0.28)) 0 1px,
       transparent 1px 3px
     );
-    /* Two-sided frame-line (mocks 1b/2a) instead of a single border-bottom —
-       the band now reads as a plate with its own top and bottom edge,
-       flush against the viewport with no gap above it. */
+    /* Two-sided frame-line: the band reads as a plate with its own top and
+       bottom edge, flush against the viewport with no gap above it. */
     border-top: 1px solid var(--surface);
     border-bottom: 1px solid var(--surface);
     color: var(--text);
     font-family: "Ellograph CF", monospace;
   }
 
-  /* Full-bleed band; the row inside it centers in the same wide container
-     the shell body uses (--container-max), not the full-bleed width. The
-     search overlay panel (appended here by search/overlay.ts) and the
-     corner ticks both position against this. */
+  /* Full-bleed band; the row inside centers in the shell body's container
+     width. The search overlay panel and corner ticks position against
+     this. */
   .shell-header__inner {
     position: relative;
     width: 100%;
@@ -211,18 +207,14 @@ const { command = "ls /" } = Astro.props;
     display: none;
   }
 
-  /* <header> carries `transition:name`, which forces it into its own
-     stacking context (any element with a view-transition-name does) — so
-     the results panel nested inside it needs the HEADER lifted above the
-     dim overlay (a sibling under <body>, z-index 55), not just the panel's
-     own z-index, which only ranks it among the header's other children. */
+  /* transition:name forces <header> into its own stacking context, so the
+     results panel nested inside it needs the header itself lifted above
+     the dim overlay (z-index 55), not just the panel's own z-index. */
   .shell-header--searching {
     z-index: 60;
   }
 
-  /* Molten gradient hairline — only while searching (mockup frame 2a); the
-     always-on header accent is a broader phase-5 redesign item this run
-     doesn't touch. */
+  /* Gradient hairline, only while searching. */
   .shell-header__hairline {
     display: none;
     height: 2px;

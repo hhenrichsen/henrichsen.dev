@@ -375,10 +375,10 @@ test.describe("portrait aspect ratio", () => {
     const ratio = box!.width / box!.height;
     expect(ratio).toBeCloseTo(1080 / 1920, 1);
 
-    // Height-bound, not clamped to a fixed short box (owner finding B): the
-    // media rect aspect-fits against the column's actual available height,
-    // so a portrait scene should render meaningfully taller/wider than a
-    // fixed ~150px-tall box would ever allow.
+    // Height-bound, not clamped to a fixed short box: the media rect
+    // aspect-fits against the column's actual available height, so a
+    // portrait scene should render meaningfully taller/wider than a fixed
+    // ~150px-tall box would ever allow.
     expect(box!.height).toBeGreaterThan(200);
   });
 

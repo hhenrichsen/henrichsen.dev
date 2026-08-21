@@ -18,14 +18,12 @@ const { headings, title } = Astro.props;
 const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 4);
 
 // rehype-autolink-headings prepends "#"-per-level anchor glyphs to each
-// heading; Astro's heading extraction runs after it, so the raw text
-// carries them too.
+// heading, which Astro's heading extraction carries into the raw text.
 const stripAnchorGlyph = (text: string) => text.replace(/^#+\s*/, "");
 
-// Stack-based nesting: each heading becomes a child of the nearest
-// preceding heading with a shallower depth, whatever that depth is —
-// handles docs that skip H2 and start at H3/H4 without misreading later
-// siblings as children of the first heading seen.
+// Each heading becomes a child of the nearest preceding heading with a
+// shallower depth, so docs that skip H2 and start at H3/H4 still nest
+// correctly.
 const tree: RailHeading[] = [];
 const stack: RailHeading[] = [];
 for (const h of filtered) {
@@ -56,10 +54,9 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
-// The rail's anatomy (mockups4 6a): ONE bar segment per top-level section,
-// spanning that section's whole block — children are indented label rows
-// inside the block, they never get bars of their own. The bar carries
-// proportion + heat; the labels carry navigation.
+// One bar segment per top-level section, spanning that section's whole
+// block — children are indented label rows, they never get their own bar.
+// The bar carries proportion + heat; the labels carry navigation.
 function renderChild(node: RailHeading): string {
   const label = escapeHtml(node.text);
   const link =
@@ -96,19 +93,17 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
   tree.length > 0 && (
     <aside class="seam-rail" aria-label="On this page">
       {/* Desktop: a persistent sidebar column in the article grid (sticky,
-          never fixed/floating). Pre-enhancement and no-JS this same panel is
-          the plain fully-expanded CONTENTS list — every heading, every
-          level, nothing proportional, nothing hidden (mockups4 6e); on
-          mobile without JS it renders inline between the header plate and
-          the first paragraph, which is where Post.astro already places it. */}
+          never fixed/floating). Pre-enhancement and no-JS this same panel
+          is the plain fully-expanded contents list; on mobile without JS
+          it renders inline where Post.astro places it. */}
       <div class="seam-rail__panel">
         <span class="seam-rail__eyebrow">
           <span class="seam-rail__eyebrow-tick" aria-hidden="true" />
           Contents
         </span>
-        {/* Mockup 2b/2c: peach tick line + title as one return-to-top block.
-            At the top of the page the title sits alone, bright; once
-            scrolled the ↑ TOP mark appears above it and the title dims. */}
+        {/* Peach tick line + title as one return-to-top block. At the top
+            of the page the title sits alone, bright; once scrolled the
+            ↑ TOP mark appears above it and the title dims. */}
         <a class="seam-rail__home" href="#top">
           <span class="seam-rail__home-line" aria-hidden="true" />
           <span class="seam-rail__home-body">
@@ -119,12 +114,10 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
         <Fragment set:html={listHtml} />
       </div>
 
-      {/* Mobile with JS (mockups4 6f): the rail collapses to a 34px edge
-          column that is part of the article grid — a real column with a
-          border, not a floating fixed element. It carries the same
-          per-section proportional segments (no labels), the vertical
-          position readout, and the ☰ affordance; the whole strip is one
-          tap target that opens the contents sheet. */}
+      {/* Mobile with JS: the rail collapses to a 34px edge column that is
+          part of the article grid, not a floating element. It carries the
+          same per-section proportional segments (no labels), the position
+          readout, and the ☰ affordance; the whole strip opens the sheet. */}
       <div class="seam-rail__edge">
         <button
           type="button"
@@ -144,9 +137,8 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
         </button>
       </div>
 
-      {/* The contents sheet the edge strip opens: a full-screen takeover in
-          the site chrome's own language (crust band + scanlines + molten
-          seam), same mechanics as the search overlay — ESC / tap-a-heading /
+      {/* The contents sheet the edge strip opens: a full-screen takeover,
+          same mechanics as the search overlay — ESC / tap-a-heading /
           swipe-down dismiss, focus trapped and returned. */}
       <div class="seam-rail__sheet" role="dialog" aria-modal="true" aria-label="Contents" hidden>
         <header class="seam-rail__sheet-head">
@@ -184,12 +176,10 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
   let geometryObserver: ResizeObserver | null = null;
   let railRefresh: (() => void) | null = null;
 
-  // The rail is sized to what's actually visible: every section gets the
-  // floor, then the remaining visible budget is dealt out proportionally by
-  // word count, capped at 40% so one enormous section can't eat the map
-  // (mockups4 6d "Sizing"). Floors first + remainder means the blocks sum
-  // to the budget exactly — the map fills the viewport, no more, no less —
-  // unless the floors alone (or an open branch's rows) genuinely need more.
+  // Every section gets the floor, then the remaining visible budget is
+  // dealt out proportionally by word count, capped at 40% so one enormous
+  // section can't eat the map. Floors first + remainder means the blocks
+  // sum to the budget exactly, unless floors alone genuinely need more.
   function distributeHeights(
     sections: HTMLElement[],
     wordsBySlug: Map<string, number>,
@@ -204,10 +194,8 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     const avail = budget - gap * (n - 1);
     const extra = Math.max(0, avail - floor * n);
     const cap = Math.max(avail * 0.4, floor);
-    // Labels wrap to as many lines as their block affords — a tall block
-    // earns a fully written-out title, a floor-height one clamps to a
-    // single truncated line (line-height read from the live label so the
-    // count survives font-size differences between surfaces).
+    // Line-height is read from the live label so the line count survives
+    // font-size differences between surfaces.
     const probe = sections[0].querySelector<HTMLElement>(".seam-rail__link--top .seam-rail__label");
     const lineHeight = probe ? parseFloat(getComputedStyle(probe).lineHeight) || 18 : 18;
     sections.forEach((li) => {
@@ -240,8 +228,8 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     if (!rail) return;
 
     // The desktop panel's list is the canonical source of document order —
-    // it's always in the DOM (CSS hides it under the rail breakpoint) —
-    // every other copy (sheet list, edge segments) is synced by slug.
+    // always in the DOM (CSS hides it under the rail breakpoint) — every
+    // other copy (sheet list, edge segments) is synced by slug.
     const panelLinks = Array.from(
       rail.querySelectorAll<HTMLAnchorElement>(".seam-rail__panel .seam-rail__link"),
     );
@@ -283,10 +271,9 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     const countEls = Array.from(rail.querySelectorAll<HTMLElement>(".seam-rail__count"));
     const edgeBtn = rail.querySelector<HTMLButtonElement>(".seam-rail__edge-btn");
 
-    // Word count per top-level section (heading + everything under it, up
-    // to the next top-level heading or the end of the article) — the
-    // proportion input. Real rendered text via Range, not raw markdown, so
-    // code fences/JSX/frontmatter noise never skews it.
+    // Word count per top-level section, via Range over real rendered text
+    // rather than raw markdown, so code fences/JSX/frontmatter noise never
+    // skews the proportion.
     const wordsBetween = (startEl: HTMLElement, endEl: HTMLElement | null, container: HTMLElement) => {
       const range = document.createRange();
       range.setStartAfter(startEl);
@@ -312,15 +299,12 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
       const visible = (el: HTMLElement | null): el is HTMLElement =>
         el !== null && el.offsetParent !== null;
 
-      // Each surface measures its OWN visible budget from live geometry —
-      // viewport minus that surface's chrome — so the map fills exactly the
-      // space the reader can see. Hidden surfaces are skipped and get their
-      // real measure when they become visible (breakpoint resize, sheet
-      // open — see railRefresh in openSheet).
+      // Each surface measures its own visible budget from live geometry —
+      // viewport minus that surface's chrome. Hidden surfaces are skipped
+      // and get their real measure when they become visible (see
+      // railRefresh in openSheet).
       const panelList = rail.querySelector<HTMLElement>(".seam-rail__panel .seam-rail__list");
       if (visible(panelList)) {
-        // Sticky offset (top 40 + margin 8) + the panel's own chrome above
-        // the list (home block, gaps) + bottom breathing room.
         const chrome = panelList.getBoundingClientRect().top - rail.getBoundingClientRect().top;
         distributeHeights(
           Array.from(rail.querySelectorAll<HTMLElement>(".seam-rail__panel .seam-rail__section")),
@@ -382,11 +366,9 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
       });
       const current = items[currentIndex];
 
-      // Only-current-branch-open: walk up from the current heading's own li
-      // to the root, marking every ancestor (by slug, across every rail
-      // copy) open; everything else stays collapsed. That naturally caps
-      // visible depth at one level below the active heading (mockups4 6b:
-      // inside an H3 its H4s appear, the H2 stays visible as the parent).
+      // Walk up from the current heading's own li to the root, marking
+      // every ancestor (by slug, across every rail copy) open; everything
+      // else stays collapsed.
       rail.querySelectorAll(".is-open").forEach((el) => el.classList.remove("is-open"));
       const openSlugs = new Set<string>();
       let openEl: HTMLElement | null = current.node;
@@ -420,8 +402,8 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
         });
       });
 
-      // Bar zones are per top-level section — the heat trail (mockups4 6d):
-      // cooled rosewater behind you, molten where you are, cold grey ahead.
+      // Bar zones are per top-level section: cooled rosewater behind you,
+      // molten where you are, cold grey ahead.
       let currentTopSlug = topSlugs[0];
       for (let i = 0; i <= currentIndex; i++) {
         if (items[i].isTop) currentTopSlug = items[i].slug;
@@ -434,8 +416,7 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
       });
 
       // The active block's gradient hotspot tracks the current heading's
-      // row within the block (mockups4 6c: entered-H2 puts the yellow at
-      // the top, inside-an-H3 slides it to that row's offset).
+      // row within the block.
       (sectionsBySlug.get(currentTopSlug) ?? []).forEach((li) => {
         const liRect = li.getBoundingClientRect();
         if (liRect.height <= 0) return;
@@ -594,9 +575,8 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
       }
     });
 
-    // Swipe-down dismiss (mockups4 6f) — only when the sheet body was
-    // already scrolled to the top when the gesture began, so it never
-    // fights normal list scrolling.
+    // Swipe-down dismiss, only when the sheet body was already scrolled to
+    // the top when the gesture began, so it never fights list scrolling.
     let touchStartY: number | null = null;
     let touchStartScroll = 0;
     document.addEventListener(
@@ -666,9 +646,9 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     display: none;
   }
 
-  /* The return-to-top block (mockup 2b/2c): tick line + title, one link.
-     At the top the title sits alone, bright; scrolled, the ↑ TOP mark
-     appears and the title dims — the block always returns you to the top. */
+  /* The return-to-top block: tick line + title, one link. At the top the
+     title sits alone, bright; scrolled, the ↑ TOP mark appears and the
+     title dims. */
   .seam-rail__home {
     display: flex;
     gap: 14px;
@@ -725,7 +705,7 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
   }
 
   /* One bar segment per top-level section, spanning the section's whole
-     block — proportion and heat live here (mockups4 6a). */
+     block — proportion and heat live here. */
   .seam-rail__section {
     position: relative;
     padding-left: 14px;
@@ -751,7 +731,7 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     opacity: 0.55;
   }
   /* Molten gradient whose yellow hotspot sits at --seam-hot — the current
-     heading's row offset within the block (mockups4 6c). */
+     heading's row offset within the block. */
   .seam-rail__section[data-zone="current"] > .seam-rail__bar {
     background: linear-gradient(
       180deg,
@@ -769,8 +749,7 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
 
   /* The block: proportional min-height, its title anchored to the top of
      the section it maps; on open the children's fixed rows grow the block
-     past its proportion if they need the room (mockups4 6a/6b — "the bar
-     is proportional, the labels are not"). Pre-enhancement nothing is
+     past its proportion if they need the room. Pre-enhancement nothing is
      proportional: blocks size to their own fully-expanded content. */
   .seam-rail__block {
     display: flex;
@@ -786,7 +765,7 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
   }
 
   /* The label rows are the tap targets, full column width — not the 2px
-     bar (mockups4 6d "hit area"). */
+     bar. */
   .seam-rail__link {
     display: flex;
     align-items: center;
@@ -866,9 +845,9 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     transition: grid-template-rows 140ms var(--ease-out-cubic);
   }
 
-  /* Pre-enhancement / no-JS: plain nested CONTENTS list — one continuous
+  /* Pre-enhancement / no-JS: plain nested contents list — one continuous
      quiet bar down the left, labels wrap in full, nothing proportional and
-     nothing hidden (mockups4 6e). This is also what prints. */
+     nothing hidden. This is also what prints. */
   .seam-rail:not(.is-enhanced) .seam-rail__bar {
     display: none;
   }
@@ -912,9 +891,9 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
       width: 100%;
       box-sizing: border-box;
     }
-    /* No-JS mobile: with no rail column to dock to, the CONTENTS list sits
+    /* No-JS mobile: with no rail column to dock to, the contents list sits
        as a bordered inline box between the header plate and the first
-       paragraph (mockups4 6e right). */
+       paragraph. */
     .seam-rail:not(.is-enhanced) .seam-rail__panel {
       border: 1px solid var(--surface);
       background: var(--mantle);
@@ -1150,8 +1129,8 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     color: rgb(var(--text-rgb) / 0.5);
   }
 
-  /* Touch-scale rows inside the sheet (mockups4 6f: 44px tops, 36px
-     children); the geometry floor rises to match (see measureGeometry). */
+  /* Touch-scale rows inside the sheet (44px tops, 36px children); the
+     geometry floor rises to match (see measureGeometry). */
   .seam-rail__sheet .seam-rail__link {
     min-height: 36px;
     font-size: 0.88rem;
@@ -1182,8 +1161,7 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     }
   }
 
-  /* Print gets the no-JS presentation regardless of enhancement (mockups4
-     6e: "This is also what prints"). */
+  /* Print gets the no-JS presentation regardless of enhancement. */
   @media print {
     .seam-rail__edge,
     .seam-rail__sheet,

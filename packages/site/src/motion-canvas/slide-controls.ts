@@ -133,9 +133,9 @@ export class McSlideControls extends HTMLElement {
       if (name) {
         segDiv.title = name;
       }
-      // Duration-proportional width (mockup frame 03's segmented bar), not
-      // an equal split — mirrors the `flex: <duration> 1 0` the remark
-      // plugin's static markup sets on the corresponding segment.
+      // Duration-proportional width, not an equal split — mirrors the
+      // `flex: <duration> 1 0` the remark plugin's static markup sets on
+      // the corresponding segment.
       segDiv.style.flex = `${Math.max(1, seg.end - seg.start)} 1 0`;
 
       const railDiv = document.createElement("div");
@@ -305,12 +305,8 @@ export class McSlideControls extends HTMLElement {
     }
   }
 
-  /** Overall elapsed/total readout (mockup frame 03), independent of the
-   *  per-segment progress fills above. The raw playback frame keeps
-   *  incrementing while a slideshow holds at a beginSlide gate, so the
-   *  elapsed value is clamped to the active segment's range (same defense
-   *  as setSegmentProgress) — otherwise the readout ticks past the bar's
-   *  visual state and can overrun the total during a hold. */
+  /** Elapsed/total readout, clamped to the active segment's range since the
+   *  raw playback frame keeps incrementing while held at a beginSlide gate. */
   setTime(currentFrame: number, totalFrames: number): void {
     const seg = this.segments[this.activeIndex];
     const shown = seg

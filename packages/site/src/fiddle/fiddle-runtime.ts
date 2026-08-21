@@ -13,18 +13,13 @@ import type { McPlayerControls } from "../motion-canvas/player-controls";
 // reports a real frame) — unlike motion-canvas/runtime.ts's mc-engine stamp
 // (written at module load), a failed activation must not poison the eager
 // path for the next page load. The value is the fetched manifest's own
-// `stamp` (vendor hash + editor-stack fingerprint), the same value
-// BaseLayout's boot script compares its build-time constant against.
+// `stamp`, the same value BaseLayout's boot script compares against.
 //
-// Scope note: this stamp still means exactly what its name says — "the
-// compile/run path is cached and known-good" — and deliberately does NOT
-// wait on ts-worker init (types.json can be ~3MB and settle noticeably
-// after the first frame). A stamped reload eager-hydrates the editor and
-// compiler immediately; TS completions/diagnostics still warm up
-// asynchronously per createFiddleEditor's own init promise, exactly as they
-// do on a fresh (unstamped) activation. Not folding ts-readiness into this
-// stamp keeps the fast path fast; it costs the same ~1s to first completion
-// on every activation, cached or not.
+// The stamp means "the compile/run path is cached and known-good" and
+// deliberately does not wait on ts-worker init (types.json can be ~3MB and
+// settle noticeably after the first frame) — a stamped reload eager-
+// hydrates the editor and compiler immediately, while TS completions warm
+// up asynchronously the same as a fresh activation.
 function stampEagerFiddle(stamp: string): void {
   try {
     localStorage.setItem("fiddle-runtime", stamp);
@@ -73,11 +68,9 @@ function ensureSetup(): void {
   setupDone = true;
   document.addEventListener("astro:before-swap", disposeAll);
   // The array reference is stable for the module's lifetime (mutated via
-  // push/length reset, never reassigned), so exposing it once here keeps it
-  // live. BaseLayout's always-loaded copy handler reads it too (to copy the
-  // live editor's source without statically importing this chunk); unlike
-  // runtime.ts's window.__mcInstances (a DEV-only debugging aid), this is
-  // unconditional in both roles.
+  // push/length reset, never reassigned). BaseLayout's always-loaded copy
+  // handler reads it too, to copy the live editor's source without
+  // statically importing this chunk.
   (window as unknown as { __fiddleInstances?: FiddleInstance[] }).__fiddleInstances =
     instances;
 }
@@ -128,10 +121,10 @@ function createDrawerHandle(container: HTMLElement): DrawerHandle | null {
   return { body, label, startedAt: performance.now(), count: 0 };
 }
 
-// Timestamped against activation, not wall-clock time — mirrors the
-// mockup's `[mm:ss.t]` lines lining up with the scrubber above. The header
-// count updates live regardless of collapsed state, since the strip stays
-// in the DOM (and visible) even while the body is collapsed.
+// Timestamped against activation, not wall-clock time, so the `[mm:ss.t]`
+// lines line up with the scrubber above. The header count updates live
+// regardless of collapsed state, since the strip stays in the DOM (and
+// visible) even while the body is collapsed.
 function appendDrawerLine(drawer: DrawerHandle, kind: string, text: string): void {
   const line = document.createElement("div");
   line.className = `fiddle-drawer__line fiddle-drawer__line--${kind}`;
@@ -158,24 +151,19 @@ export interface ActivateFiddleOptions {
 }
 
 // One in-flight activation per container, shared by every caller: the
-// eager fast path (initializeAllFiddles) and a reader's click can both
-// reach activateFiddle for the same container while the first is still
-// awaiting work. Without this, the second caller would see no signal that
-// activation is already underway and either bail (dropping the click's
-// play/run intent) or start a redundant second activation.
+// eager fast path and a reader's click can both reach activateFiddle for
+// the same container while the first is still awaiting work.
 const pendingActivations = new WeakMap<HTMLElement, Promise<boolean>>();
 
-// Activation never rebuilds the frame remark-motion-canvas already emitted
-// (header, split body, drawer) — it swaps pane *contents* in place: the code
-// pane's static code-shell rendering for a live CodeMirror instance, and the
-// animation pane's poster for a running harness iframe, both inside the same
-// boxes. The editor is built into a detached scratch element and only moved
-// into the code pane once every piece (host, editor) has constructed
-// without throwing, so a partial failure can't leave the pane half
-// code-shell, half editor. The host's iframe is the one exception: it
-// mounts straight into the already-live `.fiddle-canvas-media`, so a later
-// failure's cleanup relies on `host.dispose()` to remove it again rather
-// than an insert that never happened.
+// Activation never rebuilds the frame remark-motion-canvas already emitted —
+// it swaps pane *contents* in place: the code pane's static code-shell
+// rendering for a live CodeMirror instance, and the animation pane's
+// poster for a running harness iframe. The editor is built into a detached
+// scratch element and only moved into the code pane once every piece has
+// constructed without throwing, so a partial failure can't leave the pane
+// half code-shell, half editor. The host's iframe is the exception: it
+// mounts straight into the already-live `.fiddle-canvas-media`, so cleanup
+// relies on `host.dispose()` rather than an insert that never happened.
 export function activateFiddle(
   container: HTMLElement,
   options: ActivateFiddleOptions = {},

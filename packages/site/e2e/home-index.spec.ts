@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("home — doors", () => {
-  test("renders four doors, with blurbs matching the owner's copy, and doors link through", async ({
+  test("renders four doors, with the expected blurb copy, and doors link through", async ({
     page,
   }) => {
     await page.goto("/");

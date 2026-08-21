@@ -67,13 +67,9 @@ function renderTerminal(node: Code): string {
     ].join('');
 }
 
-/**
- * Renders a ```terminal fenced block as a shell session: lines beginning with a
- * prompt glyph (`$`, `#`, `❯`, `➜`) are commands, everything else is output.
- * Runs before remark-code-shell so those fences aren't also turned into code
- * blocks. The Copy button (present only when there's a command) copies the
- * command lines, prompts excluded.
- */
+// Renders a ```terminal fenced block as a shell session: lines beginning
+// with a prompt glyph are commands, everything else is output. Runs before
+// remark-code-shell so these fences aren't also turned into code blocks.
 export const remarkTerminal: Plugin<[], Root> = () => {
     return (tree) => {
         const nodes: Array<{ node: Code; parent: Parent; index: number }> = [];

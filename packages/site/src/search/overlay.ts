@@ -10,10 +10,9 @@ import overlayCss from "./overlay.css?inline";
 const RESULT_LIMIT = 10;
 const DEBOUNCE_MS = 150;
 
-// Hardcoded per the design brief (a real, frequent tag rather than a
-// build-time top-tag computation) — also the tag the search-filters e2e
-// fixtures already exercise, so the suggestion is guaranteed to return
-// results against real content.
+// Hardcoded to real, frequent tags rather than a build-time top-tag
+// computation — also what the search-filters e2e fixtures exercise, so
+// these are guaranteed to return results against real content.
 const SUGGESTIONS = ["type:guide", "tag:motion-canvas", "heat:cast"];
 
 interface PagefindResultData {
@@ -74,8 +73,7 @@ const TYPE_URL_PREFIXES: [string, string][] = [
 
 // Fallback only: Post.astro always stamps a `type:<value>` pagefind filter,
 // so `entry.filters.type` should be populated for every real result. This
-// exists for defensiveness (a page pagefind indexed without that filter)
-// per the run brief's "parse from url prefix as fallback" instruction.
+// covers a page pagefind indexed without that filter.
 function typeFromUrl(url: string): string | undefined {
   const path = new URL(url, window.location.origin).pathname;
   return TYPE_URL_PREFIXES.find(([prefix]) => path.startsWith(prefix))?.[1];
@@ -96,9 +94,9 @@ function escapeRegExp(value: string): string {
 }
 
 // Pagefind's own excerpt highlighting is keyed to indexed body text, not the
-// title meta field the mockup highlights — so the title is escaped and
-// re-highlighted here against the free-text query terms instead of trusting
-// any HTML from pagefind. `<mark>` is the only tag this ever emits.
+// title meta field, so the title is escaped and re-highlighted here against
+// the free-text query terms instead of trusting any HTML from pagefind.
+// `<mark>` is the only tag this ever emits.
 function highlightTitle(title: string, freeText: string): string {
   const escaped = escapeHtml(title);
   const words = freeText.trim().split(/\s+/).filter(Boolean);

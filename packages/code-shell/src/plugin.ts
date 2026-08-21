@@ -41,12 +41,9 @@ export const RESERVED_LANGS = new Set([...TERMINAL_LANGS, 'motion-canvas', 'fidd
 /** Fence meta keywords claimed by other plugins (motion-canvas, fiddle) that run earlier in the pipeline. */
 export const RESERVED_META_KEYWORDS = ['motion-canvas', 'fiddle'];
 
-/**
- * True for fences owned by another plugin (motion-canvas, fiddle, terminal). Those
- * plugins run earlier in the pipeline and should already have consumed their
- * blocks, but code-shell checks explicitly (belt-and-braces) rather than assuming
- * order.
- */
+// True for fences owned by another plugin. Those plugins run earlier in
+// the pipeline and should already have consumed their blocks, but
+// code-shell checks explicitly rather than assuming order.
 export function isReservedFence(node: Code): boolean {
     const lang = (node.lang ?? '').toLowerCase();
     if (RESERVED_LANGS.has(lang)) return true;
@@ -140,14 +137,9 @@ function measureIndent(line: string): number {
 const CONTEXT = 2;
 const MIN_RUN = 4;
 
-/**
- * Indentation-based fallback for `syntaxCollapse`, used when no tree-sitter grammar
- * matches the fence language. Keeps changed lines plus context and, for each, the
- * chain of enclosing scope lines both above (openers) and below (closers) by
- * indentation, then collapses the remaining fully-unchanged runs of at least
- * MIN_RUN lines. Less precise than the syntax pass — it can mistake template-literal
- * contents for scope — but language-agnostic.
- */
+// Indentation-based fallback for `syntaxCollapse`, used when no
+// tree-sitter grammar matches. Less precise than the syntax pass — it can
+// mistake template-literal contents for scope — but language-agnostic.
 export function autoCollapse(lines: string[], changed: number[]): Set<number> {
     const N = lines.length;
     const keep = new Set<number>();
@@ -213,12 +205,10 @@ function foldOpen(count: number): string {
 
 const FOLD_CLOSE = '</span></span></span>';
 
-/**
- * Rewrites the per-line spans Shiki produced: stamps `data-line` plus the
- * highlight/diff/focus markers, and wraps each contiguous `collapse` range in a
- * clickable fold that starts closed. Folds use overflow collapse rather than
- * `display:none` so the line-number counter stays continuous when closed.
- */
+// Rewrites the per-line spans Shiki produced: stamps `data-line` plus the
+// highlight/diff/focus markers, and wraps each contiguous `collapse` range
+// in a clickable fold that starts closed. Folds use overflow collapse
+// rather than `display:none` so the line-number counter stays continuous.
 function processLines(inner: string, meta: FenceMeta): string {
     const foldStart = new Map<number, number>();
     const foldEnd = new Set<number>();

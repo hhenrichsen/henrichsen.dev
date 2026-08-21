@@ -1,10 +1,8 @@
-// The CM6 bridge to the ts-worker: an async completion source (awaits the
-// worker's init promise instead of returning nothing while it warms up — the
-// first completion after activation waits on types.json plus worker init, on
-// the order of ~1s), a kind→CM `type` icon map, and the async auto-import
-// apply path (CM's `apply` callback is sync, so it withholds insertion,
-// awaits completionDetails, then dispatches one atomic transaction if the
-// doc is still at the version it was requested against).
+// The CM6 bridge to the ts-worker: an async completion source, a kind→CM
+// `type` icon map, and the async auto-import apply path (CM's `apply`
+// callback is sync, so it withholds insertion, awaits completionDetails,
+// then dispatches one atomic transaction if the doc is still at the
+// version it was requested against).
 import type { CompletionContext, Completion, CompletionResult } from "@codemirror/autocomplete";
 import type { EditorView } from "@codemirror/view";
 import { syntaxTree } from "@codemirror/language";
@@ -48,11 +46,9 @@ function toCmType(kind: string): string {
 const MODULE_SPECIFIER_PARENTS = new Set(["ImportDeclaration", "ExportDeclaration", "DynamicImport"]);
 
 // True when `pos` sits inside a module-specifier string literal — routes
-// through the allowlist-by-specifier-text path (ts-worker.ts's
-// `isModuleSpecifierContext` branch) rather than the `.`/`<`/`@` member
-// path, since TS entries in that position often carry no `source` field to
-// filter on. Exported for direct CM-source-level testing (acceptance
-// example 5).
+// through the allowlist-by-specifier-text path rather than the `.`/`<`/`@`
+// member path, since TS entries in that position often carry no `source`
+// field to filter on.
 export function insideModuleSpecifier(context: CompletionContext): boolean {
   const node = syntaxTree(context.state).resolveInner(context.pos, -1);
   if (node.name !== "String") return false;
@@ -134,9 +130,8 @@ export function tsCompletionSource(options: TsCompletionOptions) {
       apply: (view: EditorView, _completion: Completion, applyFrom: number, applyTo: number) => {
         void (async () => {
           const currentVersion = options.getDocVersion();
-          // Only entries TS actually flagged as needing one (`hasAction`)
-          // are worth the round trip — everything else is a plain in-scope
-          // completion with no import to add.
+          // Only entries TS flagged as needing one (`hasAction`) are worth
+          // the round trip.
           const details = entry.hasAction
             ? await options.client.completionDetails(
                 options.docId,
@@ -160,13 +155,10 @@ export function tsCompletionSource(options: TsCompletionOptions) {
             : { from: applyFrom, to: applyTo, insert: insertText };
 
           if (entry.hasAction) {
-            // TS said this completion needs an import action. `details` is
-            // null both when the worker never had one to give (init/doc
-            // mismatch) and when it deliberately withheld one because every
-            // code action TS proposed touched a file other than this doc
-            // (ts-worker.ts's mapCodeAction) — either way, inserting the
-            // bare symbol here would leave an unresolved reference the user
-            // never asked to type unqualified.
+            // `details` is null when the worker had nothing to give, or
+            // withheld it because every code action touched a file other
+            // than this doc — either way, inserting the bare symbol would
+            // leave an unresolved reference.
             if (!details?.codeActions || details.codeActions.length === 0) {
               console.warn(
                 `[fiddle] Dropped completion "${entry.name}": its import action was unavailable or touched a file this editor doesn't own.`,

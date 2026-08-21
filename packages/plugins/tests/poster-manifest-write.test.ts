@@ -94,8 +94,6 @@ describe("atomic manifest on simulated failure", () => {
     });
     const before = readFileSync(manifestPath, "utf8");
 
-    // Simulates the render-posters.ts control flow: a run with one failure
-    // never calls writeManifestAtomic at all.
     const newEntries = {
       "good:1920x1080:f0.2": {
         src: "/posters/good.png",

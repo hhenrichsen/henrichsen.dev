@@ -73,13 +73,11 @@ function buildProject(
   variables: Record<string, unknown>,
 ): Project {
   // makeScene2D() only returns a SceneDescription; Player/Presenter fill in
-  // the remaining runtime fields (size, playback, logger, ...) before
-  // instantiating the scene. onReplaced is the exception: Presenter reads
-  // scene config through `description.onReplaced.current`, so the dispatcher
-  // must exist up front (Player merely optional-chains a subscription to it).
-  // name is likewise required on FullSceneDescription: Slides.toId() uses
-  // `${scene.name}:${slideName}`, so a missing name produces "undefined:*"
-  // slide ids.
+  // the remaining runtime fields. onReplaced is the exception: Presenter
+  // reads scene config through `description.onReplaced.current`, so the
+  // dispatcher must exist up front. name is likewise required on
+  // FullSceneDescription: Slides.toId() uses `${scene.name}:${slideName}`,
+  // so a missing name produces "undefined:*" slide ids.
   const fullScene = scene as unknown as FullSceneDescription;
   fullScene.onReplaced = new ValueDispatcher(fullScene);
   fullScene.name = name;
@@ -385,7 +383,7 @@ export class MotionCanvasPresenter {
 
   // Player-only. Mirrors Player.onStateChanged so callers can drive a
   // play/pause icon purely off engine state rather than seeding it once from
-  // a local boolean that can drift (e.g. after stop() pauses playback).
+  // a local boolean that can drift out of sync with the player.
   onStateChanged(callback: (paused: boolean) => void): () => void {
     return (
       this.player?.onStateChanged.subscribe((state) => callback(state.paused)) ??
@@ -394,16 +392,12 @@ export class MotionCanvasPresenter {
   }
 
   // Seeks within the current segment of a slide scene. Presenter.playback.seek()
-  // is an internal-only API — there's no request-shaped seek for Presenter
-  // playback yet (the fork's source gained requestSeek()/requestReset() after
-  // the 0.3.1 release; switch once published, same as seekToBeginning) — and
-  // unlike requestSlide()/resume(), it isn't loop-consumed state: it's an
-  // async mutation that starts immediately when called. Firing one per
-  // pointermove would let overlapping seeks race each other and race the
-  // Presenter's own loop, so scrub input is serialized and coalesced here:
-  // while a seek is in flight, newer frames just replace the pending target;
-  // once the seek settles, exactly one more seek fires for the latest
-  // pending frame, if it still differs from what was last requested.
+  // is internal-only with no request-shaped seek yet (the fork gained
+  // requestSeek()/requestReset() after 0.3.1; switch once published), and
+  // unlike requestSlide()/resume() it's an async mutation that starts
+  // immediately. Scrub input is serialized and coalesced here: while a seek
+  // is in flight, newer frames replace the pending target; once it settles,
+  // one more seek fires for the latest pending frame if it still differs.
   seekWithinSegment(frame: number): void {
     if (!this.scenePresenter) return;
     this.pendingScrubFrame = frame;
@@ -428,11 +422,9 @@ export class MotionCanvasPresenter {
 
   async seekToBeginning(): Promise<void> {
     if (!this.scenePresenter) return;
-    // The Presenter run loop is a continuous rAF loop (loop() ends by
-    // re-requesting itself even when playback is finished), so playback state
-    // reset here is consumed on the next iteration. The published package has
-    // no request-shaped reset yet — the fork's source gained requestReset()
-    // after the 0.3.1 release; switch to it once published.
+    // The Presenter run loop is a continuous rAF loop, so this reset is
+    // consumed on the next iteration. No request-shaped reset yet — the
+    // fork gained requestReset() after 0.3.1; switch to it once published.
     await this.scenePresenter.playback.reset();
   }
 
@@ -445,8 +437,7 @@ export class MotionCanvasPresenter {
 
     presenter.requestSlide(slideId);
     // requestSlide() only queues the request; Presenter's loop() consumes it
-    // asynchronously (and consumes any queued resume() before it, in the
-    // same tick). Resolving on request instead of arrival is what let
+    // asynchronously. Resolving on request instead of arrival is what let
     // resumeSlide() land on the still-current slide instead of the target
     // one, so this waits for the onInfoChanged dispatch that actually
     // reflects the requested slide as current.

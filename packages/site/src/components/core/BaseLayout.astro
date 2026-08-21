@@ -49,11 +49,8 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
   <head>
     <meta charset="UTF-8" />
     <script is:inline>
-      // Pre-paint theme resolution: default is Mocha (no class); the "light"
-      // class opts into Latte. Legacy stored values from before this flip
-      // ("dark"/"light", the old class-presence booleans) map onto the new
-      // theme names 1:1 — "dark" meant "showing Mocha", "light" meant
-      // "showing Latte" — so existing visitors keep the theme they had.
+      // Pre-paint theme resolution: default is Mocha; "light" class opts into
+      // Latte. "dark"/"light" legacy stored values map onto "mocha"/"latte".
       (function () {
         function normalize(value) {
           if (value === "mocha" || value === "latte") return value;
@@ -67,10 +64,8 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
         } catch (e) {
           stored = null;
         }
-        // First visit follows the OS: an explicit light preference gets
-        // Latte; dark or no preference gets Mocha. Only explicit choices
-        // (stored values) persist — an OS-derived default keeps following
-        // the OS until the reader toggles.
+        // No stored choice: follow the OS preference instead of persisting
+        // a default, so it keeps tracking the OS until the reader toggles.
         var theme = stored;
         if (!theme) {
           theme = window.matchMedia("(prefers-color-scheme: light)").matches
@@ -147,11 +142,8 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
         .mc-controls[data-mc-static] button {
           display: none !important;
         }
-        /* No JS: the fiddle can't activate either — copy/run/reset would
-           just promise something that will never happen. The drawer toggle
-           is dead too (nothing writes lines without JS, and CodeFold.astro
-           is what makes it clickable), so hide it rather than leave a
-           button that does nothing. */
+        /* No JS: the fiddle can't activate, so copy/run/reset and the
+           drawer toggle (CodeFold.astro makes it clickable) are dead. */
         .fiddle-copy,
         .fiddle-run,
         .fiddle-reset,
@@ -177,11 +169,9 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
 </html>
 
 <style>
-  /* Header/footer are full-bleed BANDS (own styles); the page body between
-     them is a centered container — wider than the mocks' 1120px reference
-     (that's a floor, not a cap) but never left-aligned or edge to edge.
-     Individual pages/components still carry their own horizontal padding
-     inside this column (post plate, index lists, doors). */
+  /* Header/footer are full-bleed bands; the page body between them is a
+     centered container. Pages/components carry their own horizontal
+     padding inside this column. */
   .shell {
     display: flex;
     flex-direction: column;
@@ -220,13 +210,9 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
     }
   });
 
-  // Header command typewriter: the header persists across swaps
-  // (transition:persist), so the incoming page's server-rendered command
-  // text never reaches the live DOM on its own — it has to be read off
-  // `e.newDocument` here, before Astro's own swap logic reuses the
-  // persisted (old) header node in place of the new one. `from` is what's
-  // currently on screen; `to` is the next page's command. Both are cheap to
-  // capture even when nothing changes (from === to on same-command nav).
+  // The header persists across swaps (transition:persist), so the incoming
+  // page's command text has to be read off `e.newDocument` here before
+  // Astro reuses the persisted header node in place of the new one.
   let pendingCommand: { from: string; to: string } | null = null;
 
   document.addEventListener("astro:before-swap", (e) => {
@@ -269,9 +255,8 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
     if (run === typeToken) el.textContent = to;
   }
 
-  // The full command is the source of truth (data-cmd-full); the rendered
-  // text drops leading path segments one at a time (`cat blog/2026/x.md` →
-  // `cat 2026/x.md` → `cat x.md`) until it fits the prompt cell.
+  // Drops leading path segments one at a time (`cat blog/2026/x.md` →
+  // `cat x.md`) until the command fits the prompt cell.
   function fitCommand(el: HTMLElement): void {
     const full = el.dataset.cmdFull ?? el.textContent ?? "";
     el.textContent = full;
@@ -319,11 +304,8 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
     typeCommand(el, pending.from, pending.to, ++typeToken).then(() => fitCommand(el));
   });
 
-  // Click-to-activate: the motion-canvas runtime chunk only loads once a
-  // reader actually activates a player, never on page load (unless the fast
-  // path below fires first). Real <button>s in the static chrome get
-  // Enter/Space for free via their native click event; the click delegate
-  // below also covers clicks on the poster itself.
+  // The motion-canvas runtime chunk loads once a reader activates a player,
+  // never on page load (unless the eager fast path below fires first).
   let bound = false;
   let runtime: Promise<typeof import("../../motion-canvas/runtime")> | null =
     null;
@@ -344,11 +326,8 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
     }
   }
 
-  // Click activation is itself the play action, matching the click-to-play
-  // facades elsewhere in the site. De-duplication against a concurrent
-  // eager-path activation for the same container lives in fiddle-runtime.ts
-  // (activateFiddle's pendingActivations map) — every caller here just
-  // calls straight through and awaits whatever's already in flight.
+  // De-duplication against a concurrent eager activation lives in
+  // fiddle-runtime.ts's pendingActivations map; callers here just await it.
   async function activateFiddle(container: HTMLElement): Promise<boolean> {
     if (container.dataset.fiddleInitialized) return false;
     try {
@@ -361,25 +340,16 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
     }
   }
 
-  // Run's real recompile listener only attaches once activation finishes
-  // (fiddle-runtime.ts wires it up as the last step) — a pre-activation
-  // click on Run has to activate first, then re-dispatch itself so the
-  // now-attached listener actually runs the compile. The synthetic click
-  // re-enters this same delegate, but by then fiddleInitialized is set, so
-  // it falls through to the native listener instead of activating again.
-  // Also the eager-hydration-race path: if an eager activation (started
-  // with autoPlay possibly false, under reduced motion) is already in
-  // flight, this joins it via activateFiddle's shared promise rather than
-  // dropping the click's intent.
+  // Run's recompile listener only attaches once activation finishes
+  // (fiddle-runtime.ts wires it up last), so a pre-activation click on Run
+  // has to activate first, then re-dispatch itself to reach that listener.
   async function activateThenRun(container: HTMLElement, runButton: HTMLElement) {
     const activated = await activateFiddle(container);
     if (activated) runButton.click();
   }
 
-  // Same race as Run, for Play: a click on the play control while an eager
-  // (possibly non-autoplaying) activation is still in flight has to run
-  // after that activation resolves, and force playback regardless of the
-  // eager path's own autoPlay decision.
+  // Same shape as Run, for Play: forces playback once activation resolves,
+  // regardless of the eager path's own autoPlay decision.
   async function activateThenPlay(container: HTMLElement) {
     const activated = await activateFiddle(container);
     if (!activated) return;
@@ -388,12 +358,10 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
     if (playButton && canvasBox?.dataset.paused === "true") playButton.click();
   }
 
-  // Copy reads the live editor's source once a fiddle is activated
-  // (fiddle-runtime.ts exposes `window.__fiddleInstances` unconditionally —
-  // see its own comment), and otherwise falls back to the static code-shell
-  // pane's line text, same extraction CopyCode.astro uses. Kept in the
-  // always-loaded chrome script rather than the lazy fiddle chunk: copy has
-  // to work before a reader ever clicks to activate.
+  // Reads the live editor's source once a fiddle is activated
+  // (`window.__fiddleInstances`, exposed by fiddle-runtime.ts), otherwise
+  // falls back to the static code-shell pane's line text. Kept in the
+  // always-loaded chrome script since copy has to work pre-activation.
   interface LiveFiddleInstance {
     container: HTMLElement;
     editor: { getValue(): string };
@@ -441,11 +409,8 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
 
   // Toggles fullscreen on a `.mc-frame__fullscreen` chip's target — the
   // standalone player's `.mc-frame`, or (via `data-fullscreen-target`) the
-  // fiddle's `.fiddle-pane-animation` — reflects state on the button itself
-  // (aria-pressed + label) rather than waiting on the lazy motion-canvas/
-  // fiddle runtime chunks, since the chip has to work pre-activation the
-  // same way the fiddle's Copy button does. One delegate/listener pair
-  // generalized over both call sites instead of a second copy.
+  // fiddle's `.fiddle-pane-animation`. State lives on the button itself so
+  // it works pre-activation, without waiting on the lazy runtime chunks.
   function fullscreenTargetOf(button: HTMLElement): HTMLElement | null {
     const selector = button.dataset.fullscreenTarget || ".mc-frame";
     return button.closest<HTMLElement>(selector);
@@ -480,11 +445,9 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
 
   // Resizable divider between a fiddle's code and animation panes: pointer
   // drag + keyboard nudge, both writing `--fiddle-anim-width` onto the
-  // closest `.fiddle-split`. Session-only by design (no persistence) — the
-  // inline style simply lives as long as the DOM node does, so a reload
-  // resets it for free. Bounds mirror remark-motion-canvas.ts's
-  // FIDDLE_ANIM_MIN_WIDTH/MAX_WIDTH/DEFAULT_WIDTH (a different package, no
-  // shared constants module — keep both in sync if either changes).
+  // closest `.fiddle-split`. Session-only (no persistence). Bounds mirror
+  // remark-motion-canvas.ts's FIDDLE_ANIM_MIN_WIDTH/MAX_WIDTH/DEFAULT_WIDTH
+  // — no shared constants module, keep both in sync if either changes.
   const FIDDLE_ANIM_MIN = 180;
   const FIDDLE_ANIM_MAX = 480;
   const FIDDLE_ANIM_DEFAULT = 296;
@@ -582,12 +545,10 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
     });
   }
 
-  // Collapse/restore toggle chips (shared header row — the fiddle has no
-  // per-pane header of its own): only one pane can be collapsed at a time,
-  // so collapsing the other pane implicitly restores whichever was
-  // collapsed before. `.fiddle-split`'s `data-collapsed` drives the CSS;
-  // `display:none` on the hidden pane keeps CodeMirror/the iframe mounted
-  // rather than tearing them down.
+  // Only one pane can be collapsed at a time, so collapsing the other pane
+  // implicitly restores whichever was collapsed before. `display:none` on
+  // the hidden pane keeps CodeMirror/the iframe mounted rather than
+  // tearing them down.
   function toggleFiddleCollapse(chip: HTMLElement): void {
     const target = chip.dataset.collapseTarget;
     if (target !== "code" && target !== "animation") return;
@@ -623,11 +584,8 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
         copyFiddleSource(copyButton);
         return;
       }
-      // Broad activation surface: the code pane, the preview box, the play
-      // button, or the run button all activate — copy (handled above) and
-      // the drawer toggle (CodeFold.astro) are the only fiddle-chrome clicks
-      // that don't. Play and Run stay the keyboard path (real <button>s,
-      // native Enter/Space); the pane/box are mouse-only broad surface.
+      // The code pane, preview box, play button, and run button all
+      // activate; copy and the drawer toggle (CodeFold.astro) don't.
       const fiddleContainer = e.target.closest<HTMLElement>("[data-fiddle]");
       if (fiddleContainer) {
         const runButton = e.target.closest<HTMLElement>(".fiddle-run");
@@ -648,11 +606,9 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
     });
   }
 
-  // Fast path: the runtime module stamps its pinned engine version into
-  // localStorage once it loads. A matching stamp here means the engine
-  // chunk is already cached from a previous activation, so every container
-  // hydrates immediately with its original autoplay semantics instead of
-  // waiting for a click.
+  // A matching engine-version stamp in localStorage means the runtime chunk
+  // is already cached from a previous activation, so every container
+  // hydrates immediately instead of waiting for a click.
   function initEagerMotionCanvas() {
     let stored: string | null = null;
     try {
@@ -666,19 +622,12 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
   }
 
   // Same fast path, fiddle-side: a matching `fiddle-runtime` stamp means the
-  // editor/host/compiler chunk is already cached, so every fiddle on the
-  // page hydrates immediately (editor and all) instead of waiting for a
-  // click — same as returning-visitor mc players autoplaying. Under
-  // prefers-reduced-motion the fiddle still hydrates (the editor's useful
-  // without motion), it just doesn't start the scene running.
-  //
-  // Two guards the mc-engine fast path doesn't need: (1) a page with no
-  // fiddles at all must never import this chunk just because a stamp is
-  // present — checked before anything else. (2) the stamp is the vendor
-  // hash + editor-stack fingerprint (FIDDLE_VENDOR_STAMP, generated at
-  // vendor-build time — see build-vendor.ts), not a hand-bumped constant;
-  // a mismatch means a vendor/editor bump happened since the stamp was
-  // written, so it's cleared rather than trusted.
+  // editor/host/compiler chunk is already cached, so every fiddle hydrates
+  // immediately instead of waiting for a click. Under prefers-reduced-motion
+  // it still hydrates, it just doesn't start the scene running. The stamp is
+  // the vendor hash + editor-stack fingerprint (FIDDLE_VENDOR_STAMP,
+  // generated at vendor-build time); a mismatch clears it rather than
+  // trusting a stale vendor/editor bump.
   function initEagerFiddle() {
     if (!document.querySelector("[data-fiddle]")) return;
     let stored: string | null = null;
@@ -710,10 +659,8 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
   initEagerMotionCanvas();
   initEagerFiddle();
 
-  // Click-to-activate for search: same lazy-chunk shape as the motion-canvas
-  // and fiddle activators above, but the whole overlay (DOM + pagefind) is
-  // one chunk, imported on the first trigger — prompt click, "/", or
-  // Ctrl/Cmd+K — never on page load.
+  // The whole search overlay (DOM + pagefind) is one chunk, imported on the
+  // first trigger — prompt click, "/", or Ctrl/Cmd+K — never on page load.
   let searchModule: Promise<typeof import("../../search/overlay")> | null = null;
   let searchBound = false;
 
@@ -730,11 +677,9 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
   function initSearchActivator(): void {
     if (searchBound) return;
     searchBound = true;
-    // Capture phase, ahead of ClientRouter's own bubble-phase click
-    // listener (registered from <ClientRouter /> in <head>, so it runs
-    // before this script's bubble-phase listeners would): ClientRouter
-    // checks `ev.defaultPrevented` before intercepting the /search href as
-    // an internal navigation, so this preventDefault has to land first.
+    // Capture phase so this runs before ClientRouter's bubble-phase click
+    // listener, which checks `ev.defaultPrevented` before intercepting the
+    // /search href as an internal navigation.
     document.addEventListener(
       "click",
       (e) => {

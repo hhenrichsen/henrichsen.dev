@@ -224,7 +224,6 @@ describe("createPlayerNode", () => {
     expect(img.attributes.find((a) => a.name === "height")?.value).toBe("600");
     expect(img.attributes.find((a) => a.name === "loading")?.value).toBe("lazy");
     expect(img.attributes.find((a) => a.name === "decoding")?.value).toBe("async");
-    // The frame and the figcaption still both render alongside it.
     expect(node.children[0]?.type).toBe("mdxJsxFlowElement");
     expect(node.children[1]?.type).toBe("mdxJsxFlowElement");
   });

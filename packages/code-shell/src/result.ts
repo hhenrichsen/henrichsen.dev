@@ -21,16 +21,9 @@ function renderOutput(node: Code, exit: string | undefined): string {
     return `<div class="code-result__output"${failedAttr}>${header}<pre>${escapeHtml(value)}</pre></div>`;
 }
 
-/**
- * Marks a `:::result{exit=…}` container directive as a `figure.code-result`
- * wrapper via `hName`/`hProperties`, leaving every non-`output` fenced code
- * block untouched so code-shell renders it in place later in the pipeline, and
- * replacing the ```output fence with a raw output pane. The output pane shows
- * `RESULT · EXIT <n>` chrome when `exit` is a valid integer, and `data-failed`
- * when it's non-zero. A directive with no output fence renders just the
- * wrapper. Directives named anything other than `result` pass through
- * untouched.
- */
+// Marks a `:::result{exit=…}` directive as a `figure.code-result` wrapper,
+// leaving non-`output` fenced code untouched for code-shell to render
+// later, and replacing the ```output fence with a raw output pane.
 export const remarkResult: Plugin<[], Root> = () => {
     return (tree) => {
         visit(tree, 'containerDirective', (directive: ContainerDirective) => {

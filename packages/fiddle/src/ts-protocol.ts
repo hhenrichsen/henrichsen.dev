@@ -1,9 +1,8 @@
-// Message shapes for the ts-worker (one worker, one LanguageService, shared
-// by every fiddle on the page). Every request AND response carries
+// Message shapes for the ts-worker (one worker, one LanguageService,
+// shared by every fiddle on the page). Doc-scoped requests/responses carry
 // {docId, docVersion, requestId}: the client drops any response whose
-// docVersion no longer matches what it holds for that doc (a stale
-// completion/diagnostics run racing a newer edit), or whose requestId it no
-// longer recognizes (a disposed doc, a superseded request).
+// docVersion no longer matches what it holds for that doc, or whose
+// requestId it no longer recognizes (a disposed doc, a superseded request).
 
 export interface TsCompletionEntry {
   name: string;
@@ -103,10 +102,8 @@ export type TsWorkerResponse =
   | { type: "error"; requestId: number; docId?: string; message: string };
 
 // Package specifiers the ts-worker's auto-import machinery is allowed to
-// pull a `source` from — mirrors compiler.ts's CORE_SPECIFIER_MAP (the
-// allowlist the Babel compiler already enforces at compile time). Anything
-// else is a real package in the closure (@codemirror/language, roughjs...)
-// that fiddle code itself can never import.
+// pull a `source` from — mirrors compiler.ts's CORE_SPECIFIER_MAP, the
+// allowlist the Babel compiler already enforces at compile time.
 export const AUTO_IMPORT_ALLOWLIST: ReadonlySet<string> = new Set([
   "@canvas-commons/core",
   "@canvas-commons/2d",

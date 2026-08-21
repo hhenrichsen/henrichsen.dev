@@ -152,12 +152,10 @@ function diagnosticFromParseError(error: unknown): FiddleDiagnostic {
   return { from: pos, to: pos, message, severity: "error" };
 }
 
-/**
- * Compiles fiddle source (motion-canvas or canvas-commons TSX, legacy
- * decorators and class properties) into a runnable ES module. Never throws:
- * parse errors, import-allowlist violations, and undeclared identifiers all
- * surface as diagnostics on the returned result.
- */
+// Compiles fiddle source (motion-canvas or canvas-commons TSX, legacy
+// decorators and class properties) into a runnable ES module. Never
+// throws: parse errors and import-allowlist violations surface as
+// diagnostics on the returned result.
 export function compileFiddle(
   source: string,
   options: CompileOptions = {},

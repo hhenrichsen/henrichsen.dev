@@ -4,15 +4,10 @@ import { withTree } from './parser';
 const CONTEXT = 1;
 const MIN_RUN = 4;
 
-/**
- * Syntax-aware collapse: parses the (combined) source with tree-sitter and keeps
- * each changed line plus the opener and closer of every enclosing node, then
- * collapses the remaining fully-unchanged runs of at least MIN_RUN lines. Folds
- * align to real syntax — a template literal is one node, not a stack of scopes —
- * so it doesn't mistake string contents for code structure or keep dangling
- * openers. Returns null for languages without a grammar, so the caller can fall
- * back to the indentation heuristic.
- */
+// Parses the source with tree-sitter and keeps each changed line plus the
+// opener/closer of every enclosing node, then collapses the remaining
+// fully-unchanged runs of at least MIN_RUN lines. Returns null for
+// languages without a grammar, so the caller falls back to indentation.
 export function syntaxCollapse(
     source: string,
     lang: string | null | undefined,

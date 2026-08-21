@@ -1,13 +1,10 @@
 // Message shapes shared by the host (parent document) and the harness
-// (sandboxed iframe). Handshake: the harness posts `ready` to the parent: the
-// host validates `event.source === iframe.contentWindow`, then transfers one
-// MessagePort into the iframe and drops its global message listener — every
-// later message flows over that port. `run`/`play`/`pause`/`seek` all carry
-// the current generation; the harness's `state`/`frame`/`duration`/`error`/
-// `console` replies echo it back, so either side can drop a stale message.
-// `configure` carries no generation: it's static per-fiddle setup (the
-// fence's declared render size), sent once before the first `run` — port
-// message order guarantees it lands first.
+// (sandboxed iframe). Handshake: the harness posts `ready`, the host
+// validates `event.source === iframe.contentWindow` and transfers one
+// MessagePort into the iframe; every later message flows over that port.
+// `run`/`play`/`pause`/`seek` carry the current generation, echoed back on
+// replies, so either side can drop a stale message. `configure` carries no
+// generation — it's sent once before the first `run`.
 
 export type ConsoleLevel = "log" | "info" | "warn" | "error" | "debug";
 export type ErrorKind = "compile" | "runtime";

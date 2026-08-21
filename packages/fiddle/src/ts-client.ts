@@ -1,11 +1,8 @@
-// Page-side lifecycle for the shared ts-worker: a lazy singleton created at
-// first fiddle activation, terminated on astro:before-swap, with every
-// pending RPC rejected on destruction so a later activation always starts
-// from a clean slate. Init failure (worker load or types.json fetch) OR a
-// later worker crash both degrade to no-completions/no-ts-lints without
-// breaking compile/run: every public method on this client always resolves
-// (never rejects) once past construction, so no call site needs its own
-// try/catch to stay safe. Reported once to the console.
+// Page-side lifecycle for the shared ts-worker: a lazy singleton created
+// at first fiddle activation, terminated on astro:before-swap. Init
+// failure or a later worker crash both degrade to no-completions/no-ts-
+// lints without breaking compile/run — every public method on this client
+// always resolves (never rejects) once past construction.
 import type { TsCompletionDetails, TsCompletionEntry, TsDiagnostic, TsWorkerRequest, TsWorkerResponse } from "./ts-protocol";
 
 interface PendingRequest {
@@ -63,10 +60,9 @@ class TsClientInternal implements TsClient {
       worker.onerror = (event: ErrorEvent) => this.disable(event.error ?? new Error(event.message));
       this.ready = this.init(typesUrl);
     } catch (error) {
-      // Synchronous `new Worker(...)` construction can throw for real
-      // (unsupported environment, blocked by CSP) — that must degrade the
-      // same way an async init failure does, not propagate out of
-      // getTsClient() and abort the caller's editor construction entirely.
+      // Synchronous `new Worker(...)` construction can throw for real; it
+      // must degrade the same way an async init failure does, not abort
+      // the caller's editor construction entirely.
       this.disable(error);
       this.ready = Promise.resolve(false);
     }
@@ -238,10 +234,9 @@ export interface GetTsClientOptions {
   createWorker?: () => Worker;
 }
 
-// Lazy singleton: the first fiddle activation on a page creates the worker
-// and starts loading types.json; every later activation (including a second
-// fiddle on the same page) reuses it. `astro:before-swap` tears it down so a
-// view transition never leaks a worker across page navigations.
+// Lazy singleton: the first fiddle activation creates the worker; every
+// later one reuses it. `astro:before-swap` tears it down so a view
+// transition never leaks a worker across page navigations.
 export function getTsClient(options: GetTsClientOptions): TsClient {
   if (!singleton) {
     const createWorker =

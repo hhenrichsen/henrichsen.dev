@@ -115,15 +115,11 @@ describe("createFiddleNode", () => {
     const header = findByClass(node, "code-shell__bar fiddle-frame__bar");
     expect(header).not.toBeNull();
     const tag = findByClass(header!, "code-shell__tag");
-    // Mockup 3a: the header names the language ("TYPESCRIPT"), not the fence
-    // tag uppercased ("TSX") — code-shell's own language display name.
     expect(tag?.children[0]).toEqual({ type: "text", value: "TypeScript" });
     const title = findByClass(header!, "code-shell__title");
     expect(title?.children[0]).toEqual({ type: "text", value: "scenes/scale.tsx" });
     const copy = findByClass(header!, "fiddle-copy");
     expect(copy?.name).toBe("button");
-    // Run is enabled from the start — it's a broad activation surface, not
-    // just a post-activation control.
     const run = findByClass(header!, "fiddle-run");
     expect(run?.attributes?.some((a) => a.name === "disabled")).toBe(false);
     const reset = findByClass(header!, "fiddle-reset");

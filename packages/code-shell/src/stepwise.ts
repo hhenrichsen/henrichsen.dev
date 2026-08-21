@@ -16,11 +16,8 @@ function parseActiveLines(meta: string | null | undefined): Set<number> {
     return parseBraceRanges(match[1], MAX_ACTIVE_LINE);
 }
 
-/**
- * Stamps `data-line` on every Shiki line span and `data-active` on the lines in
- * `active`. Active line numbers past the end (a cursor that has stepped beyond
- * the last line) are appended as empty active rows.
- */
+// Stamps `data-line` on every Shiki line span and `data-active` on lines
+// in `active`. Active line numbers past the end are appended as empty rows.
 function stampLines(inner: string, active: Set<number>): string {
     let lineIndex = 0;
     let out = '';
@@ -67,15 +64,11 @@ async function renderStepwise(directive: ContainerDirective): Promise<string> {
     return `<figure class="stepwise">${header}${panes.join('')}</figure>`;
 }
 
-/**
- * Renders a `:::stepwise` container directive as a two-pane state/execution
- * frame. The first fenced code block becomes the state pane, the second
- * becomes the source pane whose `{N}` meta marks the active (executing) line.
- * Both panes are highlighted with the shared code-shell Shiki theme. The whole
- * directive node is replaced with one raw html node — stepping through a
- * sequence is just consecutive `:::stepwise` blocks, zero client JS. Directives
- * named anything other than `stepwise` pass through untouched.
- */
+// Renders a `:::stepwise` container directive as a two-pane state/
+// execution frame. The first fenced code block becomes the state pane,
+// the second becomes the source pane whose `{N}` meta marks the active
+// line. Stepping through a sequence is just consecutive `:::stepwise`
+// blocks, zero client JS.
 export const remarkStepwise: Plugin<[], Root> = () => {
     return async (tree) => {
         const targets: Array<{ directive: ContainerDirective; parent: Parent; index: number }> = [];

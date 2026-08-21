@@ -40,10 +40,10 @@ const NAMED_DECL = new Set([
     'enum_declaration',
 ]);
 
-/** Returns the declaration identity a line introduces (e.g. `function:parseIndented`,
- * `member:Input`), used to align declarations across a change even when the header
- * line itself changed. Local variables inside a body are skipped — their names are
- * too generic to anchor on. */
+// Returns the declaration identity a line introduces (e.g.
+// `function:parseIndented`), used to align declarations across a change
+// even when the header line itself changed. Local variables inside a body
+// are skipped — their names are too generic to anchor on.
 function declOf(node: Parser.SyntaxNode, inBody: boolean): string | undefined {
     if (NAMED_DECL.has(node.type)) {
         const name = node.childForFieldName('name')?.text;
@@ -71,8 +71,8 @@ interface Analysis {
     declId: Array<string | undefined>;
 }
 
-/** Parses a source and returns, per line, whether it may anchor a diff and any
- * declaration identity it introduces. */
+// Parses a source and returns, per line, whether it may anchor a diff and
+// any declaration identity it introduces.
 function analyze(source: string, lang: string | null | undefined): Promise<Analysis | null> {
     const count = source.split('\n').length;
     return withTree(source, lang, (tree): Analysis => {
@@ -158,13 +158,11 @@ function uniqueCommon<T>(
     return { posB, countA, countB };
 }
 
-/**
- * Patience diff over lines, anchoring on (a) lines unique among the anchorable
- * (non-string/comment) lines of each side, and (b) declarations matched by identity
- * — so a declaration whose signature changed aligns to itself (its header reads as a
- * del/add pair) instead of being lumped into a neighbouring addition. Gaps with no
- * anchors fall back to jsdiff, except pure add/remove gaps which are emitted directly.
- */
+// Patience diff over lines, anchoring on (a) lines unique among the
+// anchorable (non-string/comment) lines of each side, and (b) declarations
+// matched by identity — so a declaration whose signature changed aligns to
+// itself instead of being lumped into a neighbouring addition.
+//
 // jsdiff joins each gap side back into text, and blank-only segments vanish in
 // that round-trip ('' reads as zero lines), drifting the origin counters. The
 // replay check catches any lossy result and falls back to a plain del/add gap.
@@ -278,13 +276,11 @@ function fromOps(ops: Op[]): DiffResult {
     return { lines, origins, ins, del, changed };
 }
 
-/**
- * Diffs two sources into one combined block where removed lines precede their
- * inserted replacements. Uses a syntax- and declaration-anchored patience diff so
- * moved/extracted literals and changed signatures read cleanly; falls back to a
- * line-level jsdiff for languages without a tree-sitter grammar. Returns the 1-based
- * ins/del sets plus, per combined line, which source file and 0-based line it came from.
- */
+// Diffs two sources into one combined block where removed lines precede
+// their inserted replacements. Uses a syntax- and declaration-anchored
+// patience diff so moved/extracted literals and changed signatures read
+// cleanly; falls back to a line-level jsdiff for languages without a
+// tree-sitter grammar.
 export async function buildDiff(
     before: string,
     after: string,

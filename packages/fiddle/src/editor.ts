@@ -48,15 +48,10 @@ function toCmDiagnostic(diagnostic: FiddleDiagnostic, docLength: number): Diagno
   return { from, to, message: diagnostic.message, severity: diagnostic.severity };
 }
 
-// @catppuccin/codemirror's published range didn't resolve cleanly against
-// the @codemirror/state|view|language versions @canvas-commons/2d already
-// pins in this workspace, so the theme is built from the site's own CSS
-// variables instead — consistent with how every other remark-emitted frame
-// (mc-*, code-shell) is themed. Background, gutter color, padding, and
-// line-height are pinned to code-shell's own values (theme.ts's colors,
-// global.css's `.code-shell__body`/`__code` geometry) — this editor mounts
-// in the same pane the static code-shell rendering occupied, so its content
-// shouldn't visibly shift on activation.
+// Background, gutter color, padding, and line-height are pinned to
+// code-shell's own values — this editor mounts in the same pane the
+// static code-shell rendering occupied, so its content shouldn't visibly
+// shift on activation.
 const fiddleEditorTheme = EditorView.theme(
   {
     "&": {
@@ -115,14 +110,9 @@ const fiddleHighlightStyle = HighlightStyle.define([
   { tag: [t.punctuation, t.operator], color: "var(--subtext)" },
 ]);
 
-/**
- * CodeMirror 6 editor for fiddle source: TS/JSX language support, a
- * Catppuccin-flavored theme, and a diagnostics channel the compiler's
- * {from, to, message, severity} results feed directly into.
- *
- * @remarks Tab indents (indentWithTab); Escape then Tab is CM6's built-in
- * keyboard escape hatch for focus navigation.
- */
+// CodeMirror 6 editor for fiddle source: TS/JSX language support, a
+// themed editor, and a diagnostics channel the compiler's results feed
+// into directly.
 export function createFiddleEditor(options: FiddleEditorOptions): FiddleEditor {
   const tsEnabled = Boolean(options.tsDocId && options.typesUrl);
   const fileName = options.tsDocId ? `/fiddles/${options.tsDocId}/index.tsx` : "";
@@ -175,15 +165,9 @@ export function createFiddleEditor(options: FiddleEditorOptions): FiddleEditor {
     closeBrackets(),
     autocompletion(),
     lintGutter(),
-    // Diagnostics are pushed manually via setDiagnostics()/the TS debounce
-    // above (the Babel compiler runs in a worker, not synchronously
-    // in-editor) — `null`, not a source function, registers the lint state
-    // field both push paths target without also scheduling an idle-delay
-    // re-lint. `linter(() => [])`'s `sources` facet is non-empty, so CM's
-    // own lint plugin fires after every doc change and dispatches an empty
-    // `setDiagnostics`, clobbering whichever push landed most recently;
-    // `linter(null)` contributes no source (@codemirror/lint filters nulls
-    // out of `sources`), so that scheduled re-lint never fires at all.
+    // `linter(null)` registers the lint state field with no source, so
+    // CM's own idle-delay re-lint never fires and clobbers a manually
+    // pushed diagnostic with an empty one.
     linter(null),
     fiddleEditorTheme,
     EditorView.updateListener.of((update) => {

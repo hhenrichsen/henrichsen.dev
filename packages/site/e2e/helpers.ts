@@ -81,9 +81,9 @@ export async function editorValue(page: Page, index = 0): Promise<string> {
   );
 }
 
-// The broad activation surface (mockup 3a reversal) has no single dedicated
-// button anymore — clicking the preview box is the canonical single-element
-// activation used by tests that don't care which surface they exercise.
+// The broad activation surface has no single dedicated button — clicking
+// the preview box is the canonical single-element activation used by tests
+// that don't care which surface they exercise.
 export async function activateFiddle(figure: Locator): Promise<void> {
   await figure.locator(".fiddle-canvas-box").click();
 }

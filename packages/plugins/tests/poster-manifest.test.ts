@@ -41,10 +41,8 @@ function figureOf(tree: Root): MdxImgLike {
   return tree.children[0] as unknown as MdxImgLike;
 }
 
-// The poster img now lives inside the letterboxed media box
-// (mc-frame > mc-body > mc-canvas-box > mc-canvas-media > img), not as a
-// direct figure child, so these tests search descendants instead of
-// figure.children directly.
+// The poster img lives inside the letterboxed media box, not as a direct
+// figure child, so this searches descendants.
 function findImg(node: MdxImgLike): MdxImgLike | undefined {
   if (node.name === "img") return node;
   for (const child of node.children) {

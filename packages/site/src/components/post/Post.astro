@@ -35,10 +35,9 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
 >
   {hasMath && <MathStyles />}
   <article id="top" class="h-entry" data-pagefind-body>
-    {/* Full-width header plate (mockup 5a–5c): everything above the body —
-        type, dates, reading time, heat, title, optional subtitle, optional
-        hero — lives here. Unset fields simply aren't rendered; the plate
-        never reserves space for them (5b). */}
+    {/* Full-width header plate: everything above the body — type, dates,
+        reading time, heat, title, optional subtitle, optional hero — lives
+        here. Unset fields simply aren't rendered. */}
     <div class="post-plate">
       <div class="post-plate__inner">
         {/* data-pagefind-ignore excludes this chrome row from the searchable
@@ -121,8 +120,8 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
       {tags.map((tag) => <span class="p-category" data-pagefind-filter="tag">{tag}</span>)}
     </p>
 
-    {/* Flat body (mockup 1h): no rounded card, frames carry the CRT. The
-        seam rail sits in this region, re-anchored from the plate. */}
+    {/* Flat body: no rounded card, frames carry the CRT. The seam rail
+        sits in this region, re-anchored from the plate. */}
     <div class="post-body">
       <div class:list={["post-body__inner", { "post-body__inner--rail": hasSeamRail }]}>
         {hasSeamRail && <SeamRail headings={headings} title={title} />}
@@ -139,13 +138,11 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
     width: 100%;
     --prose-measure: 88ch;
     /* SeamRail.astro's own width (200px) + padding-right (24px) at the
-       ≥1160px breakpoint — duplicated here rather than shared across files;
-       SeamRail.astro is the source of truth if it ever drifts. */
+       ≥1160px breakpoint — duplicated here; SeamRail.astro is the source
+       of truth if it ever drifts. */
     --rail-width: 224px;
-    /* Plate, body, and rail read as one centered composition (owner
-       correction): both bands cap their inner content to the same measure
-       and center it, rather than the plate running full width against a
-       narrower, separately-centered body. */
+    /* Plate, body, and rail read as one centered composition: both bands
+       cap their inner content to the same measure and center it. */
     --article-max: calc(var(--rail-width) + var(--prose-measure));
   }
 
@@ -253,12 +250,9 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
   /* Below the rail breakpoint this stacks the (fully expanded, no-JS-safe)
      rail above the content column; at ≥1160px it becomes rail | content,
      shrunk to its own combined width and centered as a unit — not balanced
-     against a trailing empty gutter (owner correction: killed the
-     auto|content|1fr grid). --prose-measure is the one knob for the
-     article's reading width — wider than the site used to run (owner
-     finding: "give things a bit more room to breathe"), still short of raw
-     100% because unbounded line length hurts readability regardless of how
-     much viewport is on offer. */
+     against a trailing empty gutter. --prose-measure is the one knob for
+     the article's reading width, short of 100% because unbounded line
+     length hurts readability regardless of viewport. */
   .post-body__inner {
     /* Positioning root for `.aside` margin notes at wide viewports
        (global.css) — `left: calc(100% + gap)` with no `top` set needs a

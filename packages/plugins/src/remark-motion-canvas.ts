@@ -360,10 +360,9 @@ function createStaticSlideControls(
   const segments = computeStaticSegments(entry?.slides ?? [], fps, durationFrames);
 
   const segmentNodes: MdxJsxFlowElement[] = segments.map((seg, index) => {
-    // Segment width is proportional to its duration in frames (mockup frame
-    // 03's segmented bar), not an equal split — `flex-basis: 0` alongside a
-    // duration-weighted `flex-grow` makes the segment's rendered width track
-    // its share of the total duration.
+    // Segment width is proportional to its duration in frames, not an
+    // equal split — `flex-basis: 0` with a duration-weighted `flex-grow`
+    // tracks its share of the total duration.
     const attributes: MdxJsxAttribute[] = [
       {
         type: "mdxJsxAttribute",
@@ -541,12 +540,9 @@ function createControlBar(
 }
 
 // The letterboxed media box: a poster occupies it before activation, a
-// canvas after (runtime.ts appends the canvas into `.mc-canvas-media`
-// itself). Same container-query letterbox technique as the fiddle's
-// `.fiddle-canvas-box`/`.fiddle-canvas-media` (proven there against the
-// "hatch binds to the wrong box" bug) — the outer box gets a definite size
-// from `--mc-ar`/`--mc-ar-decimal` instead of a sibling pane's flex height,
-// since a standalone player has no such sibling.
+// canvas after. The outer box gets a definite size from
+// `--mc-ar`/`--mc-ar-decimal` since a standalone player has no sibling
+// pane to derive a flex height from.
 function createPlayerCanvasBox(
   block: MotionCanvasBlock,
   poster: PosterManifestEntry | null,
@@ -745,21 +741,10 @@ function createFiddleDivider(): MdxJsxFlowElement {
   };
 }
 
-// The fiddle frame's shared header: window-dot chrome tag, filename,
-// language badge, and copy/run/reset — the same header spans both
-// the code and animation panes in both the static and activated states, so
-// it's built once here rather than per-state. Reuses code-shell's own bar
-// classes (`.code-shell__bar`/`__tag`/`__title`/`__rule`) instead of forking
-// a parallel set — the fiddle-* classes below only exist for the buttons
-// code-shell doesn't have. The two collapse chips live here (not a per-pane
-// header) since the fiddle only has this one shared header row; each toggles
-// `data-collapsed` on the sibling `.fiddle-split` via BaseLayout's delegate.
-// A collapse/restore toggle chip for one pane — quiet chrome (border box,
-// mono microlabel) matching `.mc-frame__fullscreen`'s vocabulary rather than
-// the colored action buttons (Copy/Run/Reset). `data-collapse-target`
+// A collapse/restore toggle chip for one pane. `data-collapse-target`
 // names which pane it hides; BaseLayout's delegate reads it to flip
-// `.fiddle-split`'s `data-collapsed` and keep both chips' aria-pressed in
-// sync (only one pane can be collapsed at a time).
+// `.fiddle-split`'s `data-collapsed` (only one pane can be collapsed at a
+// time).
 function createFiddleCollapseChip(
   target: "code" | "animation",
   label: string,
@@ -778,6 +763,10 @@ function createFiddleCollapseChip(
   };
 }
 
+// The fiddle frame's shared header: window-dot chrome tag, filename,
+// language badge, and copy/run/reset. Built once here rather than per-pane
+// since it spans both the code and animation panes, reusing code-shell's
+// own bar classes instead of forking a parallel set.
 function createFiddleFrameHeader(block: MotionCanvasBlock): MdxJsxFlowElement {
   const language = resolveLanguage("typescript");
   const filename = block.title ?? "fiddle.tsx";
@@ -893,13 +882,10 @@ function createFiddleCanvasBox(
   };
 }
 
-// The animation pane's own header row: just the fullscreen chip, right-
-// aligned above the letterboxed box. Reuses `.mc-frame__fullscreen`'s class
-// (so BaseLayout's one delegate/CSS handles both the standalone player and
-// the fiddle) with `data-fullscreen-target` pointed at the pane instead of
-// the whole `.mc-frame` — fullscreening the pane, not the frame, keeps the
-// code editor and frame chrome out of the fullscreen view while leaving the
-// preview's own play/seek controls (appended into this same pane) usable.
+// Reuses `.mc-frame__fullscreen`'s class (one delegate/CSS handles both
+// the standalone player and the fiddle) with `data-fullscreen-target`
+// pointed at the pane, not the whole `.mc-frame`, so fullscreening keeps
+// the code editor out of view.
 function createFiddlePaneHeader(): MdxJsxFlowElement {
   return {
     type: "mdxJsxFlowElement",
@@ -927,17 +913,9 @@ function createFiddlePaneHeader(): MdxJsxFlowElement {
   };
 }
 
-// The fiddle figure renders its final frame up front: one header spanning
-// both panes, a code pane holding the fence source (handed to code-shell as
-// a plain `code` node — its own header is hidden in CSS so only the fiddle
-// frame's header shows), and an animation pane holding the letterboxed
-// poster box plus static player controls. Activation swaps pane *contents*
-// (code-shell pre -> CodeMirror, poster -> iframe) in place; the frame,
-// header, and drawer persist across activation untouched.
 // The output drawer's header strip ships collapsed and empty in the static
-// markup (mockup 3a) — activation only ever appends lines and flips
-// data-open, it never builds this chrome, so the strip can't shift when JS
-// takes over.
+// markup — activation only ever appends lines and flips data-open, it
+// never builds this chrome, so the strip can't shift when JS takes over.
 function createFiddleDrawer(block: MotionCanvasBlock): MdxJsxFlowElement {
   const bodyId = `fiddle-drawer-${blockKey(block)}`;
   return {
@@ -1021,6 +999,11 @@ function createFiddleDrawer(block: MotionCanvasBlock): MdxJsxFlowElement {
   };
 }
 
+// Renders the fiddle figure's final frame up front: one header spanning
+// both panes, a code pane holding the fence source, and an animation pane
+// holding the letterboxed poster box plus static player controls.
+// Activation swaps pane *contents* in place; the frame, header, and drawer
+// persist across activation untouched.
 export function createFiddleNode(
   block: MotionCanvasBlock,
   codeNode: Code,

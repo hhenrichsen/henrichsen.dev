@@ -41,8 +41,7 @@ test.describe("seam rail — desktop block geometry", () => {
     // The demo page carries ~17 top-level sections sharing one budget —
     // several (title-only code frames) have almost no prose, so their raw
     // word-count share would compute to a couple of pixels. The floor
-    // (mockups4 6b/6d: clamp(24px, …)) keeps every one of them a usable
-    // target regardless.
+    // keeps every one of them a usable target regardless.
     const heights = await page
       .locator(".seam-rail__panel .seam-rail__section")
       .evaluateAll((items) => items.map((el) => el.getBoundingClientRect().height));
@@ -146,7 +145,7 @@ test.describe("seam rail — desktop block geometry", () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
   });
 
-  test("the return-to-top block follows mockup 2b/2c: title alone at the top, ↑ TOP mark once scrolled", async ({
+  test("the return-to-top block shows the title alone at the top, ↑ TOP mark once scrolled", async ({
     page,
   }) => {
     await page.goto(DEMO_PATH);
@@ -310,9 +309,9 @@ test.describe("seam rail — mobile", () => {
     // No labeled sidebar squeezed into mobile — just the edge column.
     await expect(page.locator(".seam-rail__panel")).toBeHidden();
 
-    // The strip lives in the page grid (mockups4 6f): the rail is a grid
-    // column with in-flow/sticky positioning, and the content column starts
-    // to its right — nothing is position:fixed.
+    // The strip lives in the page grid: the rail is a grid column with
+    // in-flow/sticky positioning, and the content column starts to its
+    // right — nothing is position:fixed.
     const positions = await page.evaluate(() => ({
       rail: getComputedStyle(document.querySelector(".seam-rail")!).position,
       edge: getComputedStyle(document.querySelector(".seam-rail__edge")!).position,
