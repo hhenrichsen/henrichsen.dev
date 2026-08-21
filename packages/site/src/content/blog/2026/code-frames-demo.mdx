@@ -442,6 +442,20 @@ And a plain quote, no attribution line, rendered unchanged:
 
 > Not every blockquote is a citation — some are just quotes.
 
+A normal table:
+
+| Signal | Unit | Notes | Default | Share |
+| --- | --- | ---: | --- | --- |
+| `slide.time` | seconds | from `thread.fixed` | 1 | 12.5% |
+| `onFrameChanged` | frames | rounds via `fps` | 1,024 | 3 frames |
+
+A table wide enough to force horizontal scroll on its own, independent of
+the viewport:
+
+| Column A | Column B | Column C | Column D | Column E | Column F | Column G |
+| --- | --- | --- | --- | --- | --- | --- |
+| alphabravocharliedelta | echofoxtrotgolfhotel | indiajulietkilolima | mikenovemberoscarpapa | quebecromeosierratango | uniformvictorwhiskeyxray | yankeezulualphabravo |
+
 Inline code and inline math in the same sentence: the chip background on
 `getColors()` should read the same tone as the one on $x = \frac{-b \pm
 \sqrt{b^2 - 4ac}}{2a}$, without disturbing the line it sits on.
@@ -480,6 +494,16 @@ g(x) &= f(x) - 1 && \text{define}
 \end{align}
 $$
 :::
+
+A captioned figure, a paragraph consisting solely of an image with a title
+attribute:
+
+![OG placeholder](/img/og.png "Reusing the OG placeholder — any public/ image works here")
+
+A second figure, so build-time numbering shows 01 then 02 in document
+order rather than a single hardcoded label:
+
+![OG placeholder](/img/og.png "A second figure, for the numbering demo")
 
 ## Gnarly math
 

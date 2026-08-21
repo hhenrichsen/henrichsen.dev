@@ -17,6 +17,8 @@ import {
   remarkMarginFootnotes,
   remarkAdmonition,
   remarkQuoteAttribution,
+  remarkFigure,
+  remarkTableWrap,
   remarkDerivation,
   MATH_ERROR_COLOR,
 } from "@henrichsen.dev/plugins/remark-prose";
@@ -144,6 +146,8 @@ export default defineConfig({
       remarkMotionCanvas,
       remarkCodeShell,
       remarkQuoteAttribution,
+      remarkFigure,
+      remarkTableWrap,
       remarkMath,
       remarkMathFlag,
       // Must run after remarkMath (needs the `$$...$$` align block already

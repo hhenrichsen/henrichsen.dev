@@ -467,6 +467,89 @@ test.describe("attributed quote", () => {
   });
 });
 
+test.describe("tables", () => {
+  test("a wide table scrolls inside its own wrapper, not the page body", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const wrapper = page.locator(".table-wrap", { hasText: "alphabravocharliedelta" });
+    await expect(wrapper).toBeAttached();
+
+    const overflowsWrapper = await wrapper.evaluate(
+      (el) => el.scrollWidth > el.clientWidth,
+    );
+    expect(overflowsWrapper).toBe(true);
+
+    const bodyFits = await page.evaluate(
+      () => document.body.scrollWidth <= document.body.clientWidth,
+    );
+    expect(bodyFits).toBe(true);
+  });
+
+  test("keeps the header band and alignment attrs", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const wrapper = page.locator(".table-wrap", { hasText: "Signal" });
+    await expect(wrapper.locator("thead th").first()).toHaveText("Signal");
+    const notesCell = wrapper.locator("td", { hasText: "from" }).first();
+    const align = await notesCell.evaluate((el) => getComputedStyle(el).textAlign);
+    expect(align).toBe("right");
+  });
+
+  test("the scroll region is a bordered plate with a scanlined crust header band", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const wrapper = page.locator(".table-wrap", { hasText: "Signal" });
+    const border = await wrapper.evaluate((el) => getComputedStyle(el).borderTopWidth);
+    expect(border).toBe("1px");
+
+    const th = wrapper.locator("thead th").first();
+    const [background, image] = await Promise.all([
+      th.evaluate((el) => getComputedStyle(el).backgroundColor),
+      th.evaluate((el) => getComputedStyle(el).backgroundImage),
+    ]);
+    // Same chrome recipe as the code-shell bar: crust under CRT scanlines.
+    expect(background).not.toBe("rgba(0, 0, 0, 0)");
+    expect(image).toContain("repeating-linear-gradient");
+  });
+
+  test("tables are theme-aware, not pinned the way the code frames are", async ({ page }) => {
+    const bands: string[] = [];
+    for (const colorScheme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(DEMO_PATH);
+      bands.push(
+        await page
+          .locator(".table-wrap thead th")
+          .first()
+          .evaluate((el) => getComputedStyle(el).backgroundColor),
+      );
+    }
+    expect(bands[0]).not.toBe(bands[1]);
+  });
+
+  test("a cell whose whole content is a number is set in the mono; prose cells are not", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const wrapper = page.locator(".table-wrap", { hasText: "Signal" });
+    const numeric = wrapper.locator("td.table-num");
+    // `1`, `12.5%`, `1,024` — but not `3 frames` (a number with a unit) or
+    // any of the prose/code cells.
+    await expect(numeric).toHaveCount(3);
+    await expect(numeric.nth(2)).toHaveText("1,024");
+    await expect(wrapper.locator("td", { hasText: "3 frames" })).not.toHaveClass(/table-num/);
+
+    const [numericFont, proseFont] = await Promise.all([
+      numeric.first().evaluate((el) => getComputedStyle(el).fontFamily),
+      wrapper
+        .locator("td", { hasText: "seconds" })
+        .first()
+        .evaluate((el) => getComputedStyle(el).fontFamily),
+    ]);
+    expect(numericFont).toContain("Ellograph");
+    expect(proseFont).not.toBe(numericFont);
+  });
+});
+
 test.describe("inline chips", () => {
   test("inline code and inline math get a chip background distinct from the paragraph", async ({
     page,
@@ -491,6 +574,28 @@ test.describe("inline chips", () => {
     const frameCode = page.locator(".code-shell__code").first();
     const bg = await frameCode.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(bg).toBe("rgba(0, 0, 0, 0)");
+  });
+});
+
+test.describe("figures", () => {
+  test("a lone image paragraph with a title renders a FIG number and a figcaption from the title, not alt text", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = page.locator(".prose-figure").first();
+    await expect(figure).toBeVisible();
+    await expect(figure.locator(".prose-figure__number")).toHaveText("FIG 01");
+    const captionText = figure.locator(".prose-figure__caption-text");
+    await expect(captionText).toHaveText("Reusing the OG placeholder — any public/ image works here");
+    await expect(figure.locator("img")).toHaveAttribute("alt", "OG placeholder");
+  });
+
+  test("numbers figures 01 then 02 in document order", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const numbers = page.locator(".prose-figure__number");
+    await expect(numbers).toHaveCount(2);
+    await expect(numbers.nth(0)).toHaveText("FIG 01");
+    await expect(numbers.nth(1)).toHaveText("FIG 02");
   });
 });
 

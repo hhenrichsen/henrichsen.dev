@@ -78,6 +78,7 @@
         "playwright": "1.58.2",
         "rehype-stringify": "^10.0.1",
         "remark-directive": "^3.0.0",
+        "remark-gfm": "^4.0.0",
         "remark-math": "^6.0.0",
         "remark-parse": "^11.0.0",
         "remark-rehype": "^11.1.2",

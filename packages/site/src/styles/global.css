@@ -271,16 +271,69 @@ article .details {
   fill: none;
 }
 
+/* ============================================================
+   TABLES — plain markdown tables and `.table-wrap` (remark-table-wrap.ts),
+   which scrolls a table wider than its column horizontally inside its own
+   region instead of the page body. Markdown alignment attrs (`align` on
+   th/td, from mdast-util-to-hast's table handler) are untouched — this
+   only adds a header band and hairline row separators.
+   ============================================================ */
 table {
-  margin: 0.5rem;
+  margin: 1.5em 0;
+  width: 100%;
+  border-collapse: collapse;
 }
 
+/* The scroll region is bordered like every other frame on the site, so a
+   table reads as a plate rather than loose prose. Theme-aware like the
+   animation player, not pinned to Mocha the way the code frames are — a
+   table is prose furniture and tracks the page. */
+.table-wrap {
+  overflow-x: auto;
+  margin: 1.5em 0;
+  border: 1px solid var(--surface);
+}
+.table-wrap table {
+  margin: 0;
+}
+
+th,
 td {
-  padding: 0.25rem;
+  padding: 0.5em 0.9em;
+  text-align: left;
 }
 
-tr {
-  border-bottom: 1px solid var(--text);
+/* Same chrome recipe as `.code-shell__bar`: crust band under CRT scanlines. */
+thead th {
+  background: var(--crust);
+  background-image: repeating-linear-gradient(
+    180deg,
+    var(--crt-line) 0 1px,
+    transparent 1px 3px
+  );
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--subtext);
+  border-bottom: 1px solid var(--surface);
+}
+
+/* Numeric cells set in the mono, so a column of figures lines up on its
+   digits. Detection is a build-time class from remark-table-wrap.ts, not a
+   runtime scan — see that file for the rule. */
+td.table-num {
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.85em;
+  color: var(--peach-text);
+}
+
+tbody tr {
+  border-bottom: 1px solid var(--surface);
+}
+tbody tr:last-child {
+  border-bottom: none;
 }
 
 /* Leading "#"-per-level heading prefix (Worldsmythe's treatment), plus a
@@ -871,6 +924,27 @@ tr {
 .e-content .derivation__cell .katex {
   background: none;
   padding: 0;
+}
+
+/* ---- figures — a paragraph that's just one image (remark-figure.ts) ----
+   FIG NN prefix (build-time, document order — remark-figure.ts) ahead of
+   the serif caption voice shared with .mc-caption/.fiddle-caption; a
+   caption-less figure still gets a bare FIG NN line, since the number
+   identifies the figure's position rather than depending on caption text. */
+.prose-figure {
+  margin: 1.8em 0;
+  text-align: center;
+}
+/* The figcaption IS the shared caption line (rehype-numbered-blocks.ts adds
+   `.figure-number-line` to it and appends the rule) — only the number's own
+   tone and the caption voice are declared here. */
+.prose-figure__number {
+  color: var(--peach);
+}
+.prose-figure__caption-text {
+  font-size: 0.8em;
+  font-style: italic;
+  color: var(--subtext);
 }
 
 /* ============================================================
