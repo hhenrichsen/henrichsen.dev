@@ -1,14 +1,16 @@
 import type { Code, Html, Parent, Root } from 'mdast';
 import type { Plugin } from 'unified';
 import { visit } from 'unist-util-visit';
-import { RESERVED_LANGS } from './plugin';
 import { escapeHtml, parseString } from './shared';
 
-const TERMINAL_LANGS = new Set(
-    ['terminal', 'term', 'console', 'shell-session', 'shellsession'].filter((lang) =>
-        RESERVED_LANGS.has(lang),
-    ),
-);
+/** Fence languages this renderer claims. `RESERVED_LANGS` is composed from it, so adding one here is enough to keep code-shell off it. */
+export const TERMINAL_LANGS = new Set([
+    'terminal',
+    'term',
+    'console',
+    'shell-session',
+    'shellsession',
+]);
 const PROMPTS = new Set(['$', '#', '❯', '➜']);
 
 interface Line {

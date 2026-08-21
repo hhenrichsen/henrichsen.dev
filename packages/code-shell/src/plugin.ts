@@ -12,10 +12,12 @@ import {
     escapeHtml,
     extractLineSpans,
     maskQuoted,
+    parseBraceRanges,
     parseString,
     resolveLang,
     stripWrappers,
 } from './shared';
+import { TERMINAL_LANGS } from './terminal';
 
 export interface FenceMeta {
     title?: string;
@@ -34,15 +36,7 @@ export interface FenceMeta {
 }
 
 /** Fence languages owned by other renderers (terminal sessions, motion-canvas, fiddle) — code-shell leaves them untouched. */
-export const RESERVED_LANGS = new Set([
-    'terminal',
-    'term',
-    'console',
-    'shell-session',
-    'shellsession',
-    'motion-canvas',
-    'fiddle',
-]);
+export const RESERVED_LANGS = new Set([...TERMINAL_LANGS, 'motion-canvas', 'fiddle']);
 
 /** Fence meta keywords claimed by other plugins (motion-canvas, fiddle) that run earlier in the pipeline. */
 export const RESERVED_META_KEYWORDS = ['motion-canvas', 'fiddle'];
@@ -64,25 +58,9 @@ export function isReservedFence(node: Code): boolean {
     );
 }
 
-function parseRanges(spec: string): Set<number> {
-    const out = new Set<number>();
-    for (const part of spec.split(',')) {
-        const segment = part.trim();
-        const range = segment.match(/^(\d+)-(\d+)$/);
-        if (range) {
-            const start = Number(range[1]);
-            const end = Number(range[2]);
-            for (let i = start; i <= end; i++) out.add(i);
-        } else if (/^\d+$/.test(segment)) {
-            out.add(Number(segment));
-        }
-    }
-    return out;
-}
-
 function parseNamed(raw: string, key: string): Set<number> {
     const match = raw.match(new RegExp(`(?:^|\\s)${key}=\\{([\\d,\\-\\s]+)\\}`));
-    return match ? parseRanges(match[1]) : new Set<number>();
+    return match ? parseBraceRanges(match[1]) : new Set<number>();
 }
 
 function hasNamed(raw: string, key: string): boolean {
@@ -129,7 +107,7 @@ export function parseMeta(raw: string | null | undefined): FenceMeta {
     const stripped = scan.replace(/(?:^|\s)\w+=\{[\d,\-\s]+\}/g, '');
     const bare = stripped.match(/\{([\d,\-\s]+)\}/);
     if (bare) {
-        for (const n of parseRanges(bare[1])) meta.highlights.add(n);
+        for (const n of parseBraceRanges(bare[1])) meta.highlights.add(n);
     }
 
     return meta;

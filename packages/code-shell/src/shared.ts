@@ -29,6 +29,81 @@ export function parseString(raw: string, key: string): string | undefined {
     return match ? match[1] : undefined;
 }
 
+/**
+ * Upper bound on any line number a `{…}` fence range can name. Authored meta is
+ * untrusted input: `{1-999999999}` would otherwise spin the expansion loop and
+ * allocate a set with a billion entries.
+ */
+export const MAX_META_LINE = 10000;
+
+/** Expands a `{…}` range spec (`1,3-5`) into line numbers, dropping anything past `max`. */
+export function parseBraceRanges(spec: string, max: number = MAX_META_LINE): Set<number> {
+    const out = new Set<number>();
+    const inBounds = (n: number) => Number.isSafeInteger(n) && n >= 1 && n <= max;
+    for (const part of spec.split(',')) {
+        const segment = part.trim();
+        const range = segment.match(/^(\d+)-(\d+)$/);
+        if (range) {
+            const start = Number(range[1]);
+            const end = Number(range[2]);
+            if (!inBounds(start) || !inBounds(end)) continue;
+            for (let i = start; i <= end; i++) out.add(i);
+        } else if (/^\d+$/.test(segment)) {
+            const n = Number(segment);
+            if (inBounds(n)) out.add(n);
+        }
+    }
+    return out;
+}
+
+// Splits fence metadata into `key=value` pairs and bare flags. Quoted
+// values are consumed whole before anything else is scanned, so a word
+// inside one (`title="a fiddle demo"`) can never surface as a flag.
+const META_TOKEN = /([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))|(\S+)/g;
+
+export function tokenizeMeta(raw: string | null | undefined): MetaTokens {
+    const values = new Map<string, string>();
+    const flags: string[] = [];
+    if (!raw) return { values, flags };
+
+    META_TOKEN.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = META_TOKEN.exec(raw))) {
+        const [, key, doubleQuoted, singleQuoted, unquoted, bare] = match;
+        const value = doubleQuoted ?? singleQuoted ?? unquoted;
+        if (key !== undefined && value !== undefined) {
+            if (!values.has(key)) values.set(key, value);
+        } else if (bare !== undefined) {
+            flags.push(bare);
+        }
+    }
+    return { values, flags };
+}
+
+/** Removes a bare flag token from fence metadata, leaving quoted values (and any flag spelled inside one) untouched. */
+export function stripMetaFlag(raw: string | null | undefined, flag: string): string | null {
+    if (!raw) return null;
+
+    META_TOKEN.lastIndex = 0;
+    let out = '';
+    let last = 0;
+    let match: RegExpExecArray | null;
+    while ((match = META_TOKEN.exec(raw))) {
+        if (match[5] !== flag) continue;
+        out += raw.slice(last, match.index);
+        last = match.index + match[0].length;
+    }
+    out += raw.slice(last);
+
+    const stripped = out.trim();
+    return stripped.length > 0 ? stripped : null;
+}
+
+export interface MetaTokens {
+    values: Map<string, string>;
+    flags: string[];
+}
+
 /** Maps a fence language to a Shiki bundled language, falling back to plain text. */
 export function resolveLang(lang: string | null | undefined): BundledLanguage | 'text' {
     if (!lang) return 'text';

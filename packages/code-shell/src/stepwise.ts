@@ -2,33 +2,18 @@ import type { Code, Html, Parent, Root } from 'mdast';
 import type { ContainerDirective } from 'mdast-util-directive';
 import type { Plugin } from 'unified';
 import { visit } from 'unist-util-visit';
-import { escapeHtml, highlightToLines, maskQuoted } from './shared';
+import { escapeHtml, highlightToLines, maskQuoted, parseBraceRanges } from './shared';
 
-// Upper bound on any active line number — rejects runaway ranges that would
-// hang the range loop or synthesize unbounded rows of empty HTML.
+// Tighter than the shared meta ceiling: an active line past the end of the
+// source synthesizes an empty row, so this bounds generated DOM too.
 const MAX_ACTIVE_LINE = 500;
 
 function parseActiveLines(meta: string | null | undefined): Set<number> {
-    const out = new Set<number>();
-    if (!meta) return out;
+    if (!meta) return new Set<number>();
     const scan = maskQuoted(meta).replace(/(?:^|\s)\w+=\{[\d,\-\s]+\}/g, '');
     const match = scan.match(/\{([\d,\-\s]+)\}/);
-    if (!match) return out;
-    const inBounds = (n: number) => Number.isSafeInteger(n) && n >= 1 && n <= MAX_ACTIVE_LINE;
-    for (const part of match[1].split(',')) {
-        const segment = part.trim();
-        const range = segment.match(/^(\d+)-(\d+)$/);
-        if (range) {
-            const start = Number(range[1]);
-            const end = Number(range[2]);
-            if (!inBounds(start) || !inBounds(end)) continue;
-            for (let i = start; i <= end; i++) out.add(i);
-        } else if (/^\d+$/.test(segment)) {
-            const n = Number(segment);
-            if (inBounds(n)) out.add(n);
-        }
-    }
-    return out;
+    if (!match) return new Set<number>();
+    return parseBraceRanges(match[1], MAX_ACTIVE_LINE);
 }
 
 /**

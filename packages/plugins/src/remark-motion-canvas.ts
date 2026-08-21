@@ -4,7 +4,7 @@ import { visit } from "unist-util-visit";
 import { createHash } from "crypto";
 import { readFileSync, statSync } from "fs";
 import { resolve } from "path";
-import { resolveLanguage } from "@henrichsen.dev/code-shell";
+import { resolveLanguage, stripMetaFlag, tokenizeMeta } from "@henrichsen.dev/code-shell";
 import type {
   MotionCanvasBlock,
   PosterManifest,
@@ -145,42 +145,35 @@ export function detectSlideUsage(code: string): boolean {
   return BEGIN_SLIDE_CALL.test(stripped);
 }
 
+// One tokenizer pass, shared with code-shell: quoted values are consumed
+// before any flag scanning, so `title="a fiddle demo"` can't classify the
+// fence as a fiddle and `caption="poster=1"` can't reach the poster parser.
 export function parseMeta(meta: string | null | undefined): ParsedMeta {
   if (!meta) return {};
 
+  const { values, flags } = tokenizeMeta(meta);
   const result: ParsedMeta = {};
 
-  const titleMatch = meta.match(/title=["']([^"']+)["']/);
-  if (titleMatch) {
-    result.title = titleMatch[1];
-  }
+  const title = values.get("title");
+  if (title) result.title = title;
 
-  const captionMatch = meta.match(/caption=["']([^"']+)["']/);
-  if (captionMatch) {
-    result.caption = captionMatch[1];
-  }
+  const caption = values.get("caption");
+  if (caption) result.caption = caption;
 
-  const widthMatch = meta.match(/\bwidth=(\d+)/);
-  if (widthMatch) {
-    result.width = parseInt(widthMatch[1]!, 10);
-  }
+  const width = values.get("width");
+  if (width !== undefined && /^\d+$/.test(width)) result.width = parseInt(width, 10);
 
-  const heightMatch = meta.match(/\bheight=(\d+)/);
-  if (heightMatch) {
-    result.height = parseInt(heightMatch[1]!, 10);
-  }
+  const height = values.get("height");
+  if (height !== undefined && /^\d+$/.test(height)) result.height = parseInt(height, 10);
 
-  if (/\bautoplay\b/.test(meta)) {
-    result.autoplay = true;
-  }
+  if (flags.includes("autoplay")) result.autoplay = true;
 
-  const posterMatch = meta.match(/\bposter=(\S+)/);
-  if (posterMatch) {
-    const raw = posterMatch[1]!;
-    const value = Number(raw);
+  const poster = values.get("poster");
+  if (poster !== undefined) {
+    const value = Number(poster);
     if (!Number.isFinite(value) || value < 0) {
       throw new Error(
-        `[remark-motion-canvas] Invalid poster="${raw}": must be a finite number >= 0.`,
+        `[remark-motion-canvas] Invalid poster="${poster}": must be a finite number >= 0.`,
       );
     }
     result.poster = value;
@@ -1091,10 +1084,7 @@ export function isMotionCanvasBlock(node: Code): boolean {
   if (node.lang === "motion-canvas") {
     return true;
   }
-  if (node.meta && /(?:^|\s)motion-canvas(?:\s|$)/.test(node.meta)) {
-    return true;
-  }
-  return false;
+  return tokenizeMeta(node.meta).flags.includes("motion-canvas");
 }
 
 // A fiddle fence is always ```tsx fiddle``` — lang stays the real language
@@ -1103,13 +1093,11 @@ export function isMotionCanvasBlock(node: Code): boolean {
 // before the source reaches code-shell.
 export function isFiddleBlock(node: Code): boolean {
   if ((node.lang ?? "").toLowerCase() !== "tsx") return false;
-  return !!node.meta && /(?:^|\s)fiddle(?:\s|$)/.test(node.meta);
+  return tokenizeMeta(node.meta).flags.includes("fiddle");
 }
 
 function stripFiddleKeyword(meta: string | null | undefined): string | null {
-  if (!meta) return null;
-  const stripped = meta.replace(/(?:^|\s)fiddle(?:\s|$)/, " ").trim();
-  return stripped.length > 0 ? stripped : null;
+  return stripMetaFlag(meta, "fiddle");
 }
 
 export function getBlockLanguage(node: Code): string {
