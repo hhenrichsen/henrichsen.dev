@@ -10,6 +10,7 @@ import remarkDirective from "remark-directive";
 import pagefind from "astro-pagefind";
 import { remarkMotionCanvas } from "@henrichsen.dev/plugins/remark";
 import { viteMotionCanvasPlugin } from "@henrichsen.dev/plugins/vite";
+import { rehypeTypeset } from "@henrichsen.dev/plugins/rehype";
 import {
   remarkStepwise,
   remarkResult,
@@ -116,6 +117,13 @@ export default defineConfig({
   },
   markdown: {
     syntaxHighlight: false,
+    // Astro's own remark-smartypants (default: true) runs ahead of every
+    // user remarkPlugin, converting `--`/quotes at the remark stage before
+    // remarkQuoteAttribution ever sees a raw `--` to split on. rehypeTypeset
+    // already reimplements the same smart-quotes/dashes pass at the rehype
+    // stage (see packages/plugins/src/rehype-typeset.ts), so smartypants was
+    // pure duplication regardless — this just makes that explicit.
+    smartypants: false,
     remarkPlugins: [
       remarkDirective,
       remarkStepwise,
@@ -143,6 +151,7 @@ export default defineConfig({
         },
       ],
       rehypeHeadingTextSpan,
+      rehypeTypeset,
     ],
   },
   integrations: [

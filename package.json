@@ -12,7 +12,8 @@
     "concurrently": "^9.1.2"
   },
   "overrides": {
-    "@codemirror/state": "6.7.1"
+    "@codemirror/state": "6.7.1",
+    "@types/hast": "3.0.4"
   },
   "workspaces": [
     "packages/*"

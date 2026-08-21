@@ -188,7 +188,8 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
     margin-top: 16px;
     max-width: 26ch;
     font-size: 2.75rem;
-    text-wrap: pretty;
+    /* text-wrap: balance comes from global.css (shared with the other
+       door/index/plate title classes). */
   }
 
   .post-plate__subtitle {

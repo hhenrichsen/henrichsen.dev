@@ -305,7 +305,23 @@ tr {
 }
 
 /* The wrapped heading content (rehypeHeadingTextSpan) — one flex item, so
-   inline code inside a heading stays in normal inline flow. */
+   inline code inside a heading stays in normal inline flow. text-wrap:
+   balance goes on this span rather than the flex heading itself: the flex
+   container's own box isn't the thing wrapping the words. Also the target
+   for door/index/plate titles below — they aren't rehype-typeset output,
+   but read as the same "heading" concept typographically. */
+.heading-text,
+.post-plate__title,
+.door__title,
+.door__entry-title,
+.door__hero-title,
+.door__course-session-title,
+.index-row__title,
+.session-row__title,
+.stream-entry__title {
+  text-wrap: balance;
+}
+
 .heading-text {
   min-width: 0;
 }
@@ -321,6 +337,46 @@ tr {
 
 .heading-anchor:hover {
   color: var(--peach);
+}
+
+/* ============================================================
+   TYPESET — rehypeTypeset's build-time output (packages/plugins/src/
+   rehype-typeset.ts). Prose paragraphs and blockquotes get the print
+   justify+hyphenate treatment (they ship together: justify without
+   hyphenation grows rivers); .pull-double/.pull-single are the hanging-
+   punctuation outdent for a paragraph-initial opening quote; .small-caps
+   is the wrapper span, styling left inert by default (see comment below).
+   Kept uniform across viewports rather than backing off narrow ones —
+   .e-content's own measure already keeps line length sane at every width.
+   ============================================================ */
+.e-content p,
+.e-content blockquote {
+  text-align: justify;
+  text-wrap: pretty;
+  hyphens: auto;
+  /* Scoped to p/blockquote only — frame chrome (code-shell, terminal,
+     stepwise) sets its own line-height and is unaffected by this. */
+  line-height: 1.7;
+}
+
+/* Negative outdent so the glyph hangs into the margin and the text edge
+   stays optically flush — em-relative, sized per glyph (a single quote
+   mark is roughly half the visual width of a double). */
+.pull-double {
+  display: inline-block;
+  margin-left: -0.38em;
+}
+
+.pull-single {
+  display: inline-block;
+  margin-left: -0.2em;
+}
+
+/* Addington CF ships no dedicated small-caps master, so
+   font-variant-caps: all-small-caps would fall back to a synthesized
+   rendering. Left inert (normal); opt in via --small-caps-variant. */
+.small-caps {
+  font-variant-caps: var(--small-caps-variant, normal);
 }
 
 /* ============================================================
