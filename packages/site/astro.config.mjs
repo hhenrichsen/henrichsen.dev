@@ -7,10 +7,17 @@ import rehypeSlug from "rehype-slug";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import { visit } from "unist-util-visit";
 import remarkDirective from "remark-directive";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import pagefind from "astro-pagefind";
 import { remarkMotionCanvas } from "@henrichsen.dev/plugins/remark";
 import { viteMotionCanvasPlugin } from "@henrichsen.dev/plugins/vite";
 import { rehypeTypeset } from "@henrichsen.dev/plugins/rehype";
+import {
+  remarkDerivation,
+  MATH_ERROR_COLOR,
+} from "@henrichsen.dev/plugins/remark-prose";
+import { remarkMathFlag } from "./src/util/RemarkMathFlag.ts";
 import {
   remarkStepwise,
   remarkResult,
@@ -131,6 +138,14 @@ export default defineConfig({
       remarkTerminal,
       remarkMotionCanvas,
       remarkCodeShell,
+      remarkMath,
+      remarkMathFlag,
+      // Must run after remarkMath (needs the `$$...$$` align block already
+      // parsed into a `math` node to consume) and after remarkMathFlag (so
+      // a derivation-only page's hasMath flag is captured from that node
+      // before this plugin restructures/removes it — see
+      // packages/site/tests/remarkMathFlag.test.ts).
+      remarkDerivation,
     ],
     rehypePlugins: [
       rehypeSlug,
@@ -151,6 +166,19 @@ export default defineConfig({
         },
       ],
       rehypeHeadingTextSpan,
+      // rehype-katex must run before rehypeTypeset: it emits raw MathML/HTML
+      // (annotation text, delimiters) inside .katex that must survive
+      // byte-identical, and rehypeTypeset's exclusion list already skips
+      // that subtree.
+      //
+      // rehype-katex already falls back to KaTeX's non-fatal render rather
+      // than failing the build on unparseable LaTeX; `errorColor` is what
+      // makes the resulting inline `style="color:…"` theme-aware, and it's
+      // the same constant remark-derivation's per-cell fallback uses, so a
+      // bad formula reads identically whether it lands in prose or inside
+      // a derivation frame. `.katex-error` in global.css finishes the
+      // treatment.
+      [rehypeKatex, { errorColor: MATH_ERROR_COLOR }],
       rehypeTypeset,
     ],
   },

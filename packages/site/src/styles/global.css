@@ -379,6 +379,199 @@ tr {
   font-variant-caps: var(--small-caps-variant, normal);
 }
 
+/* ---- inline chips — inline `code` and inline `.katex` ----
+   Scoped to .e-content and reset inside `pre` so the code frames
+   (code-shell/terminal/stepwise/fiddle, all `<pre><code>`) keep owning
+   their own code styling untouched. */
+.e-content code {
+  background: var(--surface);
+  padding: 0.1em 0.35em;
+}
+.e-content pre code {
+  background: none;
+  padding: 0;
+}
+
+/* inline-block (not the default inline span) so the chip's background is
+   sized to the formula's actual rendered box — a tall construct (a sqrt's
+   vinculum, a fraction's rule) can extend above/below an inline element's
+   nominal font-metrics box without enlarging what an inline background
+   paints, which is exactly the escaping-bar bug this fixes. inline-block
+   also makes the formula a single atomic box (no line-wrap risk for a
+   short inline formula), so box-decoration-break isn't needed here. */
+.e-content .katex {
+  display: inline-block;
+  vertical-align: -0.05em;
+  background: var(--surface);
+  padding: 0.15em 0.35em;
+}
+.e-content .katex-display .katex {
+  display: block;
+  vertical-align: baseline;
+  background: none;
+  padding: 0;
+}
+/* A derivation's cells are inline KaTeX fragments by construction
+   (remark-derivation.ts renders each one standalone), but they aren't
+   inline math in prose — the frame owns their presentation, and a chip
+   background inside its rows reads as a second surface stacked on the
+   row's own. Same exemption the display blocks above take; the
+   inline-block box and its baseline offset stay, since the row grid
+   aligns on them. */
+.e-content .derivation__cell .katex {
+  background: none;
+  padding: 0;
+}
+
+/* ============================================================
+   MATH — KaTeX build-time output (remark-math + rehype-katex; the CSS
+   itself only ships on pages RemarkMathFlag.ts flags, see MathStyles.astro).
+   No frame chrome: math reads as prose, not one of the five code-frame
+   types. KaTeX sets no color of its own on .katex — it inherits
+   currentColor, which is how fraction rules/sqrt bars/matrix delimiters
+   track the live prose color across both themes for free.
+   ============================================================ */
+/* A quiet mantle band — the derivation frame's surface tone and none of
+   its header chrome: enough plate to carry an EQ identifier without
+   competing with a full derivation. The scroll region stays inside the
+   band, so a wide formula pans against the band's own edges. */
+.katex-display {
+  margin: 1.5rem 0;
+  padding: 1.1rem 1.2rem;
+  background: var(--mantle);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+/* ---- render errors ----
+   LaTeX KaTeX can't parse never fails the build: both math paths fall back
+   to KaTeX's non-fatal render, which quotes the raw source in a
+   `.katex-error` span (rehype-katex for prose math, remark-derivation.ts
+   per cell). The --red tone arrives inline from the shared
+   MATH_ERROR_COLOR option so it tracks the theme; everything else — the
+   mono register, the rule, the microlabel — is here, one treatment for
+   both paths. A partially-parseable formula (an undefined control
+   sequence inside otherwise-valid math) instead gets that same --red on
+   the offending token alone, which is KaTeX's own behavior and the more
+   useful signal: the rest of the formula still typesets. */
+.katex-error {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  padding: 0.6em 0.9em;
+  border: 1px solid var(--red);
+  background: var(--mantle);
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.katex-error::before {
+  content: "RENDER ERROR";
+  display: block;
+  margin-bottom: 0.4em;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--red);
+}
+/* Inside a derivation row the frame already supplies the surround, so the
+   error keeps the label and the tone but drops the second box. */
+.derivation__cell .katex-error {
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+}
+
+/* ---- derivation (`:::derivation` / `:::derivation[label]`) ----
+   remark-derivation.ts. Structure: header/step-rows/labels/count/eq-number,
+   rendered in the site's own quiet frame grammar — the same border+mantle
+   register as .admonition/.code-shell, no corner ticks or panel decoration. */
+.derivation {
+  margin: 1.8em 0;
+  border: 1px solid var(--surface);
+  background: var(--mantle);
+}
+.derivation__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 0.6em 1.1em;
+  border-bottom: 1px solid var(--surface);
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.derivation__id {
+  color: var(--text);
+}
+.derivation__count {
+  color: var(--subtext);
+}
+/* Every row is a subgrid of one shared column set — label, one track per
+   alignment cell, a slack track, then the equation number — so the `&`
+   alignment points line up across rows the way `align` itself would. */
+.derivation__rows {
+  display: grid;
+  grid-template-columns: auto repeat(var(--derivation-columns, 2), auto) 1fr auto;
+  overflow-x: auto;
+}
+.derivation__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  padding: 0.7em 1.1em;
+  border-bottom: 1px solid var(--surface);
+}
+.derivation__row:last-child {
+  border-bottom: none;
+}
+.derivation__label {
+  margin-right: 1em;
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: var(--subtext);
+}
+/* Even cells sit left of an alignment point and hug it from the right, odd
+   cells sit right of it — no gap between the two halves of one point. The
+   1em inset before a later pair is amsmath's inter-pair \quad. */
+.derivation__cell--r {
+  justify-self: end;
+}
+.derivation__cell--l {
+  justify-self: start;
+}
+.derivation__cell--gap {
+  margin-left: 1em;
+}
+/* A cell whose LaTeX didn't fully parse. The raw source (or the single
+   offending token) is already painted --red inline by KaTeX; the rule
+   marks which cell of the row is the failure site. */
+.derivation__cell--error {
+  border-bottom: 1px dotted var(--red);
+}
+.derivation__row--final {
+  background: var(--surface);
+}
+.derivation__row--final .derivation__label {
+  color: var(--peach);
+}
+.derivation__number {
+  grid-column: -2 / -1;
+  margin-left: 1em;
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.8rem;
+  color: var(--subtext);
+}
+
 /* ============================================================
    ANIMATION PLAYER — standalone motion-canvas player (mockup frame
    03 "ANIMATION"). Unlike the code frames below, this chrome is

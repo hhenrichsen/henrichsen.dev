@@ -339,3 +339,220 @@ More padding prose. The `is-ready` class gates the grid-template-rows
 transition until a frame after first paint specifically so the *initial*
 open/closed state — which mirrors wherever the page happens to load
 scrolled to — never visibly animates into place.
+
+## Math
+
+remark-math + rehype-katex, build time only — no runtime JS ships for any
+of this.
+
+Inline math sits in a sentence like this: the quadratic formula is
+$x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}$, right where the words are.
+
+A display equation gets its own line, centered, with prose-rhythm margins:
+
+$$
+\int_{-\infty}^{\infty} e^{-x^2} \, dx = \sqrt{\pi}
+$$
+
+A deliberately long display equation, to prove horizontal overflow scrolls
+inside its own container instead of the page body:
+
+$$
+a_1 x_1 + a_2 x_2 + a_3 x_3 + a_4 x_4 + a_5 x_5 + a_6 x_6 + a_7 x_7 + a_8 x_8 + a_9 x_9 + a_{10} x_{10} + a_{11} x_{11} + a_{12} x_{12} + a_{13} x_{13} + a_{14} x_{14} + a_{15} x_{15} + a_{16} x_{16} = c
+$$
+
+And a code span with a literal dollar-delimited string that must stay
+literal, never rendered as math: `$x$`.
+
+Newton's notation for a derivative, $f'(x) = 2x$, carries a prime — proof
+rehypeTypeset's quote-curling never reaches inside `.katex`, since the
+raw LaTeX source (`f'(x)`) survives byte-identical in KaTeX's MathML
+annotation.
+
+Inline code and inline math in the same sentence: the chip background on
+`getColors()` should read the same tone as the one on $x = \frac{-b \pm
+\sqrt{b^2 - 4ac}}{2a}$, without disturbing the line it sits on.
+
+A narrower look at the chip fix on its own: a bare square root, $\sqrt{x}$,
+and a plain inline fraction, $\frac{1}{2}$, neither one letting its tallest
+stroke — the vinculum, the fraction rule — escape the chip's background.
+
+A derivation frame — a display equation inside an align scope, read as a
+sequence of steps rather than one block, with every row's `&` still landing
+on one shared column so the equals signs stack. The second step nests a
+matrix purely to prove the splitting only breaks on a TOP-LEVEL `\\` or `&`,
+not on one buried inside that matrix's own rows:
+
+:::derivation[04.03.1]
+$$
+\begin{align}
+(x + 3)^2 &= x^2 + 6x + 9 \\
+M &= \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix} \\
+x^2 + 6x + 9 &= 25 \tag{1}
+\end{align}
+$$
+:::
+
+Both header words are authorable. This one renames the kind and carries an
+uneven number of alignment points across its rows — two of them open an
+annotation column with `&&`, the middle one doesn't, and the missing cells
+pad rather than shifting the row:
+
+:::derivation{kind="Lemma" id="04.03.2"}
+$$
+\begin{align}
+f(x) &= 2x + 1 && \text{given} \\
+f(2) &= 5 \\
+g(x) &= f(x) - 1 && \text{define}
+\end{align}
+$$
+:::
+
+## Gnarly math
+
+A torture suite for the math pipeline: the align-family cases go through
+the derivation frame's cell grid, the rest through plain display math, and
+two of them are here precisely because KaTeX cannot render them — the build
+must survive and the page must say so.
+
+Maxwell's equations, tagged per row, as a derivation. Four rows, one
+alignment point each, a tag on every one:
+
+:::derivation{kind="System" id="MAX"}
+$$
+\begin{align}
+\nabla \cdot \mathbf{E} &= \frac{\rho}{\varepsilon_0} \tag{M1} \\
+\nabla \cdot \mathbf{B} &= 0 \tag{M2} \\
+\nabla \times \mathbf{E} &= -\frac{\partial \mathbf{B}}{\partial t} \tag{M3} \\
+\nabla \times \mathbf{B} &= \mu_0 \mathbf{J} + \mu_0 \varepsilon_0 \frac{\partial \mathbf{E}}{\partial t} \tag{M4}
+\end{align}
+$$
+:::
+
+A cases environment with nested fractions and a `\\[1ex]` row separator —
+the spacing argument belongs to the break, so it must never surface as
+stray text in the following row:
+
+$$
+f(x) = \begin{cases}
+\dfrac{e^{-1/x^2}}{1 + \tan^2(x)} & \text{if } x > 0 \\[1ex]
+\displaystyle\sum_{n=0}^{\infty} \frac{(-1)^n x^{2n}}{(2n)!} & \text{if } x \le 0
+\end{cases}
+$$
+
+Matrices nested inside a matrix, each with its own rows and columns:
+
+$$
+M = \begin{pmatrix}
+\begin{vmatrix} a & b \\ c & d \end{vmatrix} & 0 \\
+0 & \begin{bmatrix} \alpha & \beta \\ \gamma & \delta \end{bmatrix}
+\end{pmatrix}^{-1}
+$$
+
+A continued fraction, five levels deep:
+
+$$
+x = a_0 + \cfrac{1}{a_1 + \cfrac{1}{a_2 + \cfrac{1}{a_3 + \cfrac{1}{a_4}}}}
+$$
+
+An expectation derivation carrying `\underbrace` and `\overbrace`, whose
+annotations contain braces, an `=`, and text — none of which may be
+mistaken for a top-level alignment point:
+
+:::derivation{kind="Lemma" id="EXP"}
+$$
+\begin{align}
+\mathbb{E}[X] &= \sum_{k=0}^{n} k \binom{n}{k} p^k (1-p)^{n-k} \\
+&= \underbrace{np \sum_{k=1}^{n} \binom{n-1}{k-1} p^{k-1} (1-p)^{n-k}}_{\text{index shift } j = k-1} \\
+&= np \overbrace{\left( p + (1-p) \right)^{n-1}}^{=\,1} = np
+\end{align}
+$$
+:::
+
+An `alignat{3}` system: three alignment pairs per row, the operators
+carried in `&{}+{}&` empty-group cells. The environment's column-count
+argument is consumed with its wrapper, and the grid derives its six columns
+from the rows themselves:
+
+:::derivation{kind="System" id="ALIGNAT"}
+$$
+\begin{alignat}{3}
+2x &{}+{}& 3y &{}-{}& z &= 7 \\
+x &{}-{}& y &{}+{}& 4z &= -2 \\
+-3x &{}+{}& 2y &{}+{}& 2z &= 0
+\end{alignat}
+$$
+:::
+
+The three constructs above again, but this time inside one align block
+rather than each on its own line — a piecewise definition, a matrix of
+matrices, and a continued fraction as the right-hand cell of three aligned
+rows. This is the splitter's hardest input, since a `cases` environment
+carries its own `&` and `\\[1ex]` and the matrices carry theirs, and the
+subgrid's hardest baseline case, since a five-level `\cfrac` tower has to
+share a row grid with a one-line row:
+
+:::derivation{kind="Compound" id="STACK"}
+$$
+\begin{align}
+f(x) &= \begin{cases} \dfrac{e^{-1/x^2}}{1 + \tan^2(x)} & \text{if } x > 0 \\[1ex] \displaystyle\sum_{n=0}^{\infty} \frac{(-1)^n x^{2n}}{(2n)!} & \text{if } x \le 0 \end{cases} \\
+M &= \begin{pmatrix} \begin{vmatrix} a & b \\ c & d \end{vmatrix} & 0 \\ 0 & \begin{bmatrix} \alpha & \beta \\ \gamma & \delta \end{bmatrix} \end{pmatrix}^{-1} \\
+x &= a_0 + \cfrac{1}{a_1 + \cfrac{1}{a_2 + \cfrac{1}{a_3 + \cfrac{1}{a_4}}}}
+\end{align}
+$$
+:::
+
+Stacked limits and script abuse. `\tensor` needs LaTeX's `tensor` package,
+which KaTeX doesn't carry — the undefined command prints in the error tone
+and the rest of the formula still typesets:
+
+$$
+\lim_{\substack{x \to 0^+ \\ y \to \infty}} \; \iiint_{\Omega} \tensor[^t]{R}{^\mu_\nu} \, {}^{14}_{7}\mathrm{N} \, dV
+\qquad
+\prod_{\substack{p \text{ prime} \\ p \equiv 1 \pmod 4}} \frac{1}{1 - p^{-s}}
+$$
+
+`multline` is not one of KaTeX's environments at all, so nothing of this
+one parses — the whole block falls back to the quoted-source error state:
+
+$$
+\begin{multline}
+\int_0^1 \int_0^1 \frac{x^2 y^2}{\sqrt{1 - x^2 y^2}} \, dx \, dy \\
+= \sum_{n=0}^{\infty} \frac{(2n)!}{4^n (n!)^2 (2n+1)} \cdot \frac{1}{(2n+3)(2n+1)}
+\end{multline}
+$$
+
+A commutative diagram. This one was expected to fail and doesn't: KaTeX has
+shipped `CD` since 0.11, and it renders:
+
+$$
+\begin{CD}
+A @>f>> B \\
+@VgVV @VVhV \\
+C @>>k> D
+\end{CD}
+$$
+
+The same failure mode inside a derivation frame, per cell rather than per
+block: S2's environment doesn't exist (nothing in that cell parses, so the
+cell quotes its source), S3 names a macro KaTeX doesn't have (only the
+offending token goes red — the rest of the cell still typesets), and S1 and
+S4 are unaffected:
+
+:::derivation{kind="Failure" id="BROKEN"}
+$$
+\begin{align}
+a &= \frac{1}{2} \\
+b &= \begin{nope} x \end{nope} \\
+c &= \nonexistentmacro{x} + 1 \\
+d &= a + c
+\end{align}
+$$
+:::
+
+Unicode inside `\text`, accents, and an explicit color, in one line:
+
+$$
+\text{The naïve estimate } \hat{\theta}_{\text{MLE}} \ne \tilde{\theta} \text{ when } \textcolor{red}{\sigma^2 \to \infty}
+$$
+

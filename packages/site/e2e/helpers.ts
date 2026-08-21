@@ -124,3 +124,8 @@ export const FIDDLE_CHUNK_PATTERN =
 // entry point shares that chunk name) and the pagefind fragments it fetches
 // (the JS API bundle plus its generated index/filter fragments).
 export const SEARCH_CHUNK_PATTERN = /\/_astro\/overlay[.-]\S*\.js|\/pagefind\//i;
+
+// The lazy footnote-card chunk (src/footnotes/cards.ts, named "cards" — no
+// other entry point shares that chunk name), requested only on pages whose
+// prose carries a .footnote-marker.
+export const FOOTNOTE_CHUNK_PATTERN = /\/_astro\/cards[.-]\S*\.js/i;

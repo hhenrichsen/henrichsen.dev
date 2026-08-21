@@ -3,6 +3,7 @@ import BaseLayout from "../core/BaseLayout.astro";
 import Date from "../core/Date.astro";
 import SeamRail from "./SeamRail.astro";
 import HeatFill from "./HeatFill.astro";
+import MathStyles from "../mdx/MathStyles.astro";
 import { getReadingTime } from "../../util/ReadingTime";
 import { render } from "astro:content";
 import { collectionColorVar } from "../../util/collectionColors";
@@ -12,7 +13,8 @@ const { post } = Astro.props;
 
 const frontmatter = post.data;
 const readingTime = getReadingTime(post.body);
-const { Content, headings } = await render(post);
+const { Content, headings, remarkPluginFrontmatter } = await render(post);
+const hasMath = Boolean((remarkPluginFrontmatter as Record<string, unknown>).hasMath);
 const title = displayTitle(frontmatter, post.id);
 const hasSeamRail = headings.some((h) => h.depth >= 2 && h.depth <= 4);
 const tags: string[] = frontmatter.tags ?? [];
@@ -31,6 +33,7 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
   command={`cat ${collectionIndexPath(post.collection).slice(1)}/${post.id}.md`}
   wide
 >
+  {hasMath && <MathStyles />}
   <article id="top" class="h-entry" data-pagefind-body>
     {/* Full-width header plate (mockup 5a–5c): everything above the body —
         type, dates, reading time, heat, title, optional subtitle, optional
