@@ -2604,8 +2604,7 @@ html,
 .code-result__output pre,
 .cm-scroller,
 .fiddle-drawer__body,
-.seam-rail__sheet-body,
-.search-overlay__results {
+.seam-rail__sheet-body {
   scrollbar-width: thin;
   scrollbar-color: var(--frame-line, var(--surface)) transparent;
 }
@@ -2616,8 +2615,7 @@ html::-webkit-scrollbar,
 .code-result__output pre::-webkit-scrollbar,
 .cm-scroller::-webkit-scrollbar,
 .fiddle-drawer__body::-webkit-scrollbar,
-.seam-rail__sheet-body::-webkit-scrollbar,
-.search-overlay__results::-webkit-scrollbar {
+.seam-rail__sheet-body::-webkit-scrollbar {
   height: 10px;
   width: 10px;
 }
@@ -2628,8 +2626,7 @@ html::-webkit-scrollbar-thumb,
 .code-result__output pre::-webkit-scrollbar-thumb,
 .cm-scroller::-webkit-scrollbar-thumb,
 .fiddle-drawer__body::-webkit-scrollbar-thumb,
-.seam-rail__sheet-body::-webkit-scrollbar-thumb,
-.search-overlay__results::-webkit-scrollbar-thumb {
+.seam-rail__sheet-body::-webkit-scrollbar-thumb {
   background: var(--frame-line, var(--surface));
   border: 3px solid var(--crust);
 }
@@ -2640,8 +2637,7 @@ html::-webkit-scrollbar-thumb:hover,
 .code-result__output pre::-webkit-scrollbar-thumb:hover,
 .cm-scroller::-webkit-scrollbar-thumb:hover,
 .fiddle-drawer__body::-webkit-scrollbar-thumb:hover,
-.seam-rail__sheet-body::-webkit-scrollbar-thumb:hover,
-.search-overlay__results::-webkit-scrollbar-thumb:hover {
+.seam-rail__sheet-body::-webkit-scrollbar-thumb:hover {
   background: var(--frame-mut, var(--subtext));
 }
 html::-webkit-scrollbar-track,
@@ -2651,8 +2647,7 @@ html::-webkit-scrollbar-track,
 .code-result__output pre::-webkit-scrollbar-track,
 .cm-scroller::-webkit-scrollbar-track,
 .fiddle-drawer__body::-webkit-scrollbar-track,
-.seam-rail__sheet-body::-webkit-scrollbar-track,
-.search-overlay__results::-webkit-scrollbar-track {
+.seam-rail__sheet-body::-webkit-scrollbar-track {
   background: transparent;
 }
 
@@ -2669,34 +2664,11 @@ html::-webkit-scrollbar-track,
 .figure-number {
   color: var(--peach-text);
   text-decoration: none;
-/* ---- search overlay ----
-   Created by src/search/overlay.ts (a lazy chunk, loaded only on first
-   open — see BaseLayout.astro's activator) and appended into the
-   (transition:persist'd) header, so it styles from here rather than a
-   scoped Astro component style block. The dim sits under the header/panel
-   in the stacking order; the panel is a child of .shell-header__inner, so
-   `top: 100%` drops it directly under the band with no height math. */
-.search-overlay__dim {
-  position: fixed;
-  inset: 0;
-  background: rgb(0 0 0 / 0.35);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms ease;
-  z-index: 55;
 }
 .figure-number:hover,
 .figure-number:focus-visible {
   text-decoration: underline;
   text-underline-offset: 0.25em;
-.search-overlay__dim[data-open="true"] {
-  opacity: 1;
-  pointer-events: auto;
-}
-@media (prefers-reduced-motion: reduce) {
-  .search-overlay__dim {
-    transition: none;
-  }
 }
 
 /* The number itself — same mono microlabel register as the tags inside the
@@ -2709,22 +2681,6 @@ html::-webkit-scrollbar-track,
   letter-spacing: 0.14em;
   text-transform: uppercase;
   white-space: nowrap;
-.search-overlay__panel {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  z-index: 57;
-  background: var(--base);
-  border: 1px solid var(--surface);
-  border-top: none;
-  max-height: min(70vh, 560px);
-  overflow: hidden;
-  display: none;
-  flex-direction: column;
-}
-.search-overlay__panel[data-open="true"] {
-  display: flex;
 }
 
 /* The caption line, one anatomy for every kind: the number, the authored
@@ -2747,10 +2703,6 @@ html::-webkit-scrollbar-track,
 .figure-number-line__caption {
   font-size: 0.8em;
   font-style: italic;
-.search-overlay__status {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--surface);
-  font: 400 11px/1.7 "Ellograph CF", monospace;
   color: var(--subtext);
 }
 
@@ -2762,8 +2714,6 @@ html::-webkit-scrollbar-track,
 }
 .figure-block > :first-child {
   margin: 0;
-.search-overlay__try {
-  color: var(--overlay1, var(--subtext));
 }
 
 /* Unconditional, not scoped to :target — the browser resolves the scroll
@@ -2772,79 +2722,9 @@ html::-webkit-scrollbar-track,
    to supply in time. */
 :where(.prose-figure, .figure-block, .mc-figure, .fiddle-figure, .derivation) {
   scroll-margin-top: 2rem;
-.search-overlay__suggestion {
-  font: inherit;
-  color: var(--yellow);
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-}
-.search-overlay__suggestion:hover,
-.search-overlay__suggestion:focus-visible {
-  text-decoration: underline;
 }
 
 :where(.prose-figure, .figure-block, .mc-figure, .fiddle-figure, .derivation):target {
   outline: 1px solid var(--peach);
   outline-offset: 4px;
-.search-overlay__results {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.search-overlay__row {
-  display: block;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--surface);
-  border-left: 2px solid transparent;
-  text-decoration: none;
-  color: inherit;
-}
-.search-overlay__row[data-active="true"] {
-  border-left-color: var(--peach);
-  background: var(--mantle);
-}
-
-.search-overlay__row-chip {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font: 500 9px/1 "Ellograph CF", monospace;
-  letter-spacing: 0.14em;
-}
-
-.search-overlay__row-heat {
-  display: flex;
-  gap: 2px;
-  margin-left: auto;
-}
-.search-overlay__dash {
-  width: 8px;
-  height: 3px;
-  background: var(--surface);
-}
-
-.search-overlay__row-title {
-  display: block;
-  margin-top: 8px;
-  font: 400 15.5px/1.4 "Addington CF", Georgia, serif;
-  color: var(--text);
-}
-.search-overlay__row-title mark {
-  background: color-mix(in srgb, var(--yellow) 22%, transparent);
-  color: var(--yellow);
-}
-
-.search-overlay__row-excerpt {
-  display: block;
-  margin-top: 6px;
-  font: 400 12.5px/1.5 "Addington CF", Georgia, serif;
-  color: var(--subtext);
-}
-.search-overlay__row-excerpt mark {
-  background: color-mix(in srgb, var(--yellow) 22%, transparent);
-  color: var(--yellow);
-  font-weight: 500;
 }

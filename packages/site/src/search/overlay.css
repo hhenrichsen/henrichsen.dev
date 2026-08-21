@@ -1,0 +1,171 @@
+/* ---- search overlay ----
+   Styles only DOM that overlay.ts builds, so it ships with the overlay's
+   own lazy chunk instead of the base page sheet. The header's
+   searching-mode rules (prompt, ESC chip, --searching state) stay in
+   Header.astro: that markup is server-rendered and has to be styled
+   before this chunk exists.
+
+   The dim sits under the header/panel in the stacking order; the panel is
+   a child of .shell-header__inner, so `top: 100%` drops it directly under
+   the band with no height math. */
+.search-overlay__dim {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+  z-index: 55;
+}
+.search-overlay__dim[data-open="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .search-overlay__dim {
+    transition: none;
+  }
+}
+
+.search-overlay__panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 57;
+  background: var(--base);
+  border: 1px solid var(--surface);
+  border-top: none;
+  max-height: min(70vh, 560px);
+  overflow: hidden;
+  display: none;
+  flex-direction: column;
+}
+.search-overlay__panel[data-open="true"] {
+  display: flex;
+}
+
+/* The dim fades in over 120ms while the panel used to appear instantly, so
+   the open visibly tore in two. Same anatomy as footnote-card-in: it drops
+   out of the header band it hangs from. Only the panel paints late — the
+   input lives in the band and stays focusable immediately. */
+@media (prefers-reduced-motion: no-preference) {
+  .search-overlay__panel[data-open="true"] {
+    animation: search-panel-in 140ms var(--ease-out-cubic);
+  }
+}
+
+@keyframes search-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.search-overlay__status {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--surface);
+  font: 400 11px/1.7 "Ellograph CF", monospace;
+  color: var(--subtext);
+}
+
+.search-overlay__try {
+  color: var(--overlay1, var(--subtext));
+}
+
+.search-overlay__suggestion {
+  font: inherit;
+  color: var(--yellow-text);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.search-overlay__suggestion:hover,
+.search-overlay__suggestion:focus-visible {
+  text-decoration: underline;
+}
+
+.search-overlay__results {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Mirrors global.css's site-wide scroll-surface rule. The overlay's results
+   list is the one scroll surface on the site that doesn't exist until this
+   chunk runs, so its copy travels with the chunk rather than widening the
+   shared selector list in the base sheet. */
+.search-overlay__results {
+  scrollbar-width: thin;
+  scrollbar-color: var(--frame-line, var(--surface)) transparent;
+}
+.search-overlay__results::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+.search-overlay__results::-webkit-scrollbar-thumb {
+  background: var(--frame-line, var(--surface));
+  border: 3px solid var(--crust);
+}
+.search-overlay__results::-webkit-scrollbar-thumb:hover {
+  background: var(--frame-mut, var(--subtext));
+}
+.search-overlay__results::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.search-overlay__row {
+  display: block;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--surface);
+  border-left: 2px solid transparent;
+  text-decoration: none;
+  color: inherit;
+}
+.search-overlay__row[data-active="true"] {
+  border-left-color: var(--peach);
+  background: var(--mantle);
+}
+
+.search-overlay__row-chip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 500 9px/1 "Ellograph CF", monospace;
+  letter-spacing: 0.14em;
+}
+
+.search-overlay__row-heat {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.search-overlay__dash {
+  width: 8px;
+  height: 3px;
+  background: var(--surface);
+}
+
+.search-overlay__row-title {
+  display: block;
+  margin-top: 8px;
+  font: 400 15.5px/1.4 "Addington CF", Georgia, serif;
+  color: var(--text);
+}
+.search-overlay__row-title mark {
+  background: color-mix(in srgb, var(--yellow) 22%, transparent);
+  color: var(--yellow-text);
+}
+
+.search-overlay__row-excerpt {
+  display: block;
+  margin-top: 6px;
+  font: 400 12.5px/1.5 "Addington CF", Georgia, serif;
+  color: var(--subtext);
+}
+.search-overlay__row-excerpt mark {
+  background: color-mix(in srgb, var(--yellow) 22%, transparent);
+  color: var(--yellow-text);
+  font-weight: 500;
+}

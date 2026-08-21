@@ -1,6 +1,11 @@
 import { navigate } from "astro:transitions/client";
 import { parseSearchQuery } from "./query";
 import { collectionColorVar } from "../util/collectionColors";
+// `?inline`, not a plain CSS import: Astro hoists any stylesheet reachable
+// from a page's module graph — dynamic imports included — into that page's
+// <head>, which would put the overlay's bytes on every page. As a string
+// the sheet stays inside this chunk and is adopted on first open.
+import overlayCss from "./overlay.css?inline";
 
 const RESULT_LIMIT = 10;
 const DEBOUNCE_MS = 150;
@@ -358,7 +363,21 @@ function onResultsFocusIn(e: FocusEvent): void {
   if (row?.dataset.index) setActiveIndex(Number(row.dataset.index));
 }
 
+let styleAdopted = false;
+
+// The sheet outlives any one overlay instance: disposeSearchOverlay() tears
+// down the DOM on every view transition, but the chunk is only evaluated
+// once, so re-adopting per build would stack duplicates.
+function adoptOverlayStyles(): void {
+  if (styleAdopted) return;
+  styleAdopted = true;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(overlayCss);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+}
+
 function buildElements(header: HTMLElement): OverlayElements {
+  adoptOverlayStyles();
   const input = header.querySelector<HTMLInputElement>("[data-search-input]");
   const escChip = header.querySelector<HTMLElement>("[data-search-esc]");
   if (!input || !escChip) {

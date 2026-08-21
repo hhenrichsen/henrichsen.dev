@@ -26,6 +26,58 @@ test("zero search bytes load before the overlay is opened", async ({ page }) => 
     .toBe(true);
 });
 
+// A distinctive rule from src/search/overlay.css. The header's own
+// searching-mode styles (prompt, ESC chip, --searching state) live in
+// Header.astro and are expected on every page, so the probe has to name a
+// selector that only the lazy sheet defines.
+const OVERLAY_RULE = ".search-overlay__panel";
+
+// document.styleSheets covers <link> and <style> in the served document;
+// adoptedStyleSheets is a separate list the overlay chunk appends to.
+async function overlayRuleSources(page: import("@playwright/test").Page): Promise<{
+  document: boolean;
+  adopted: boolean;
+}> {
+  return page.evaluate((rule) => {
+    const textOf = (sheets: Iterable<CSSStyleSheet>): string => {
+      let text = "";
+      for (const sheet of sheets) {
+        try {
+          for (const cssRule of sheet.cssRules) text += cssRule.cssText;
+        } catch {
+          // A cross-origin sheet can't be read; none of ours are.
+        }
+      }
+      return text;
+    };
+    return {
+      document: textOf(document.styleSheets).includes(rule),
+      adopted: textOf(document.adoptedStyleSheets).includes(rule),
+    };
+  }, OVERLAY_RULE);
+}
+
+test("the overlay's stylesheet ships with its chunk, not with the page", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+
+  const before = await overlayRuleSources(page);
+  expect(before.document).toBe(false);
+  expect(before.adopted).toBe(false);
+
+  await page.locator(".shell-header__prompt").click();
+  await expect(page.locator(".search-overlay__panel")).toHaveCount(1);
+
+  const after = await overlayRuleSources(page);
+  expect(after.adopted).toBe(true);
+  expect(after.document).toBe(false);
+
+  // The rules aren't merely present — they're the ones actually painting the
+  // panel, which a sheet adopted in the wrong cascade position wouldn't be.
+  await page.locator("[data-search-input]").fill("rust");
+  await expect(page.locator(".search-overlay__panel")).toHaveCSS("position", "absolute");
+});
+
 test("prompt click opens the overlay without navigating", async ({ page }) => {
   await page.goto("/");
   await page.locator(".shell-header__prompt").click();
