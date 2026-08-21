@@ -39,10 +39,6 @@ let env: VirtualEnv | null = null;
 // docId -> the virtual file path registered for it.
 const docPaths = new Map<string, string>();
 
-function toEntryKind(kind: string): TsCompletionEntry["kind"] {
-  return kind;
-}
-
 async function handleInit(typesUrl: string): Promise<string> {
   const response = await self.fetch(typesUrl);
   if (!response.ok) {
@@ -92,7 +88,7 @@ function docFileName(docId: string): string {
 function mapCompletionEntry(entry: ts.CompletionEntry): TsCompletionEntry {
   return {
     name: entry.name,
-    kind: toEntryKind(entry.kind),
+    kind: entry.kind,
     kindModifiers: entry.kindModifiers,
     sortText: entry.sortText,
     insertText: entry.insertText,

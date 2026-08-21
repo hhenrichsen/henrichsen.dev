@@ -156,50 +156,6 @@ a:hover {
   color: var(--yellow-text);
 }
 
-.avatar {
-  width: 2rem;
-  height: 2rem;
-}
-
-.container {
-  display: flex;
-  padding: 0.5rem;
-  align-items: center;
-  justify-content: center;
-}
-
-.gaps {
-  gap: 1rem;
-}
-
-.gaps-small {
-  gap: 0.5rem;
-}
-
-.container.row {
-  flex-direction: row;
-}
-
-.container.col.full {
-  flex-grow: 1;
-}
-
-.container.col {
-  flex-direction: column;
-}
-
-.container.col .spacer-v {
-  flex-grow: 1;
-}
-
-.container.row .spacer-h {
-  flex-grow: 1;
-}
-
-.shadow {
-  filter: drop-shadow(0 3px 3px rgb(var(--text-rgb) / 0.2));
-}
-
 /* Two motion vocabularies for view transitions. Text that TRAVELS between
    pages (elements sharing a transition name on both sides) leans into
    visible movement: a longer, eased morph showing a single image so serif
@@ -211,8 +167,6 @@ a:hover {
 .door__entry-meta,
 .index-row__title,
 .index-row__aside,
-.stream-row__title,
-.stream-row__meta,
 article .p-name,
 article .details {
   view-transition-class: vt-travel;

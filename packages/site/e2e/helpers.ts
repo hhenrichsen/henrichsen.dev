@@ -114,7 +114,7 @@ export async function mcInstanceCount(page: Page): Promise<number> {
 export const ENGINE_CHUNK_PATTERN = /\/_astro\/.*(canvas-commons|runtime)\S*\.js/i;
 
 // Requests only issued once a fiddle actually activates: the site-side
-// activation chunk (editor + splitter + host inline into one
+// activation chunk (editor + host inline into one
 // "fiddle-runtime" chunk — none of them has enough other consumers to split
 // out on its own), the compile worker and the ts-worker (babel/standalone
 // and typescript each inline into their own worker chunk the same way), and

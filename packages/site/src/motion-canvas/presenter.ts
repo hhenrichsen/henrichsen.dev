@@ -477,39 +477,6 @@ export class MotionCanvasPresenter {
     return this.scenePresenter.playback.currentScene?.slides?.isWaiting() ?? false;
   }
 
-  getCurrentSlideIndex(): number {
-    if (!this.scenePresenter) return 0;
-    const { frame, slides } = this.scenePresenter.playback;
-    for (let i = slides.length - 1; i >= 0; i--) {
-      const slideFrame = slides[i].time * this.settings.fps;
-      if (frame >= slideFrame) {
-        return i;
-      }
-    }
-    return 0;
-  }
-
-  getSlideTimings(): { id: string; startFrame: number; duration: number }[] {
-    if (!this.segmentsReady) return [];
-    const slides = this.slides;
-    const fps = this.settings.fps;
-    const totalDurationFrames = this.duration;
-
-    return slides.map((slide, i) => {
-      const startFrame = Math.round(slide.time * fps);
-      const nextStartFrame =
-        i < slides.length - 1
-          ? Math.round(slides[i + 1].time * fps)
-          : totalDurationFrames;
-      const durationSeconds = (nextStartFrame - startFrame) / fps;
-      return {
-        id: slide.id,
-        startFrame,
-        duration: durationSeconds,
-      };
-    });
-  }
-
   onRender(callback: () => void): () => void {
     this.renderCallbacks.push(callback);
     return () => {
@@ -566,16 +533,8 @@ export class MotionCanvasPresenter {
     return this.settings.fps;
   }
 
-  get initialized(): boolean {
-    return this.isInitialized;
-  }
-
   get slidesAvailable(): boolean {
     return this.hasSlides;
-  }
-
-  get autoplaying(): boolean {
-    return this.shouldAutoplay;
   }
 
   updateColors(colors: Record<string, string>): void {
