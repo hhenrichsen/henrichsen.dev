@@ -295,7 +295,7 @@ export class McSlideControls extends HTMLElement {
         const span = seg.end - seg.start;
         progress = span > 0 ? clamp01((frame - seg.start) / span) : 0;
       }
-      fillEl.style.width = `${progress * 100}%`;
+      fillEl.style.transform = `scaleX(${progress})`;
     }
 
     const segEl = this.segmentElements[this.activeIndex];

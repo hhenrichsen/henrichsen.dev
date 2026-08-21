@@ -118,3 +118,71 @@ test.describe("fullscreen chip", () => {
     await expect(chip).toHaveAttribute("aria-label", "Fullscreen");
   });
 });
+
+test.describe("scrub fill — composite-only progress", () => {
+  // anim-03 is the click-to-play scrub player; the first figure on the page
+  // is a slide player, which has segments instead of a single track.
+  const SCRUB_FIGURE = "#anim-03";
+
+  test("the fill advances on transform, not width, while the scene plays", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = page.locator(SCRUB_FIGURE);
+    await figure.locator(".mc-canvas-box").click();
+    await expect(figure.locator("canvas")).toBeVisible({ timeout: 10000 });
+
+    const track = figure.locator(".mc-scrub-track");
+    const fill = figure.locator(".mc-scrub-fill");
+
+    // Progress is written every playback frame from the same rAF loop that
+    // drives the canvas render, so it has to stay off the layout path: the
+    // fill spans the track at all times and scaleX carries the progress.
+    const read = async () =>
+      fill.evaluate((el) => {
+        const style = getComputedStyle(el);
+        const matrix = new DOMMatrixReadOnly(style.transform);
+        return { width: parseFloat(style.width), scaleX: matrix.a };
+      });
+
+    const trackWidth = await track.evaluate((el) => el.getBoundingClientRect().width);
+    expect((await read()).width).toBeCloseTo(trackWidth, 0);
+
+    await expect
+      .poll(async () => (await read()).scaleX, { timeout: 10000 })
+      .toBeGreaterThan(0);
+
+    const playing = await read();
+    expect(playing.scaleX).toBeLessThanOrEqual(1);
+    // The layout box never moves — only the transform does.
+    expect(playing.width).toBeCloseTo(trackWidth, 0);
+  });
+
+  test("seeking by clicking the track moves the fill's transform to match", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = page.locator(SCRUB_FIGURE);
+    await figure.locator(".mc-canvas-box").click();
+    await expect(figure.locator("canvas")).toBeVisible({ timeout: 10000 });
+    // Pause first, so the assertion below reads the seek and not whatever
+    // frame playback happened to reach next.
+    await figure.locator(".mc-play-btn").click();
+
+    const track = figure.locator(".mc-scrub-track");
+    const fill = figure.locator(".mc-scrub-fill");
+    const box = (await track.boundingBox())!;
+
+    await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
+
+    await expect
+      .poll(
+        async () =>
+          fill.evaluate(
+            (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).a,
+          ),
+        { timeout: 5000 },
+      )
+      .toBeGreaterThan(0.5);
+  });
+});

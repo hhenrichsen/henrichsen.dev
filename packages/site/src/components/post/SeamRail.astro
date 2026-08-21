@@ -724,9 +724,13 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     bottom: 0;
     width: 2px;
     background: rgb(var(--text-rgb) / 0.28);
+    /* background-color, not the `background` shorthand: the current zone
+       swaps to a linear-gradient, and background-image doesn't interpolate,
+       so the shorthand promised a transition that silently snapped on the
+       most common zone change. The gradient and its glow snap; the two
+       solid states cross-fade, which is all this ever really did. */
     transition:
-      background 200ms var(--ease-out-cubic),
-      box-shadow 200ms var(--ease-out-cubic),
+      background-color 200ms var(--ease-out-cubic),
       opacity 200ms var(--ease-out-cubic);
   }
   .seam-rail__section[data-zone="behind"] > .seam-rail__bar {

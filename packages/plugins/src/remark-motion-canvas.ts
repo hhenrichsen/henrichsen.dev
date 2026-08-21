@@ -324,7 +324,11 @@ function createStaticPlayerControls(
                 name: "div",
                 attributes: [
                   { type: "mdxJsxAttribute", name: "class", value: "mc-scrub-fill" },
-                  { type: "mdxJsxAttribute", name: "style", value: "width: 0%" },
+                  {
+                    type: "mdxJsxAttribute",
+                    name: "style",
+                    value: "transform: scaleX(0)",
+                  },
                 ],
                 children: [],
               },
@@ -392,7 +396,11 @@ function createStaticSlideControls(
               name: "div",
               attributes: [
                 { type: "mdxJsxAttribute", name: "class", value: "mc-segment-fill" },
-                { type: "mdxJsxAttribute", name: "style", value: "width: 0%" },
+                {
+                  type: "mdxJsxAttribute",
+                  name: "style",
+                  value: "transform: scaleX(0)",
+                },
               ],
               children: [],
             },
@@ -989,11 +997,23 @@ function createFiddleDrawer(block: MotionCanvasBlock): MdxJsxFlowElement {
             type: "mdxJsxFlowElement",
             name: "div",
             attributes: [
-              { type: "mdxJsxAttribute", name: "class", value: "fiddle-drawer__body" },
-              { type: "mdxJsxAttribute", name: "id", value: bodyId },
-              { type: "mdxJsxAttribute", name: "role", value: "log" },
+              // Carries the 0fr collapse so the body inside it can hold
+              // constant padding — a grid row can't shrink below its item's
+              // padding box.
+              { type: "mdxJsxAttribute", name: "class", value: "fiddle-drawer__clip" },
             ],
-            children: [],
+            children: [
+              {
+                type: "mdxJsxFlowElement",
+                name: "div",
+                attributes: [
+                  { type: "mdxJsxAttribute", name: "class", value: "fiddle-drawer__body" },
+                  { type: "mdxJsxAttribute", name: "id", value: bodyId },
+                  { type: "mdxJsxAttribute", name: "role", value: "log" },
+                ],
+                children: [],
+              },
+            ],
           },
         ],
       },

@@ -155,7 +155,7 @@ export class McPlayerControls extends HTMLElement {
     this.track.setAttribute("aria-valuenow", String(frame));
     this.track.setAttribute("aria-valuetext", formatTime(frame / this.fps));
     const progress = this.duration > 0 ? clamp01(frame / this.duration) : 0;
-    this.fill.style.width = `${progress * 100}%`;
+    this.fill.style.transform = `scaleX(${progress})`;
     this.updateTimeLabel();
   }
 

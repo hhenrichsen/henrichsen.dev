@@ -241,23 +241,30 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
   const delay = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
   let typeToken = 0;
 
-  // Backspaces from `from` down to the common prefix with `to`, then types
-  // the new tail. `run` is this call's token snapshot — a rapid second
-  // navigation bumps `typeToken` past it, so a stale in-flight animation
-  // stops writing instead of racing the newer one.
+  // Past TYPE_BUDGET_MS, both delays scale down by the same factor so a
+  // long path still finishes in the ceiling instead of typing linearly.
+  const BACKSPACE_MS = 16;
+  const TYPE_MS = 30;
+  const TYPE_BUDGET_MS = 280;
+
+  // `run` is this call's token snapshot; a rapid second navigation bumps
+  // `typeToken` past it, so a stale in-flight animation stops writing.
   async function typeCommand(el: HTMLElement, from: string, to: string, run: number) {
     const max = Math.min(from.length, to.length);
     let common = 0;
     while (common < max && from[common] === to[common]) common++;
+    const nominal =
+      (from.length - common) * BACKSPACE_MS + (to.length - common) * TYPE_MS;
+    const scale = nominal > TYPE_BUDGET_MS ? TYPE_BUDGET_MS / nominal : 1;
     for (let i = from.length; i > common; i--) {
       if (run !== typeToken) return;
       el.textContent = from.slice(0, i - 1);
-      await delay(16);
+      await delay(BACKSPACE_MS * scale);
     }
     for (let i = common; i < to.length; i++) {
       if (run !== typeToken) return;
       el.textContent = to.slice(0, i + 1);
-      await delay(30);
+      await delay(TYPE_MS * scale);
     }
     if (run === typeToken) el.textContent = to;
   }

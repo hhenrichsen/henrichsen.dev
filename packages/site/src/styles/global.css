@@ -40,10 +40,6 @@
   width: 100%;
 
   background-color: var(--mantle);
-  transition:
-    background-color 0.2s ease-in-out,
-    color 0.2s ease-in-out,
-    border-color 0.2s ease-in-out;
   scroll-behavior: smooth;
   @media (prefers-reduced-motion: reduce) {
     scroll-behavior: auto;
@@ -229,7 +225,7 @@ article .details {
   animation: vt-rise 200ms var(--ease-out-cubic) both;
 }
 ::view-transition-old(.vt-reveal):only-child {
-  animation: vt-fade-out 110ms ease-in both;
+  animation: vt-fade-out 110ms ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1310,9 +1306,13 @@ tbody tr:last-child {
   outline-offset: 2px;
 }
 
+/* Progress is driven per playback frame from the same rAF loop as the canvas
+   render, so it rides a composite-only scaleX instead of a width write. */
 .mc-scrub-fill {
   height: 100%;
-  width: 0%;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
   background-color: var(--peach);
   pointer-events: none;
 }
@@ -1364,7 +1364,13 @@ tbody tr:last-child {
   height: 6px;
   background-color: var(--surface);
   overflow: hidden;
-  transition: background-color 0.15s;
+  /* opacity is in the list for the waiting pulse below: dropping an
+     infinite keyframe mid-cycle otherwise snaps from wherever it was, and
+     hover is exactly the rapidly-retriggered case. The transition runs from
+     the animation's current value, so the pulse fades out instead. */
+  transition:
+    background-color 0.15s,
+    opacity 0.15s;
 }
 
 /* Only the active segment's fill reads peach (below) — a played or
@@ -1373,7 +1379,8 @@ tbody tr:last-child {
 .mc-segment-fill {
   position: absolute;
   inset: 0;
-  width: 0%;
+  transform: scaleX(0);
+  transform-origin: left;
   background-color: rgb(var(--text-rgb) / 0.25);
   pointer-events: none;
 }
@@ -1934,24 +1941,25 @@ tbody tr:last-child {
   grid-template-rows: 1fr;
 }
 @media (prefers-reduced-motion: reduce) {
-  .fiddle-drawer__wrap,
-  .fiddle-drawer__body {
+  .fiddle-drawer__wrap {
     transition: none;
   }
+}
+
+/* The grid item, and the only thing the 0fr row has to clip. Keeping it
+   padding-free is what lets the body below hold constant padding: a row
+   can't shrink under its item's padding box, so padding on the item itself
+   would leak a sliver when collapsed. */
+.fiddle-drawer__clip {
+  overflow: hidden;
+  min-height: 0;
 }
 
 .fiddle-drawer__body {
   position: relative;
   overflow: hidden;
-  min-height: 0;
   max-height: 12rem;
   overflow-y: auto;
-  /* Vertical padding only while open: a 0fr grid row can't shrink below the
-     item's padding box, so constant padding leaks a sliver when collapsed. */
-  padding: 0 0.9em;
-  transition: padding 240ms var(--ease-out-cubic);
-}
-.fiddle-drawer[data-open="true"] .fiddle-drawer__body {
   padding: 0.6em 0.9em;
   font-family: var(--frame-font);
   font-size: 0.78rem;
@@ -2186,9 +2194,7 @@ tbody tr:last-child {
   text-align: left;
   cursor: pointer;
   user-select: none;
-  transition:
-    color 150ms ease,
-    padding 200ms var(--ease-out-cubic);
+  transition: color 150ms ease;
 }
 .code-fold__toggle:hover,
 .code-fold__toggle:focus-visible {
@@ -2262,9 +2268,7 @@ tbody tr:last-child {
   text-align: left;
   cursor: pointer;
   user-select: none;
-  transition:
-    color 150ms ease,
-    padding 200ms var(--ease-out-cubic);
+  transition: color 150ms ease;
 }
 .code-shell__expand:hover,
 .code-shell__expand:focus-visible {
