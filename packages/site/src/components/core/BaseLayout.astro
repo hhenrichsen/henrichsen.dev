@@ -711,8 +711,13 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
   let searchBound = false;
 
   async function openSearch(): Promise<void> {
-    searchModule ??= import("../../search/overlay");
-    (await searchModule).openSearchOverlay();
+    try {
+      searchModule ??= import("../../search/overlay");
+      (await searchModule).openSearchOverlay();
+    } catch (error) {
+      console.error("[search] Failed to load the search overlay chunk:", error);
+      searchModule = null;
+    }
   }
 
   function initSearchActivator(): void {

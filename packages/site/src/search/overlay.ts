@@ -42,6 +42,9 @@ interface PagefindApi {
 
 let pagefindPromise: Promise<PagefindApi> | null = null;
 
+// Memoized only while it's succeeding: a failed load (pagefind.js missing
+// from the build output, a network blip) must not pin the failure for the
+// page's lifetime, since the next open is a perfectly good retry.
 function getPagefind(): Promise<PagefindApi> {
   pagefindPromise ??= (async () => {
     // pagefind.js is a generated build artifact that doesn't exist yet at
@@ -55,7 +58,11 @@ function getPagefind(): Promise<PagefindApi> {
     await pagefind.init();
     return pagefind;
   })();
-  return pagefindPromise;
+  const attempt = pagefindPromise;
+  attempt.catch(() => {
+    if (pagefindPromise === attempt) pagefindPromise = null;
+  });
+  return attempt;
 }
 
 const TYPE_URL_PREFIXES: [string, string][] = [
@@ -268,6 +275,9 @@ function renderResults(
   renderStatusLine(`${matchLabel} in ${elapsedLabel}`);
 }
 
+// Every failure path lands here rather than as an unhandled rejection: the
+// status line is the only place the reader can be told the index didn't
+// load, and the suggestions it re-renders keep the overlay usable.
 async function runSearch(rawQuery: string): Promise<void> {
   const token = ++searchToken;
   const { query, filters } = parseSearchQuery(rawQuery);
@@ -275,16 +285,24 @@ async function runSearch(rawQuery: string): Promise<void> {
     renderEmptyResults();
     return;
   }
-  const pagefind = await getPagefind();
-  if (token !== searchToken) return;
-  const start = performance.now();
-  const response = await pagefind.search(query.length ? query : null, { filters });
-  if (token !== searchToken) return;
-  const elapsedMs = performance.now() - start;
-  const top = response.results.slice(0, RESULT_LIMIT);
-  const entries = await Promise.all(top.map((r) => r.data()));
-  if (token !== searchToken) return;
-  renderResults(entries, response.results.length, elapsedMs, query);
+  try {
+    const pagefind = await getPagefind();
+    if (token !== searchToken) return;
+    const start = performance.now();
+    const response = await pagefind.search(query.length ? query : null, { filters });
+    if (token !== searchToken) return;
+    const elapsedMs = performance.now() - start;
+    const top = response.results.slice(0, RESULT_LIMIT);
+    const entries = await Promise.all(top.map((r) => r.data()));
+    if (token !== searchToken) return;
+    renderResults(entries, response.results.length, elapsedMs, query);
+  } catch (error) {
+    console.error("[search] Search failed:", error);
+    if (token !== searchToken || !elements) return;
+    elements.results.innerHTML = "";
+    elements.input.setAttribute("aria-expanded", "false");
+    renderStatusLine("search unavailable");
+  }
 }
 
 function scheduleSearch(rawQuery: string): void {
@@ -440,6 +458,14 @@ export function openSearchOverlay(): void {
   if (!header) return;
   elements ??= buildElements(header);
   const { header: headerEl, input, dim } = elements;
+
+  // Reopening is only a re-focus: falling through would wipe a query the
+  // reader is mid-way through and overwrite the focus-return target with
+  // the input itself.
+  if (open) {
+    input.focus();
+    return;
+  }
 
   restoreFocusTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   open = true;

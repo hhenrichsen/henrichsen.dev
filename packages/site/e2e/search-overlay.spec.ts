@@ -104,6 +104,30 @@ test("Escape closes the overlay and returns focus to the prompt cell", async ({ 
   await expect(prompt).toBeFocused();
 });
 
+test("reopening an already-open overlay keeps the query and the focus-return target", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const prompt = page.locator(".shell-header__prompt");
+  await prompt.click();
+
+  const input = page.locator("[data-search-input]");
+  await input.fill("rust type:guide");
+  await expect(page.locator(".search-overlay__row").first()).toBeVisible();
+
+  // Ctrl+K while the overlay is already open: a no-op per openSearchOverlay's
+  // own contract, not a reset.
+  await page.keyboard.press("Control+k");
+  await expect(input).toHaveValue("rust type:guide");
+  await expect(page.locator(".search-overlay__row").first()).toBeVisible();
+  await expect(input).toBeFocused();
+
+  // The focus-return target is still the prompt cell that opened it, not the
+  // input the reopen would otherwise have recorded.
+  await page.keyboard.press("Escape");
+  await expect(prompt).toBeFocused();
+});
+
 test("typing a filtered query shows a count, the suggestion tokens, and consistent results", async ({
   page,
 }) => {
