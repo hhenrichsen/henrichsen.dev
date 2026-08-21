@@ -13,6 +13,7 @@ import pagefind from "astro-pagefind";
 import { remarkMotionCanvas } from "@henrichsen.dev/plugins/remark";
 import { viteMotionCanvasPlugin } from "@henrichsen.dev/plugins/vite";
 import { rehypeTypeset } from "@henrichsen.dev/plugins/rehype";
+import { rehypeNumberedBlocks } from "@henrichsen.dev/plugins/rehype-numbered-blocks";
 import {
   remarkMarginFootnotes,
   remarkAdmonition,
@@ -190,6 +191,10 @@ export default defineConfig({
       // treatment.
       [rehypeKatex, { errorColor: MATH_ERROR_COLOR }],
       rehypeTypeset,
+      // Last: the number chips are chrome, and minting them downstream of
+      // every typographic transform keeps quote-curling and small-caps out
+      // of them by construction rather than by exclusion list.
+      rehypeNumberedBlocks,
     ],
   },
   integrations: [

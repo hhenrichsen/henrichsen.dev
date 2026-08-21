@@ -479,56 +479,39 @@ function createControlsNode(
     : createStaticPlayerControls(poster);
 }
 
-// The frame header: glowing status dot, "ANIMATION · <NAME>" mono label
-// (the block's fence `title=` metadata — no scene-export name is available
-// at remark time, since the scene module itself only compiles later in the
-// Vite pipeline), a spacer, and the FULLSCREEN chip. The chip is wired up by
-// a page-chrome-level click delegate (BaseLayout.astro) rather than the lazy
-// motion-canvas runtime chunk, so it works pre-activation the same way the
-// fiddle's Copy button does.
-function createPlayerHeader(block: MotionCanvasBlock): MdxJsxFlowElement {
-  const label = block.title ? `ANIMATION · ${block.title}` : "ANIMATION";
-
+// A standalone player has no header, so fullscreen rides the control bar
+// as one more square button. Wired up by BaseLayout.astro's page-chrome
+// click delegate rather than the lazy motion-canvas runtime chunk, so it
+// works pre-activation.
+function createFullscreenButton(): MdxJsxFlowElement {
   return {
     type: "mdxJsxFlowElement",
-    name: "header",
-    attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-frame__header" }],
-    children: [
+    name: "button",
+    attributes: [
       {
-        type: "mdxJsxFlowElement",
-        name: "span",
-        attributes: [
-          { type: "mdxJsxAttribute", name: "class", value: "mc-frame__dot" },
-          { type: "mdxJsxAttribute", name: "aria-hidden", value: "true" },
-        ],
-        children: [],
+        type: "mdxJsxAttribute",
+        name: "class",
+        value: "mc-ctrl-btn mc-frame__fullscreen",
       },
-      {
-        type: "mdxJsxFlowElement",
-        name: "span",
-        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-frame__label" }],
-        children: [{ type: "text", value: label }],
-      },
-      {
-        type: "mdxJsxFlowElement",
-        name: "span",
-        attributes: [
-          { type: "mdxJsxAttribute", name: "class", value: "code-shell__rule" },
-          { type: "mdxJsxAttribute", name: "aria-hidden", value: "true" },
-        ],
-        children: [],
-      },
-      {
-        type: "mdxJsxFlowElement",
-        name: "button",
-        attributes: [
-          { type: "mdxJsxAttribute", name: "class", value: "mc-frame__fullscreen" },
-          { type: "mdxJsxAttribute", name: "type", value: "button" },
-          { type: "mdxJsxAttribute", name: "aria-pressed", value: "false" },
-        ],
-        children: [{ type: "text", value: "Fullscreen" }],
-      },
+      { type: "mdxJsxAttribute", name: "type", value: "button" },
+      { type: "mdxJsxAttribute", name: "aria-pressed", value: "false" },
+      { type: "mdxJsxAttribute", name: "aria-label", value: "Fullscreen" },
     ],
+    children: [{ type: "text", value: "⛶" }],
+  };
+}
+
+// The wrapper exists because activation REPLACES `.mc-controls` wholesale
+// — a fullscreen button inside that row wouldn't survive the swap.
+function createControlBar(
+  block: MotionCanvasBlock,
+  poster: PosterManifestEntry | null,
+): MdxJsxFlowElement {
+  return {
+    type: "mdxJsxFlowElement",
+    name: "div",
+    attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-controlbar" }],
+    children: [createControlsNode(block, poster), createFullscreenButton()],
   };
 }
 
@@ -653,16 +636,13 @@ export function createPlayerNode(
     name: "div",
     attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-frame" }],
     children: [
-      createPlayerHeader(block),
       {
         type: "mdxJsxFlowElement",
         name: "div",
         attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-body" }],
-        children: [
-          createPlayerCanvasBox(block, posterEntry),
-          createControlsNode(block, posterEntry),
-        ],
+        children: [createPlayerCanvasBox(block, posterEntry)],
       },
+      createControlBar(block, posterEntry),
     ],
   };
 

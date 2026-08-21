@@ -7,6 +7,7 @@
     "./remark-prose": "./src/remark-prose.ts",
     "./vite": "./src/vite-motion-canvas.ts",
     "./rehype": "./src/rehype-typeset.ts",
+    "./rehype-numbered-blocks": "./src/rehype-numbered-blocks.ts",
     "./types": "./src/types.ts"
   },
   "scripts": {

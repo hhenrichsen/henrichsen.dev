@@ -456,8 +456,12 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
         .querySelectorAll<HTMLElement>(".mc-frame__fullscreen")
         .forEach((button) => {
           const isActive = fullscreenTargetOf(button) === activeElement;
+          const label = isActive ? "Exit fullscreen" : "Fullscreen";
           button.setAttribute("aria-pressed", String(isActive));
-          button.textContent = isActive ? "Exit fullscreen" : "Fullscreen";
+          button.setAttribute("aria-label", label);
+          // The player's control-bar form is a glyph button whose square
+          // sizing the label would break; the fiddle's chip IS its label.
+          if (!button.classList.contains("mc-ctrl-btn")) button.textContent = label;
         });
     });
   }

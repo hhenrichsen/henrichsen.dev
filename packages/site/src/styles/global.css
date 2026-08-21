@@ -966,6 +966,12 @@ tbody tr:last-child {
   overflow-x: auto;
   overflow-y: hidden;
 }
+/* Numbered, so the band's margin belongs to the figure that pairs it with
+   its caption line. */
+.figure-block--eq > .katex-display {
+  margin: 0;
+}
+
 /* ---- render errors ----
    LaTeX KaTeX can't parse never fails the build: both math paths fall back
    to KaTeX's non-fatal render, which quotes the raw source in a
@@ -1118,35 +1124,10 @@ tbody tr:last-child {
   font-family: "Ellograph CF", monospace;
 }
 
-.mc-frame__header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 13px;
-  background: var(--crust);
-  border-bottom: 1px solid var(--surface);
-}
-
-.mc-frame__dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  background: var(--peach);
-  box-shadow: 0 0 6px rgb(var(--peach-rgb) / 0.7);
-}
-
-.mc-frame__label {
-  font-size: 0.66rem;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--subtext);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mc-frame__fullscreen {
+/* The fiddle's pane-header form: a bordered mono microlabel. The
+   standalone player has no header at all any more — its fullscreen control
+   is a `.mc-ctrl-btn` in the control bar, and takes that class's styling. */
+.mc-frame__fullscreen:not(.mc-ctrl-btn) {
   flex: none;
   border: 1px solid var(--surface);
   background: transparent;
@@ -1163,11 +1144,7 @@ tbody tr:last-child {
     border-color 150ms ease;
 }
 .mc-frame__fullscreen:hover,
-.mc-frame__fullscreen:focus-visible {
-  color: var(--peach);
-  border-color: var(--peach);
-  outline: none;
-}
+.mc-frame__fullscreen:focus-visible,
 .mc-frame__fullscreen[aria-pressed="true"] {
   color: var(--peach);
   border-color: var(--peach);
@@ -1191,8 +1168,28 @@ tbody tr:last-child {
   max-height: 85dvh;
 }
 
+/* The media area runs flush to the frame's border — the hatch backdrop IS
+   the frame's upper half, with the control bar banded below it rather than
+   a padded box floating inside a bordered card. */
 .mc-body {
-  padding: 16px;
+  padding: 0;
+}
+
+/* The control bar: the swappable `.mc-controls` row plus the persistent
+   fullscreen button, banded under the media area. The wrapper exists so
+   activation can replace `.mc-controls` wholesale without taking the
+   fullscreen button with it (see runtime.ts). */
+.mc-controlbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--surface);
+}
+.mc-controlbar .mc-controls {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
 }
 
 /* The available-space box: sized directly from the scene's own
@@ -1468,12 +1465,12 @@ tbody tr:last-child {
   min-width: 0;
 }
 
-.mc-caption {
-  text-align: center;
-  font-size: 0.8em;
-  margin-top: 0.5em;
-  font-style: italic;
-  color: var(--subtext);
+/* Both caption runs live on the shared caption line now (which supplies the
+   serif-italic voice and the left alignment) — this only keeps the class
+   alive as rehypeTypeset's exclusion hook and as a styling seam. */
+.mc-caption,
+.fiddle-caption {
+  min-width: 0;
 }
 
 /* ---- fiddle (@henrichsen.dev/fiddle activation) ----
@@ -1520,13 +1517,6 @@ tbody tr:last-child {
   font-family: var(--frame-font);
 }
 
-.fiddle-caption {
-  text-align: center;
-  font-size: 0.8em;
-  margin-top: 0.5em;
-  font-style: italic;
-  color: var(--subtext);
-}
 
 /* Auto-size, not fixed: the code column is the taller element, so its
    content height drives the frame height (grid rows size to the tallest
@@ -2622,6 +2612,19 @@ html::-webkit-scrollbar-track,
   background: transparent;
 }
 
+/* ============================================================
+   FIGURE NUMBERING — the per-kind ordinals and anchors rehype-figure-
+   numbers.ts stamps onto every referenceable block (image figures, tables,
+   code frames, terminals, animation players, fiddles, derivations). Each
+   number is a self-link to its own figure, so clicking it puts the anchor
+   in the URL bar the way the heading anchors do; `:target` then warms the
+   figure it landed on, since a deep link has to arrive somewhere visible.
+   Declared after .prose-figure__number and .derivation__id so the shared
+   peach identifier tone wins over both of their local colors.
+   ============================================================ */
+.figure-number {
+  color: var(--peach-text);
+  text-decoration: none;
 /* ---- search overlay ----
    Created by src/search/overlay.ts (a lazy chunk, loaded only on first
    open — see BaseLayout.astro's activator) and appended into the
@@ -2638,6 +2641,10 @@ html::-webkit-scrollbar-track,
   transition: opacity 120ms ease;
   z-index: 55;
 }
+.figure-number:hover,
+.figure-number:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 .search-overlay__dim[data-open="true"] {
   opacity: 1;
   pointer-events: auto;
@@ -2648,6 +2655,16 @@ html::-webkit-scrollbar-track,
   }
 }
 
+/* The number itself — same mono microlabel register as the tags inside the
+   frames' own bars, so it reads as chrome rather than a control. */
+.frame-number {
+  flex: none;
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
 .search-overlay__panel {
   position: absolute;
   top: 100%;
@@ -2666,6 +2683,26 @@ html::-webkit-scrollbar-track,
   display: flex;
 }
 
+/* The caption line, one anatomy for every kind: the number, the authored
+   caption when the kind has one, then a hairline filling out to the column
+   edge in the heading rule's register. Left-aligned and below the plate —
+   the block is the thing, the line only names it. */
+.figure-number-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 0.6em;
+  margin-top: 0.5em;
+}
+.figure-number-line__rule {
+  flex: 1;
+  align-self: center;
+  height: 1px;
+  background: rgb(var(--text-rgb) / 0.14);
+}
+.figure-number-line__caption {
+  font-size: 0.8em;
+  font-style: italic;
 .search-overlay__status {
   padding: 12px 16px;
   border-bottom: 1px solid var(--surface);
@@ -2673,10 +2710,24 @@ html::-webkit-scrollbar-track,
   color: var(--subtext);
 }
 
+/* The wrapper a bare plate (code frame, terminal, stepwise, table, display
+   math) gains so the line has somewhere to sit outside the plate's own
+   border. It owns the block margin; the plate inside it stops owning one. */
+.figure-block {
+  margin: 1.8em 0;
+}
+.figure-block > :first-child {
+  margin: 0;
 .search-overlay__try {
   color: var(--overlay1, var(--subtext));
 }
 
+/* Unconditional, not scoped to :target — the browser resolves the scroll
+   position for a fragment navigation off the element's own scroll-margin,
+   which a rule that only applies once it IS the target can't be relied on
+   to supply in time. */
+:where(.prose-figure, .figure-block, .mc-figure, .fiddle-figure, .derivation) {
+  scroll-margin-top: 2rem;
 .search-overlay__suggestion {
   font: inherit;
   color: var(--yellow);
@@ -2690,6 +2741,9 @@ html::-webkit-scrollbar-track,
   text-decoration: underline;
 }
 
+:where(.prose-figure, .figure-block, .mc-figure, .fiddle-figure, .derivation):target {
+  outline: 1px solid var(--peach);
+  outline-offset: 4px;
 .search-overlay__results {
   flex: 1;
   min-height: 0;

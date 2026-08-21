@@ -368,7 +368,7 @@ test.describe("portrait aspect ratio", () => {
   }) => {
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).nth(1);
-    await expect(figure.locator("figcaption")).toContainText("Portrait");
+    await expect(figure.locator(".fiddle-caption")).toContainText("Portrait");
 
     const box = await figure.locator(".fiddle-canvas-box img").boundingBox();
     expect(box).not.toBeNull();

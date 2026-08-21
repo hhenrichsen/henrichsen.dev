@@ -86,19 +86,20 @@ async function initializeContainer(
 
   // The poster stays in the DOM through init and the first render: if
   // hydration or the first frame fails, the poster is still there to fall
-  // back to. The caption is detached now and re-appended after the canvas
-  // and controls so it renders last regardless of outcome.
+  // back to. The caption needs no handling of its own — it lives on the
+  // figure's caption line, outside the frame this swaps controls inside.
   const poster = container.querySelector<HTMLImageElement>(".mc-poster");
-  // Controls live inside `.mc-frame`'s body, not as a direct child of the
-  // figure (the figure also carries the frame div and, when set, the
-  // caption as a sibling outside it) — appendChild has to target this, not
-  // `container`, or hydrated controls render outside the bordered frame.
-  const body = container.querySelector<HTMLElement>(".mc-body") ?? container;
-  const existingCaption = container.querySelector<HTMLElement>(".mc-caption");
-  if (existingCaption) {
-    existingCaption.remove();
-  }
-
+  // Controls live inside `.mc-frame`'s control bar, not as a direct child
+  // of the figure (the figure also carries the frame div and, when set, the
+  // caption line below it) — insertion has to target this, not `container`,
+  // or hydrated controls render outside the bordered frame. They go BEFORE
+  // the bar's fullscreen button, which the swap has to leave in place.
+  const bar = container.querySelector<HTMLElement>(".mc-controlbar");
+  const body = bar ?? container.querySelector<HTMLElement>(".mc-body") ?? container;
+  const fullscreenButton = bar?.querySelector<HTMLElement>(".mc-frame__fullscreen") ?? null;
+  const mountControls = (controls: HTMLElement): void => {
+    body.insertBefore(controls, fullscreenButton);
+  };
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -128,9 +129,6 @@ async function initializeContainer(
   } catch (error) {
     console.error("[motion-canvas] Failed to initialize:", hash, error);
     canvas.remove();
-    if (existingCaption) {
-      container.appendChild(existingCaption);
-    }
     return false;
   }
 
@@ -153,7 +151,7 @@ async function initializeContainer(
     // right before insertion is a no-op visually — no overlay button, no
     // layout jump.
     container.querySelector(".mc-controls[data-mc-static]")?.remove();
-    body.appendChild(controls);
+    mountControls(controls);
 
     // hasSlides is known up front (compile-time detection), but segment
     // timings only exist after the Presenter's first recalculation, which
@@ -265,7 +263,7 @@ async function initializeContainer(
       "mc-player-controls",
     ) as McPlayerControls;
     container.querySelector(".mc-controls[data-mc-static]")?.remove();
-    body.appendChild(controls);
+    mountControls(controls);
 
     controls.configure(presenter.fps, {
       onToggle: (playing) => presenter.togglePlayback(playing),
@@ -294,9 +292,6 @@ async function initializeContainer(
     };
   }
 
-  if (existingCaption) {
-    container.appendChild(existingCaption);
-  }
 
   try {
     await presenter.start();

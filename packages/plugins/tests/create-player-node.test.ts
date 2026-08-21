@@ -77,35 +77,43 @@ describe("createPlayerNode", () => {
     expect(node.attributes.find((a) => a.name === "data-title")).toBeUndefined();
   });
 
-  it("emits a mc-frame with a header and body", () => {
-    const node = createPlayerNode(makeBlock());
+  it("emits a mc-frame of just a media body and a control bar — no header", () => {
+    const node = createPlayerNode(makeBlock({ title: "Sharding" }));
     const frame = node.children[0]!;
     if (frame.type !== "mdxJsxFlowElement") throw new Error("expected element");
     expect(frame.attributes.find((a) => a.name === "class")?.value).toBe("mc-frame");
-    expect(findByClass(frame, "mc-frame__header")).not.toBeNull();
     expect(findByClass(frame, "mc-body")).not.toBeNull();
+    expect(findByClass(frame, "mc-controlbar")).not.toBeNull();
+    expect(findByClass(frame, "mc-frame__header")).toBeNull();
+    expect(findByClass(frame, "mc-frame__label")).toBeNull();
+    expect(findByClass(frame, "mc-frame__dot")).toBeNull();
   });
 
-  it("labels the header ANIMATION plus the title when set", () => {
-    const node = createPlayerNode(makeBlock({ title: "Sharding" }));
-    const frame = asJsx(node.children[0]);
-    const label = findByClass(frame, "mc-frame__label")!;
-    expect(label.children[0]).toEqual({ type: "text", value: "ANIMATION · Sharding" });
-  });
-
-  it("omits the title suffix from the header label when not set", () => {
+  it("puts the fullscreen control in the control bar, after the controls row", () => {
     const node = createPlayerNode(makeBlock());
     const frame = asJsx(node.children[0]);
-    const label = findByClass(frame, "mc-frame__label")!;
-    expect(label.children[0]).toEqual({ type: "text", value: "ANIMATION" });
+    const bar = findByClass(frame, "mc-controlbar")!;
+    expect(bar.children).toHaveLength(2);
+    expect(asJsx(bar.children[0]).attributes.find((a) => a.name === "class")?.value).toBe(
+      "mc-controls",
+    );
+    const button = asJsx(bar.children[1]);
+    expect(button.name).toBe("button");
+    expect(button.attributes.find((a) => a.name === "class")?.value).toBe(
+      "mc-ctrl-btn mc-frame__fullscreen",
+    );
+    expect(button.attributes.find((a) => a.name === "aria-pressed")?.value).toBe("false");
+    expect(button.attributes.find((a) => a.name === "aria-label")?.value).toBe("Fullscreen");
   });
 
-  it("includes a functional fullscreen chip in the header", () => {
-    const node = createPlayerNode(makeBlock());
+  it("gives a slideshow the same headerless frame and control-bar fullscreen", () => {
+    const node = createPlayerNode(makeBlock({ hasSlides: true }));
     const frame = asJsx(node.children[0]);
-    const chip = findByClass(frame, "mc-frame__fullscreen")!;
-    expect(chip.name).toBe("button");
-    expect(chip.attributes.find((a) => a.name === "aria-pressed")?.value).toBe("false");
+    expect(findByClass(frame, "mc-frame__header")).toBeNull();
+    const bar = findByClass(frame, "mc-controlbar")!;
+    expect(asJsx(bar.children[1]).attributes.find((a) => a.name === "class")?.value).toBe(
+      "mc-ctrl-btn mc-frame__fullscreen",
+    );
   });
 
   it("includes static player chrome inside the frame body (no manifest entry)", () => {
