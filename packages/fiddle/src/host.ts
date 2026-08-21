@@ -8,6 +8,12 @@ import type { FiddleDiagnostic } from "./compiler";
 // feel live, long enough that per-keystroke Babel runs never queue up.
 const DEFAULT_DEBOUNCE_MS = 250;
 
+// How long the harness iframe has to post its `ready` before the host calls
+// the frame dead. Generous next to a local frame's real handshake, but a
+// 404'd or CSP-blocked frame never posts at all, and without a deadline the
+// fiddle just sits there looking live.
+const DEFAULT_HANDSHAKE_TIMEOUT_MS = 15000;
+
 export interface FiddleHostOptions {
   container: HTMLElement;
   manifest: FiddleVendorManifest;
@@ -17,6 +23,7 @@ export interface FiddleHostOptions {
   width?: number;
   height?: number;
   debounceMs?: number;
+  handshakeTimeoutMs?: number;
   onDiagnostics?: (diagnostics: FiddleDiagnostic[]) => void;
   onState?: (paused: boolean) => void;
   onFrame?: (frame: number) => void;
@@ -40,6 +47,7 @@ export interface FiddleHost {
 export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
   const { container, manifest } = options;
   const debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS;
+  const handshakeTimeoutMs = options.handshakeTimeoutMs ?? DEFAULT_HANDSHAKE_TIMEOUT_MS;
   // The manifest is the single source of what the frame can resolve; the
   // compiler's allowlist extends to exactly those specifiers, so an import
   // can't pass compilation and then 404 in the iframe (or vice versa).
@@ -77,6 +85,25 @@ export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
   let pendingSource: string | null = null;
   let pendingGeneration = -1;
   let disposed = false;
+  let workerFailed = false;
+
+  // Both failure channels report through the same onError the harness's own
+  // `error` messages use, so the drawer is the one place a reader looks. Same
+  // degradation shape as ts-client.ts: reported once, and the host stays
+  // constructed so dispose() still tears the iframe down.
+  function reportFailure(kind: ErrorKind, message: string): void {
+    if (disposed) return;
+    options.onError?.(kind, message);
+  }
+
+  const handshakeTimer = setTimeout(() => {
+    if (disposed || port) return;
+    reportFailure(
+      "runtime",
+      `The preview frame never finished loading (no handshake after ${handshakeTimeoutMs}ms). ` +
+        `Check that ${manifest.frameUrl} is reachable.`,
+    );
+  }, handshakeTimeoutMs);
 
   function sendToHarness(message: HostToHarnessMessage): void {
     if (!port) {
@@ -91,6 +118,7 @@ export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
     const data = event.data as HarnessToHostMessage | undefined;
     if (!data || data.type !== "ready") return;
     window.removeEventListener("message", handleReadyMessage);
+    clearTimeout(handshakeTimer);
 
     const channel = new MessageChannel();
     port = channel.port1;
@@ -129,6 +157,24 @@ export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
     }
   }
 
+  // A worker script that fails to instantiate (404, CSP, a syntax error in
+  // the bundle) never reaches onmessage, and a mid-session crash surfaces
+  // here too — without it the editor keeps accepting edits that compile into
+  // silence. Compilation is dead from here on, so scheduled work is dropped
+  // rather than posted into a worker that will never answer.
+  worker.onerror = (event: ErrorEvent) => {
+    if (workerFailed) return;
+    workerFailed = true;
+    if (compileTimer !== null) {
+      clearTimeout(compileTimer);
+      compileTimer = null;
+    }
+    reportFailure(
+      "compile",
+      `The compiler worker failed; edits will no longer recompile: ${event.message}`,
+    );
+  };
+
   worker.onmessage = (event: MessageEvent<WorkerCompileResponse>) => {
     const { generation, result } = event.data;
     if (!compileGenerations.observe(generation)) return;
@@ -143,7 +189,7 @@ export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
       clearTimeout(compileTimer);
       compileTimer = null;
     }
-    if (pendingSource === null) return;
+    if (workerFailed || pendingSource === null) return;
     const request: WorkerCompileRequest = {
       type: "compile",
       generation: pendingGeneration,
@@ -196,6 +242,7 @@ export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
     dispose(): void {
       if (disposed) return;
       disposed = true;
+      clearTimeout(handshakeTimer);
       if (compileTimer !== null) clearTimeout(compileTimer);
       window.removeEventListener("message", handleReadyMessage);
       worker.terminate();
