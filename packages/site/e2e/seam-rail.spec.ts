@@ -231,6 +231,72 @@ test.describe("seam rail — heading prefixes", () => {
   });
 });
 
+// Bug repro range: wider than the fiddle's mobile stack breakpoint (721px)
+// and the edge strip's own no-JS/enhanced-narrow-form territory, but below
+// the 1160px swap to the full desktop panel — the strip stays in its 34px
+// edge-column form the whole way, and two things broke in it: the column
+// itself could be forced wider than 34px, and (once `.post-body__inner`'s
+// max-width cap kicked in, well before 1160px) the inherited `margin: 0
+// auto` from Post.astro's base rule centered the whole rail+content box
+// instead of leaving the strip flush against the true left edge.
+test.describe("seam rail — intermediate width (narrow rail, pre-swap)", () => {
+  test.use({ viewport: { width: 900, height: 900 } });
+
+  test("the edge strip holds its pinned ~34px width and stays flush at the left edge, not drifting as the cap centers the box", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    await page.locator(".seam-rail.is-enhanced").waitFor();
+
+    const edgeBox900 = await page.locator(".seam-rail__edge").boundingBox();
+    expect(edgeBox900).not.toBeNull();
+    expect(edgeBox900!.width).toBeCloseTo(34, 0);
+    expect(edgeBox900!.x).toBeCloseTo(0, 0);
+
+    // Widen within the same narrow-rail range (still short of the 1160px
+    // swap) — a stable strip holds the same width and position; the
+    // pre-fix bug let the box's own centering margin drag it rightward as
+    // the free space past the cap grew.
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForTimeout(150);
+    const edgeBox1100 = await page.locator(".seam-rail__edge").boundingBox();
+    expect(edgeBox1100).not.toBeNull();
+    expect(edgeBox1100!.width).toBeCloseTo(34, 0);
+    expect(edgeBox1100!.x).toBeCloseTo(0, 0);
+  });
+
+  test("a fiddle's breakout never overlaps the edge strip in this range", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    await page.locator(".seam-rail.is-enhanced").waitFor();
+
+    const edgeBox = await page.locator(".seam-rail__edge").boundingBox();
+    const fiddleBox = await page.locator(".fiddle-figure").first().boundingBox();
+    expect(edgeBox).not.toBeNull();
+    expect(fiddleBox).not.toBeNull();
+    // Left edge of the fiddle's breakout must land at or past the edge
+    // strip's right edge — never inside it.
+    expect(fiddleBox!.x).toBeGreaterThanOrEqual(edgeBox!.x + edgeBox!.width - 1);
+  });
+
+  test("the plate's title lands on the same left edge as the body's text (tangent line)", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    await page.locator(".seam-rail.is-enhanced").waitFor();
+
+    // The plate band and body must share the same flush-left text edge at
+    // intermediate widths (e.g. 900px, still short of the 1160px rail
+    // swap), not just at the plate's own max-width.
+    const plateBox = await page.locator(".post-plate__title").boundingBox();
+    const bodyBox = await page.locator(".e-content > *").first().boundingBox();
+    expect(plateBox).not.toBeNull();
+    expect(bodyBox).not.toBeNull();
+    expect(Math.abs(plateBox!.x - bodyBox!.x)).toBeLessThanOrEqual(1);
+  });
+});
+
 test.describe("seam rail — mobile", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -268,6 +334,21 @@ test.describe("seam rail — mobile", () => {
     const leftMargin = contentBox!.x;
     const rightMargin = viewport.width - (contentBox!.x + contentBox!.width);
     expect(Math.abs(leftMargin - rightMargin)).toBeLessThan(3);
+  });
+
+  test("the edge strip measures exactly the pinned ~34px width before expansion, and the sheet still opens after", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    await page.locator(".seam-rail.is-enhanced").waitFor();
+
+    const edgeBox = await page.locator(".seam-rail__edge").boundingBox();
+    expect(edgeBox).not.toBeNull();
+    expect(edgeBox!.width).toBeCloseTo(34, 0);
+
+    await page.locator(".seam-rail__edge-btn").click();
+    const sheet = page.locator(".seam-rail__sheet");
+    await expect(sheet).toHaveAttribute("data-open", "true");
   });
 
   test("the edge strip's segments fill the visible column height, not a token corner of it", async ({

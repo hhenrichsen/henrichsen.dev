@@ -918,15 +918,16 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     }
 
     /* The enhanced article layout: a real 34px edge column beside the
-       content — part of the grid, never floating (mockups4 6f). Lives here
-       rather than Post.astro because it only exists once this component
-       adds is-enhanced; Post.astro owns the no-JS/desktop layouts. */
-    /* The strip sits flush against the left edge (mockups4 6f) and the
-       right flank mirrors its 34px + 18px footprint, so the content column
-       is genuinely centered in the viewport instead of riding 52px to the
-       right. The cap keeps the whole composition re-centering as the
-       viewport widens toward the rail breakpoint; below it, the content
-       column takes everything the flanks don't. */
+       content — part of the grid, never floating. Lives here rather than
+       Post.astro because it only exists once this component adds
+       is-enhanced; Post.astro owns the no-JS/desktop layouts. */
+    /* The strip sits flush against the left edge and the right flank
+       mirrors its 34px + 18px footprint, so the content column stays
+       centered as the viewport widens toward the rail breakpoint. `margin:
+       0` overrides `.post-body__inner`'s base `margin: 0 auto` (Post.astro)
+       — auto-centering this box's own narrower cap would drag the strip
+       off the true left edge; the asymmetric padding already centers the
+       composition visually. */
     .post-body__inner--rail:has(> .seam-rail.is-enhanced) {
       display: grid;
       grid-template-columns: 34px minmax(0, 1fr);
@@ -935,13 +936,16 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
       padding-left: 0;
       padding-right: 52px;
       max-width: calc(var(--prose-measure) + 104px);
+      margin: 0;
     }
     /* The plate above shares the cap and the 52px flanks so both bands'
-       text columns center together with the same left edge. */
+       text columns center together with the same left edge — same
+       `margin: 0` override as the body above, pinning it flush left. */
     .h-entry:has(> * > * > .seam-rail.is-enhanced) .post-plate__inner {
       max-width: calc(var(--prose-measure) + 104px);
       padding-left: 52px;
       padding-right: 52px;
+      margin: 0;
     }
     .post-body__inner--rail:has(> .seam-rail.is-enhanced) > .seam-rail {
       grid-column: 1;
