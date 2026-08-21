@@ -61,11 +61,24 @@ import AstroLogo from "./AstroLogo.astro";
   }
 
   .shell-footer__link {
+    position: relative;
     font: 500 10.5px/1 "Ellograph CF", monospace;
     letter-spacing: 0.1em;
     color: var(--subtext);
     text-decoration: none;
     transition: color 150ms ease;
+  }
+
+  /* Expanded hit area, same pattern as the frame chrome in global.css —
+     label stays 10.5px, tap target is 44px. */
+  .shell-footer__link::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
   }
 
   .shell-footer__link:hover,

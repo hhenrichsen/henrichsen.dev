@@ -16,6 +16,15 @@
   --peach-rgb: var(--ctp-mocha-peach-rgb);
   --text-rgb: var(--ctp-mocha-text-rgb);
 
+  /* Text-weight accent roles, split from the plain accent vars so the
+     light theme can darken the accents it sets TEXT in without touching
+     the same accents used as decoration (dots, rules, bars, gradients).
+     Mocha's accents already clear 4.5:1 on every Mocha ground, so here
+     they pass straight through — see :root.light for the real work. */
+  --yellow-text: var(--yellow);
+  --peach-text: var(--peach);
+  --green-text: var(--green);
+
   --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1);
   /* Article headings' text family — the single knob for flipping prose
      headings from serif to mono; the leading #-prefix anchor stays mono
@@ -64,6 +73,21 @@
   --mauve: var(--ctp-latte-mauve);
   --peach-rgb: var(--ctp-latte-peach-rgb);
   --text-rgb: var(--ctp-latte-text-rgb);
+
+  /* Latte's accents sit at 2.3:1 (yellow), 2.6:1 (peach), 3.0:1 (green)
+     against its own base — fine as decoration, under the 4.5:1 floor
+     wherever they carry text. Mixing toward black rather than toward
+     --text is deliberate: a straight scale down the RGB channels holds
+     hue and HSV saturation exactly, so these stay recognizably the same
+     amber/orange/green instead of silting up into taupe. The percentages
+     are the one knob — lower is darker. Measured against Latte base,
+     mantle, and crust: yellow 6.32/5.87/5.40, peach 5.53/5.14/4.72,
+     green 5.39/5.01/4.60. Yellow runs darker than the other two because
+     it also has to clear the floor on the search <mark>'s own tinted
+     ground (its 22% wash over an active row's mantle): 4.96 there. */
+  --yellow-text: color-mix(in srgb, var(--ctp-latte-yellow) 55%, #000);
+  --peach-text: color-mix(in srgb, var(--ctp-latte-peach) 65%, #000);
+  --green-text: color-mix(in srgb, var(--ctp-latte-green) 70%, #000);
 }
 
 .ctp-mocha-override {
@@ -77,6 +101,12 @@
   --blue: var(--ctp-mocha-blue);
   --sky: var(--ctp-mocha-sky);
   --yellow: var(--ctp-mocha-yellow);
+  /* Pinned-dark regions inside the light theme: without these the
+     Latte-darkened text roles would inherit onto a Mocha ground. */
+  --yellow-text: var(--ctp-mocha-yellow);
+  --peach-text: var(--ctp-mocha-peach);
+  --green-text: var(--ctp-mocha-green);
+  --crt-line: rgb(0 0 0 / 0.28);
 }
 
 html,
@@ -119,10 +149,11 @@ a {
   margin: 0;
   color: var(--green);
   text-decoration: none;
+  transition: color 150ms ease;
 }
 
 a:hover {
-  color: var(--yellow);
+  color: var(--yellow-text);
 }
 
 .avatar {
@@ -350,7 +381,9 @@ tbody tr:last-child {
   align-self: center;
   height: 1px;
   margin-left: 0.4em;
-  background: linear-gradient(90deg, rgb(var(--peach-rgb) / 0.45), transparent);
+  /* A plain low-alpha text-tone hairline, not a flat --surface fill,
+     reads quietly against both mantle (dark) and base (light). */
+  background: rgb(var(--text-rgb) / 0.14);
 }
 
 /* The wrapped heading content (rehypeHeadingTextSpan) — one flex item, so
@@ -1685,6 +1718,25 @@ tbody tr:last-child {
 .fiddle-divider:focus-visible::after {
   background-color: var(--peach);
 }
+/* The splitter is visible from 721px up, which includes every touch tablet,
+   and a 10px drag target is not grabbable with a finger. The expansion is
+   gated to coarse pointers on purpose: widening it unconditionally would
+   eat ~17px of the editor gutter for mouse users, who can already hit 10px
+   precisely. */
+@media (pointer: coarse) {
+  .fiddle-divider::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 44px;
+    height: 100%;
+    transform: translateX(-50%);
+  }
+}
+/* The full-height hairline turning peach is this control's focus indicator —
+   a ring around a 10px-wide, pane-tall separator would read as a second
+   border rather than a focus state. */
 .fiddle-divider:focus-visible {
   outline: none;
 }
@@ -1716,7 +1768,6 @@ tbody tr:last-child {
 .fiddle-collapse:focus-visible {
   color: var(--peach);
   border-color: var(--peach);
-  outline: none;
 }
 .fiddle-collapse[aria-pressed="true"] {
   color: var(--peach);
@@ -1929,7 +1980,6 @@ tbody tr:last-child {
 .fiddle-drawer__toggle:hover,
 .fiddle-drawer__toggle:focus-visible {
   color: var(--peach);
-  outline: none;
 }
 
 .fiddle-drawer__wrap {
@@ -2082,6 +2132,16 @@ tbody tr:last-child {
 }
 .code-shell__copy::before,
 .fiddle-copy::before { content: "⧉ "; }
+/* The label swaps Copy → Copied for 1.5s after a click. In the fiddle
+   header the chip sits in a row with Run and Reset, so reserving the wider
+   state keeps the swap from nudging its neighbours: 8 glyphs of the mono
+   advance plus the tracking each one carries. */
+.code-shell__copy,
+.terminal__copy,
+.fiddle-copy {
+  min-width: calc(8ch + 8 * 0.12em);
+  text-align: left;
+}
 .code-shell__copy:hover,
 .code-shell__copy:focus-visible,
 .fiddle-copy:hover,
@@ -2091,7 +2151,6 @@ tbody tr:last-child {
 .fiddle-reset:hover:not(:disabled),
 .fiddle-reset:focus-visible:not(:disabled) {
   color: var(--peach);
-  outline: none;
 }
 .code-shell__copy[data-copied="true"],
 .code-shell__copy[data-copied="true"]:hover,
@@ -2204,7 +2263,6 @@ tbody tr:last-child {
     rgb(var(--ctp-mocha-green-rgb) / 0.18) 0 5px,
     transparent 5px 11px
   );
-  outline: none;
 }
 .code-fold__chev {
   flex: none;
@@ -2278,7 +2336,6 @@ tbody tr:last-child {
     rgb(var(--ctp-mocha-green-rgb) / 0.18) 0 5px,
     transparent 5px 11px
   );
-  outline: none;
 }
 .code-shell__chev {
   flex: none;
@@ -2373,7 +2430,6 @@ tbody tr:last-child {
 .terminal__copy:hover,
 .terminal__copy:focus-visible {
   color: var(--green);
-  outline: none;
 }
 .terminal__copy[data-copied="true"],
 .terminal__copy[data-copied="true"]:hover {
@@ -2558,6 +2614,47 @@ tbody tr:last-child {
   line-height: 1.55;
   color: var(--text);
   white-space: pre;
+}
+
+/* One focus vocabulary for every frame chip — the same 2px peach ring the
+   scrub track carries. A colour shift alone is not a focus indicator on
+   0.66rem uppercase text, and against the pinned-dark bars it was the only
+   cue these had. The seam bars take the ring inside their own box, since
+   they run the full width of a frame that clips its overflow. */
+.code-shell__copy:focus-visible,
+.terminal__copy:focus-visible,
+.fiddle-copy:focus-visible,
+.fiddle-run:focus-visible:not(:disabled),
+.fiddle-reset:focus-visible:not(:disabled),
+.fiddle-drawer__toggle:focus-visible,
+.fiddle-collapse:focus-visible,
+.mc-frame__fullscreen:focus-visible,
+.mc-ctrl-btn:focus-visible:not(:disabled) {
+  outline: 2px solid var(--peach);
+  outline-offset: 2px;
+}
+.code-fold__toggle:focus-visible,
+.code-shell__expand:focus-visible {
+  outline: 2px solid var(--peach);
+  outline-offset: -2px;
+}
+
+/* Press feedback across the same vocabulary: a 1px mechanical nudge, no
+   transition either way. Scaling 10px uppercase mono resamples the glyphs
+   and reads as a blur; a key-press drop reads as the terminal panel these
+   chips live in. At 1px the release doesn't need easing to feel smooth. */
+.code-shell__copy:active,
+.terminal__copy:active,
+.fiddle-copy:active,
+.fiddle-run:active:not(:disabled),
+.fiddle-reset:active:not(:disabled),
+.fiddle-drawer__toggle:active,
+.fiddle-collapse:active,
+.mc-frame__fullscreen:active,
+.mc-ctrl-btn:active:not(:disabled),
+.code-fold__toggle:active,
+.code-shell__expand:active {
+  transform: translateY(1px);
 }
 
 /* Expanded hit areas: the visual controls are small chrome, but the tap target

@@ -21,6 +21,27 @@ test.describe("post header plate", () => {
     );
   });
 
+  test("the hero frame reserves its box before the image loads, so the article can't be shoved down", async ({
+    page,
+  }) => {
+    // The hero is a plain <img> with no width/height attributes, so without a
+    // ratio on the frame the plate lays out at text height and jumps when the
+    // image decodes. Blocking the request is the cheapest way to observe the
+    // pre-decode layout: the frame should already be its full size.
+    await page.route("**/img/og.png", (route) => route.abort());
+    await page.goto(DEMO_DRAFT);
+
+    const frame = page.locator(".post-plate__hero-frame");
+    await expect(frame).toBeVisible();
+    const box = (await frame.boundingBox())!;
+    expect(box.width).toBeGreaterThan(100);
+    // Desktop viewport: the frame's declared 21/9.
+    expect(box.width / box.height).toBeCloseTo(21 / 9, 1);
+
+    const ratio = await frame.evaluate((el) => getComputedStyle(el).aspectRatio);
+    expect(ratio.replace(/\s/g, "")).toBe("21/9");
+  });
+
   test("a post with none of the optional fields renders no subtitle or hero, with zero reserved space", async ({
     page,
   }) => {

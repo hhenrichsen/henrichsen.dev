@@ -119,6 +119,45 @@ test.describe("shell header — command typewriter", () => {
     await expect(page.locator(".shell-header")).toHaveClass(/shell-header--searching/);
     await expect(page).toHaveURL(/\/$/);
   });
+
+  test("the search input's text is at least 16px, so iOS doesn't zoom the layout on focus", async ({
+    page,
+  }) => {
+    // Below 16px, Safari zooms the whole page when the input takes focus and
+    // stays zoomed after the overlay closes. The resting prompt beside it is
+    // free to stay smaller — only the focused input has the floor.
+    await page.goto("/");
+    await page.locator(".shell-header__prompt").click();
+    const input = page.locator(".shell-header__search-input");
+    await expect(input).toBeFocused();
+    const fontSize = await input.evaluate((el) =>
+      parseFloat(getComputedStyle(el).fontSize),
+    );
+    expect(fontSize).toBeGreaterThanOrEqual(16);
+  });
+
+  test("the larger input still leaves the searching header intact at 390px", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.goto("/");
+    await page.locator(".shell-header__prompt").click();
+    const input = page.locator(".shell-header__search-input");
+    await expect(input).toBeVisible();
+
+    const inputBox = (await input.boundingBox())!;
+    const headerBox = (await page.locator(".shell-header").boundingBox())!;
+    // The input stays inside the band it belongs to, and the ESC chip beside
+    // it doesn't get pushed off the row.
+    expect(inputBox.x).toBeGreaterThanOrEqual(headerBox.x - 1);
+    expect(inputBox.x + inputBox.width).toBeLessThanOrEqual(
+      headerBox.x + headerBox.width + 1,
+    );
+    const escBox = (await page.locator(".shell-header__esc-chip").boundingBox())!;
+    expect(escBox.x + escBox.width).toBeLessThanOrEqual(
+      headerBox.x + headerBox.width + 1,
+    );
+  });
 });
 
 test.describe("shell header — reduced motion", () => {

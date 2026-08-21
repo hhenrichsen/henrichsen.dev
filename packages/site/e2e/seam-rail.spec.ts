@@ -395,6 +395,44 @@ test.describe("seam rail — mobile", () => {
     await expect(sheet).not.toHaveAttribute("data-open", "true");
   });
 
+  test("a collapsed branch's headings are out of the tab order and out of the sheet's focus trap", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    await page.locator(".seam-rail.is-ready").waitFor();
+    await page.locator(".seam-rail__edge-btn").click();
+    const sheet = page.locator(".seam-rail__sheet");
+    await expect(sheet).toHaveAttribute("data-open", "true");
+
+    // Only the current branch is open, so at least one nested list is
+    // collapsed — visually clipped by a 0fr grid row, which on its own
+    // leaves its links tabbable.
+    const collapsed = sheet.locator(".seam-rail__subwrap[inert]");
+    await expect(collapsed.first()).toBeAttached();
+
+    const reachable = await sheet.evaluate((el) => {
+      const all = Array.from(el.querySelectorAll<HTMLElement>("a[href], button"));
+      return {
+        total: all.length,
+        inert: all.filter((a) => a.closest("[inert]") !== null).length,
+      };
+    });
+    expect(reachable.inert).toBeGreaterThan(0);
+    expect(reachable.total).toBeGreaterThan(reachable.inert);
+
+    // Tabbing through the trap only ever lands on non-inert rows.
+    for (let i = 0; i < reachable.total; i++) {
+      await page.keyboard.press("Tab");
+      const insideInert = await page.evaluate(
+        () => document.activeElement?.closest("[inert]") !== null,
+      );
+      expect(insideInert).toBe(false);
+    }
+
+    await page.keyboard.press("Escape");
+    await expect(sheet).not.toHaveAttribute("data-open", "true");
+  });
+
   test("tapping a heading in the sheet navigates and closes it", async ({ page }) => {
     await page.goto(DEMO_PATH);
     await page.locator(".seam-rail__edge-btn").click();

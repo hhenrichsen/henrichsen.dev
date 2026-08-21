@@ -677,3 +677,13 @@ test.describe("derivation", () => {
   });
 });
 
+test.describe("heading rule", () => {
+  test("the trailing rule is a flat low-alpha fill, not a gradient", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const heading = page.locator(".e-content h2").first();
+    const backgroundImage = await heading.evaluate(
+      (el) => getComputedStyle(el, "::after").backgroundImage,
+    );
+    expect(backgroundImage).toBe("none");
+  });
+});

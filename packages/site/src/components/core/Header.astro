@@ -161,6 +161,10 @@ const { command = "ls /" } = Astro.props;
     color: var(--subtext);
   }
 
+  /* 16px is a hard floor: iOS Safari zooms the whole layout when a focused
+     input's text is smaller, leaving the results panel half off-screen and
+     the page zoomed after close. The peach --searching border on the wrap
+     is this control's focus indicator, so its own outline is suppressed. */
   .shell-header__search-input {
     display: none;
     flex: 1;
@@ -168,7 +172,7 @@ const { command = "ls /" } = Astro.props;
     padding: 0 22px;
     border: 0;
     background: transparent;
-    font: 400 12.5px/1 "Ellograph CF", monospace;
+    font: 400 16px/1 "Ellograph CF", monospace;
     color: var(--text);
     outline: none;
   }
@@ -295,6 +299,20 @@ const { command = "ls /" } = Astro.props;
   .shell-header__readout > :global(button) {
     display: flex;
     align-items: center;
+    position: relative;
+  }
+
+  /* Same expanded-hit-area pattern the frame chrome uses (global.css): the
+     readout stays 9.5px chrome text, the tap target underneath is 44px. */
+  .shell-header__readout > :global(a)::after,
+  .shell-header__readout > :global(button)::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
   }
 
   .shell-header__readout > :global(:is(a, button) ~ :is(a, button))::before {
@@ -410,8 +428,8 @@ const { command = "ls /" } = Astro.props;
 
     .shell-header__readout > :global(a),
     .shell-header__readout > :global(button) {
-      width: 30px;
-      height: 30px;
+      width: 44px;
+      height: 44px;
       justify-content: center;
     }
 

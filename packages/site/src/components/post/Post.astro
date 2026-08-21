@@ -206,8 +206,13 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
     margin: 24px 0 0;
   }
 
+  /* The hero is a plain <img> with no intrinsic dimensions, so the frame
+     reserves the box itself — otherwise the plate lays out at text height
+     and jumps the whole article down when the image decodes. The ratio is
+     the crop; the image fills it. */
   .post-plate__hero-frame {
     position: relative;
+    aspect-ratio: 21 / 9;
     border: 1px solid var(--surface);
     background: var(--mantle);
     overflow: hidden;
@@ -216,7 +221,7 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
   .post-plate__hero-frame img {
     display: block;
     width: 100%;
-    max-height: 420px;
+    height: 100%;
     object-fit: cover;
   }
 
@@ -315,7 +320,6 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
 
   :global(img) {
     max-width: 100%;
-    border-radius: 0.5rem;
   }
 
   :global(svg.icon) {
@@ -331,8 +335,8 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
       max-width: none;
       font-size: 1.75rem;
     }
-    .post-plate__hero-frame img {
-      max-height: 220px;
+    .post-plate__hero-frame {
+      aspect-ratio: 16 / 10;
     }
     .post-body__inner {
       padding: 20px 18px 30px;

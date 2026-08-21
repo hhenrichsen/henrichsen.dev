@@ -399,6 +399,14 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
         (nodesBySlug.get(slug) ?? []).forEach((el) => el.classList.add("is-open"));
       });
 
+      // A collapsed branch is clipped by a 0fr grid row, which hides it
+      // visually but leaves its links tabbable and in the a11y tree — and in
+      // the sheet's focus trap. `inert` is what actually takes them out.
+      rail.querySelectorAll<HTMLElement>(".seam-rail__subwrap").forEach((wrap) => {
+        const owner = wrap.closest<HTMLElement>("li[data-slug]");
+        wrap.inert = !owner?.classList.contains("is-open");
+      });
+
       // Label states: current (hot), open ancestor (bright — you're inside
       // it, not exactly on it), behind (read, dim), ahead (cold rest).
       items.forEach((item, i) => {
@@ -567,7 +575,12 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
         return;
       }
       if (e.key === "Tab") {
-        const focusable = Array.from(sheet.querySelectorAll<HTMLElement>("a[href], button"));
+        // Anchors inside a collapsed branch are inert, so they are not
+        // reachable by Tab — a trap that still counted them would send
+        // shift-Tab from the first row into nothing.
+        const focusable = Array.from(
+          sheet.querySelectorAll<HTMLElement>("a[href], button"),
+        ).filter((el) => !el.closest("[inert]"));
         if (!focusable.length) return;
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
@@ -804,7 +817,8 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     white-space: normal;
   }
   .seam-rail__link:focus-visible {
-    outline: 1px solid var(--blue);
+    outline: 2px solid var(--peach);
+    outline-offset: 2px;
   }
   .seam-rail__link[data-state="behind"] {
     color: var(--subtext);
@@ -814,7 +828,7 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     font-weight: 500;
   }
   .seam-rail__link[data-state="current"] {
-    color: var(--yellow);
+    color: var(--yellow-text);
     font-weight: 500;
   }
   .seam-rail__link:where([data-state="ahead"], [data-state="behind"], :not([data-state])):hover,
@@ -822,7 +836,7 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     color: var(--text);
   }
   .seam-rail__link:active {
-    color: var(--yellow);
+    color: var(--yellow-text);
   }
 
   /* Collapse-to-current-branch: sublists reveal one level at a time under
@@ -1068,7 +1082,7 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     cursor: pointer;
     padding: 0.6em 0.8em;
     min-width: 44px;
-    min-height: 34px;
+    min-height: 44px;
   }
   .seam-rail__sheet-close:hover {
     color: var(--peach);
