@@ -1,7 +1,7 @@
 import type { Plugin, ResolvedConfig } from "vite";
 import { transformWithEsbuild } from "vite";
 import type { MotionCanvasBlock } from "./types";
-import { defaultRegistry } from "./registry";
+import { blockKey, defaultRegistry } from "./registry";
 import type { MotionCanvasRegistry } from "./registry";
 
 const VIRTUAL_REGISTRY_ID = "virtual:motion-canvas-registry";
@@ -15,6 +15,13 @@ const RESOLVED_FIDDLE_SOURCE_PREFIX = "\0" + VIRTUAL_FIDDLE_SOURCE_PREFIX;
 
 export function registerMotionCanvasBlocks(blocks: MotionCanvasBlock[]): void {
   defaultRegistry.registerBlocks(blocks);
+}
+
+export function replaceMotionCanvasBlocksForSource(
+  sourceFile: string,
+  blocks: MotionCanvasBlock[],
+): void {
+  defaultRegistry.replaceBlocksForSource(sourceFile, blocks);
 }
 
 export function getRegisteredBlocks(): MotionCanvasBlock[] {
@@ -73,21 +80,22 @@ export function generateRegistryModule(
 
   if (resolvedBlocks.length === 0) {
     return `
-export const animations = new Map();
+const animations = new Map();
+
 export async function getAnimation(hash) { return null; }
 export async function getFiddleSource(hash) { return null; }
-export function hasAnimation(hash) { return false; }
-export function getAllHashes() { return []; }
+export function hasAnimation(hash) { return animations.has(hash); }
+export function getAllHashes() { return Array.from(animations.keys()); }
 `;
   }
 
   const entries = resolvedBlocks
     .map(
-      (block) => `  ["${block.hash}", {
-    load: () => import("virtual:motion-canvas-scene/${block.hash}"),
+      (block) => `  ["${blockKey(block)}", {
+    load: () => import("virtual:motion-canvas-scene/${blockKey(block)}"),
     ${
       block.kind === "fiddle"
-        ? `loadSource: () => import("${VIRTUAL_FIDDLE_SOURCE_PREFIX}${block.hash}"),`
+        ? `loadSource: () => import("${VIRTUAL_FIDDLE_SOURCE_PREFIX}${blockKey(block)}"),`
         : ""
     }
     title: ${JSON.stringify(block.title || "")},

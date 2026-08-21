@@ -1,5 +1,9 @@
 export interface MotionCanvasBlock {
   hash: string;
+  // Registry/runtime identity — see blockId() in remark-motion-canvas.ts.
+  // Callers that construct blocks by hand (fixtures, tests) may leave it
+  // unset, in which case `hash` is the key.
+  id?: string;
   code: string;
   lang?: string;
   title?: string;

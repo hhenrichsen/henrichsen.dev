@@ -15,8 +15,26 @@ describe("generateRegistryModule", () => {
     const code = generateRegistryModule();
     expect(code).toContain("new Map()");
     expect(code).toContain("return null");
-    expect(code).toContain("return false");
-    expect(code).toContain("return []");
+    expect(code).toContain("animations.has(hash)");
+    expect(code).toContain("Array.from(animations.keys())");
+  });
+
+  // Both branches have to hand the site the same module shape: `animations`
+  // is module-private in one and exported in the other only if they drift.
+  it("keeps `animations` module-private in both branches", () => {
+    expect(generateRegistryModule([])).toContain("const animations = new Map()");
+    expect(generateRegistryModule([])).not.toContain("export const animations");
+    const populated = generateRegistryModule([makeBlock({ hash: "hash1" })]);
+    expect(populated).toContain("const animations = new Map(");
+    expect(populated).not.toContain("export const animations");
+  });
+
+  it("exports the same four functions from both branches", () => {
+    const names = (code: string) =>
+      [...code.matchAll(/export (?:async )?function (\w+)/g)].map((m) => m[1]).sort();
+    expect(names(generateRegistryModule([]))).toEqual(
+      names(generateRegistryModule([makeBlock({ hash: "hash1" })])),
+    );
   });
 
   it("generates registry with a single block", () => {

@@ -29,6 +29,27 @@ const instances: AnimationInstance[] = [];
 const MC_FRAME_ID = "motion-canvas-2d-frame";
 let preservedFrame: HTMLDivElement | null = null;
 
+// Bumped on every disposeAll (a view-transition swap, primarily). An
+// activation captures this at entry and rechecks it after each await:
+// registration in `instances` only happens at the very end, so a swap
+// mid-flight would otherwise leave a presenter running against a detached
+// container that disposeAll never saw. Same pattern, same reason, as
+// fiddle-runtime.ts's swapEpoch.
+let swapEpoch = 0;
+
+interface PendingActivation {
+  promise: Promise<boolean>;
+  // Mutable: an explicit click landing while an eager (forcePlay: false)
+  // hydration is still in flight upgrades the activation already underway
+  // instead of being dropped. initializeContainer reads it after start().
+  forcePlay: boolean;
+}
+
+// One in-flight activation per container, shared by every caller — the eager
+// fast path and a reader's click can both reach activateContainer for the
+// same container while the first is still awaiting the registry and scene.
+const pendingActivations = new WeakMap<HTMLElement, PendingActivation>();
+
 function getCurrentColors(): Record<string, string> {
   const root = document.documentElement;
   const computedStyle = getComputedStyle(root);
@@ -62,23 +83,21 @@ function restoreMotionCanvasFrame(): void {
   preservedFrame = null;
 }
 
-interface InitializeOptions {
-  // Facade activation (a click) always starts non-slide playback, matching
-  // the pre-existing click-to-play behavior. The eager fast path instead
-  // wants presenter.start()'s own autoplay/prefers-reduced-motion logic to
-  // decide, so it passes false here.
-  forcePlay: boolean;
-}
-
 async function initializeContainer(
   container: HTMLElement,
-  options: InitializeOptions,
+  pending: PendingActivation,
 ): Promise<boolean> {
   const hash = container.dataset.motionCanvas;
   if (!hash) return false;
 
+  const epoch = swapEpoch;
+  const stillLive = (): boolean => epoch === swapEpoch && container.isConnected;
+
   const { getAnimation } = await import("virtual:motion-canvas-registry");
+  if (!stillLive()) return false;
+
   const animationData = await getAnimation(hash);
+  if (!stillLive()) return false;
   if (!animationData?.scene) return false;
 
   const width = animationData.width || 1920;
@@ -132,6 +151,18 @@ async function initializeContainer(
     return false;
   }
 
+  // The presenter exists from here on, so a swap that lands mid-flight has to
+  // tear it down by hand — disposeAll can't, this instance isn't registered.
+  if (!stillLive()) {
+    canvas.remove();
+    presenter.dispose();
+    return false;
+  }
+
+  // A real rendered frame is the only reveal signal: start() resolving says
+  // nothing for a slide scene (present() runs on past it) and a player scene
+  // whose frames all fail to render has nothing to show either. Until one
+  // lands the poster stays put, which is the graceful state.
   let revealed = false;
   const revealCanvas = (): void => {
     if (revealed) return;
@@ -293,36 +324,52 @@ async function initializeContainer(
   }
 
 
-  try {
-    await presenter.start();
-  } catch (error) {
-    console.error("[motion-canvas] Failed to start:", hash, error);
+  const abandon = (): void => {
     unsubscribeReveal();
     instance.unsubscribeRender?.();
     instance.controls?.remove();
     canvas.remove();
     presenter.dispose();
+  };
+
+  try {
+    await presenter.start();
+  } catch (error) {
+    console.error("[motion-canvas] Failed to start:", hash, error);
+    abandon();
     return false;
   }
 
-  // Facade activation is itself the play action: a click/keypress reached
-  // this point on intent, so non-slide scenes start regardless of the
-  // `autoplay` meta or prefers-reduced-motion (a no-op on slide scenes,
-  // which have no player). The eager fast path passes forcePlay: false and
-  // instead relies on presenter.start()'s own autoplay/reduced-motion logic.
-  if (options.forcePlay) {
+  if (!stillLive()) {
+    abandon();
+    return false;
+  }
+
+  // Facade activation is itself the play action: non-slide scenes start
+  // regardless of the `autoplay` meta or prefers-reduced-motion (a no-op on
+  // slide scenes, which have no player). The eager fast path starts with
+  // forcePlay: false; a click that arrives while it's still awaiting flips
+  // the flag on the shared pending record, read here at the last moment.
+  if (pending.forcePlay) {
     presenter.togglePlayback(true);
   }
 
-  // start() resolving is itself evidence the scene is running even if
-  // onRender hasn't fired yet (e.g. a paused, non-autoplay scene).
-  revealCanvas();
-  unsubscribeReveal();
+  // A presentation that rejects after start() has already returned can't
+  // fail the activation any more, so it tears itself down instead — leaving
+  // the poster (never revealed, since no frame ever landed) in place.
+  const unsubscribeFailure = presenter.onFailure(() => {
+    const idx = instances.indexOf(instance);
+    if (idx >= 0) instances.splice(idx, 1);
+    delete container.dataset.motionCanvasInitialized;
+    abandon();
+  });
+  const unsubscribeAll = instance.unsubscribeRender;
+  instance.unsubscribeRender = () => {
+    unsubscribeFailure();
+    unsubscribeAll?.();
+  };
 
   instances.push(instance);
-  if (import.meta.env.DEV) {
-    (window as unknown as { __mcInstances?: AnimationInstance[] }).__mcInstances = instances;
-  }
   return true;
 }
 
@@ -331,6 +378,11 @@ let setupDone = false;
 function ensureSetup(): void {
   if (setupDone) return;
   setupDone = true;
+  // The array reference is stable for the module's lifetime (mutated via
+  // push/length reset, never reassigned). Unconditional rather than
+  // DEV-only, same as fiddle-runtime.ts's __fiddleInstances: the e2e suite
+  // runs against the built site.
+  (window as unknown as { __mcInstances?: AnimationInstance[] }).__mcInstances = instances;
   themeObserver.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ["class"],
@@ -342,18 +394,40 @@ function ensureSetup(): void {
   document.addEventListener("astro:page-load", restoreMotionCanvasFrame);
 }
 
-// Initializes exactly one container, on user activation. Previously-activated
-// containers don't survive a view-transition swap (new DOM), and they're not
-// reactivated automatically — they come back as facades (static chrome +
-// poster) unless the fast path (below) kicks in.
-export async function activateContainer(container: HTMLElement): Promise<boolean> {
+// Initializes exactly one container. Previously-activated containers don't
+// survive a view-transition swap and come back as facades unless the fast
+// path (below) kicks in. Every caller routes through here, and a second
+// caller for a container that's already activating joins the in-flight
+// promise. `forcePlay` is a one-way upgrade on that shared record: a click
+// landing during an eager hydration still gets its scene playing.
+export function activateContainer(
+  container: HTMLElement,
+  forcePlay = true,
+): Promise<boolean> {
   ensureSetup();
-  if (container.dataset.motionCanvasInitialized) return false;
-  const success = await initializeContainer(container, { forcePlay: true });
-  if (success) {
-    container.dataset.motionCanvasInitialized = "true";
+  if (container.dataset.motionCanvasInitialized) return Promise.resolve(false);
+
+  const existing = pendingActivations.get(container);
+  if (existing) {
+    if (forcePlay) existing.forcePlay = true;
+    return existing.promise;
   }
-  return success;
+
+  container.dataset.motionCanvasActivating = "true";
+  const pending: PendingActivation = { forcePlay, promise: Promise.resolve(false) };
+  pending.promise = initializeContainer(container, pending)
+    .then((success) => {
+      if (success) container.dataset.motionCanvasInitialized = "true";
+      return success;
+    })
+    .finally(() => {
+      // Cleared on every outcome, failures included: a stuck flag would make
+      // the container look permanently mid-activation to any later caller.
+      pendingActivations.delete(container);
+      delete container.dataset.motionCanvasActivating;
+    });
+  pendingActivations.set(container, pending);
+  return pending.promise;
 }
 
 // Fast path: the engine chunk is already cached (BaseLayout's boot script
@@ -364,19 +438,12 @@ export function initializeAllContainers(): void {
   ensureSetup();
   const containers = document.querySelectorAll<HTMLElement>("[data-motion-canvas]");
   for (const container of containers) {
-    if (container.dataset.motionCanvasInitialized) continue;
-    if (container.dataset.motionCanvasActivating) continue;
-    container.dataset.motionCanvasActivating = "true";
-    void initializeContainer(container, { forcePlay: false }).then((success) => {
-      delete container.dataset.motionCanvasActivating;
-      if (success) {
-        container.dataset.motionCanvasInitialized = "true";
-      }
-    });
+    void activateContainer(container, false);
   }
 }
 
 function disposeAll(): void {
+  swapEpoch += 1;
   for (const instance of instances) {
     instance.unsubscribeRender?.();
     instance.presenter.dispose();

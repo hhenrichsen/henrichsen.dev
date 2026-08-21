@@ -88,16 +88,23 @@ export async function activateFiddle(figure: Locator): Promise<void> {
   await figure.locator(".fiddle-canvas-box").click();
 }
 
-// Reads the live-instance array fiddle-runtime.ts exposes unconditionally
-// (unlike runtime.ts's DEV-only window.__mcInstances — this suite runs
-// against a production build, where import.meta.env.DEV is always false, so
-// a DEV-gated signal would never be observable here). -1 means the runtime
-// chunk never loaded at all, distinct from "loaded and disposed" (0).
+// Reads the live-instance array fiddle-runtime.ts exposes unconditionally.
+// -1 means the runtime chunk never loaded at all, distinct from "loaded and
+// disposed" (0).
 export async function fiddleInstanceCount(page: Page): Promise<number> {
   return page.evaluate(
     () =>
       (window as unknown as { __fiddleInstances?: unknown[] }).__fiddleInstances
         ?.length ?? -1,
+  );
+}
+
+// The motion-canvas counterpart, reading the array runtime.ts exposes from
+// ensureSetup(). Same -1/0 distinction: this suite runs against a production
+// build, so anything DEV-gated would never be observable here.
+export async function mcInstanceCount(page: Page): Promise<number> {
+  return page.evaluate(
+    () => (window as unknown as { __mcInstances?: unknown[] }).__mcInstances?.length ?? -1,
   );
 }
 

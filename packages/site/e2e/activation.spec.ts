@@ -1,5 +1,11 @@
 import { test, expect } from "@playwright/test";
-import { DEMO_PATH, ENGINE_CHUNK_PATTERN, motionCanvasFigures } from "./helpers";
+import {
+  DEMO_PATH,
+  ENGINE_CHUNK_PATTERN,
+  mcInstanceCount,
+  motionCanvasFigures,
+  primeCachedEngineFlag,
+} from "./helpers";
 
 test("activation loads the engine, reveals the canvas, and plays the autoplay-meta scene", async ({
   page,
@@ -44,4 +50,47 @@ test("activation loads the engine, reveals the canvas, and plays the autoplay-me
     ENGINE_CHUNK_PATTERN.test(url),
   ).length;
   expect(engineRequestsAfterSecond).toBe(engineRequestsAfterFirst);
+});
+
+// A view-transition swap that lands while an activation is still awaiting the
+// registry/scene import must not leave a presenter running against the
+// detached container: the instance isn't registered yet, so before-swap's
+// disposeAll can't see it, and only the activation's own epoch check can bail.
+test("navigating away mid-activation leaks nothing and logs no errors", async ({ page }) => {
+  const consoleErrors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(msg.text());
+  });
+  page.on("pageerror", (error) => consoleErrors.push(String(error)));
+
+  await page.goto(DEMO_PATH);
+
+  const figure = motionCanvasFigures(page).nth(1);
+  await figure.locator(".mc-play-btn").click();
+  // No await on activation: the click's chunk/registry/scene chain is still
+  // in flight when the client router swaps the document out from under it.
+  await page.locator('a[href="/blog"]').first().click();
+  await page.waitForURL("**/blog");
+
+  await expect.poll(() => mcInstanceCount(page), { timeout: 10000 }).toBeLessThanOrEqual(0);
+  expect(consoleErrors).toEqual([]);
+});
+
+// The activating flag is cleared on every outcome, and a click landing during
+// an eager (forcePlay: false) hydration upgrades that activation instead of
+// being discarded — a non-autoplay scene has to be playing after ONE click.
+test("a click during eager hydration still starts a non-autoplay scene", async ({ page }) => {
+  await primeCachedEngineFlag(page);
+  await page.goto(DEMO_PATH);
+
+  // index 2: the click-to-play scene (no autoplay meta), which the eager path
+  // hydrates paused.
+  const figure = motionCanvasFigures(page).nth(2);
+  await figure.locator(".mc-play-btn").click();
+
+  await expect(figure.locator("canvas")).toBeVisible({ timeout: 15000 });
+  const timeLabel = figure.locator(".mc-time");
+  const initialTime = await timeLabel.textContent();
+  await expect.poll(() => timeLabel.textContent(), { timeout: 10000 }).not.toBe(initialTime);
+  await expect(figure.locator("[data-motion-canvas-activating]")).toHaveCount(0);
 });

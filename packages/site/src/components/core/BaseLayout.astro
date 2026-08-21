@@ -323,13 +323,18 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
   let fiddleRuntime: Promise<typeof import("../../fiddle/fiddle-runtime")> | null =
     null;
 
+  // De-duplication against a concurrent eager activation lives in
+  // runtime.ts's pendingActivations map, so this calls straight through.
+  // A failed chunk load drops the memoized import so a later click retries.
   async function activateMotionCanvas(container: HTMLElement) {
     if (container.dataset.motionCanvasInitialized) return;
-    if (container.dataset.motionCanvasActivating) return;
-    container.dataset.motionCanvasActivating = "true";
-    runtime ??= import("../../motion-canvas/runtime");
-    await (await runtime).activateContainer(container);
-    delete container.dataset.motionCanvasActivating;
+    try {
+      runtime ??= import("../../motion-canvas/runtime");
+      await (await runtime).activateContainer(container);
+    } catch (error) {
+      console.error("[motion-canvas] Failed to load the runtime chunk:", error);
+      runtime = null;
+    }
   }
 
   // Click activation is itself the play action, matching the click-to-play

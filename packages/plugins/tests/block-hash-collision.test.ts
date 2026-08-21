@@ -4,7 +4,7 @@ import remarkParse from "remark-parse";
 import { VFile } from "vfile";
 import type { Root } from "mdast";
 import { remarkMotionCanvas, blockHash } from "../src/remark-motion-canvas";
-import { createMotionCanvasRegistry } from "../src/registry";
+import { blockKey, createMotionCanvasRegistry } from "../src/registry";
 import { generateRegistryModule } from "../src/vite-motion-canvas";
 
 const SCENE_CODE = `export default makeScene2D(function* (view) {});`;
@@ -51,13 +51,13 @@ describe("identical source under both kinds", () => {
     const mcBlock = registry.getBlocks().find((b) => b.kind === "motion-canvas")!;
     const fiddleBlock = registry.getBlocks().find((b) => b.kind === "fiddle")!;
 
-    expect(code).toContain(`"${mcBlock.hash}"`);
-    expect(code).toContain(`"${fiddleBlock.hash}"`);
+    expect(code).toContain(`"${blockKey(mcBlock)}"`);
+    expect(code).toContain(`"${blockKey(fiddleBlock)}"`);
     expect(code).toContain(
-      `loadSource: () => import("virtual:fiddle-source/${fiddleBlock.hash}")`,
+      `loadSource: () => import("virtual:fiddle-source/${blockKey(fiddleBlock)}")`,
     );
     expect(code).not.toContain(
-      `loadSource: () => import("virtual:fiddle-source/${mcBlock.hash}")`,
+      `loadSource: () => import("virtual:fiddle-source/${blockKey(mcBlock)}")`,
     );
   });
 });

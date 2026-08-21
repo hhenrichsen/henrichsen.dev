@@ -12,7 +12,11 @@ import type {
   PosterManifestSlide,
 } from "./types";
 import type { MotionCanvasRegistry } from "./registry";
-import { registerMotionCanvasBlocks } from "./vite-motion-canvas";
+import { blockKey } from "./registry";
+import {
+  registerMotionCanvasBlocks,
+  replaceMotionCanvasBlocksForSource,
+} from "./vite-motion-canvas";
 
 interface MdxJsxAttribute {
   type: "mdxJsxAttribute";
@@ -130,6 +134,26 @@ export function generateHash(content: string): string {
 // gets two independent registry/poster entries instead of colliding.
 export function blockHash(code: string, kind: "motion-canvas" | "fiddle"): string {
   return generateHash(kind === "fiddle" ? `fiddle:${code}` : code);
+}
+
+// Registry/runtime identity for one fence, distinct from `hash` (its source
+// content address). Two fences can share source and differ in the meta that
+// reaches the runtime — size, poster frame, autoplay, title, caption — so a
+// registry keyed on the source hash alone keeps only whichever fence
+// registered last, and the other one resolves to the wrong entry. The source
+// hash stays the prefix so a scene is still identifiable at a glance in the
+// DOM and in virtual module ids. Poster files address by `hash` +
+// posterVariantId and are unaffected by this key.
+export function blockId(block: MotionCanvasBlock): string {
+  const variant = JSON.stringify([
+    block.title ?? null,
+    block.caption ?? null,
+    block.autoplay ?? false,
+    block.width ?? 0,
+    block.height ?? 0,
+    block.poster ?? null,
+  ]);
+  return `${block.hash}-${generateHash(variant).slice(0, 8)}`;
 }
 
 // Strips block/line comments and string/template literals so a plain regex
@@ -575,7 +599,7 @@ export function createPlayerNode(
     {
       type: "mdxJsxAttribute",
       name: "data-motion-canvas",
-      value: block.hash,
+      value: blockKey(block),
     },
     {
       type: "mdxJsxAttribute",
@@ -907,7 +931,7 @@ function createFiddlePaneHeader(): MdxJsxFlowElement {
 // data-open, it never builds this chrome, so the strip can't shift when JS
 // takes over.
 function createFiddleDrawer(block: MotionCanvasBlock): MdxJsxFlowElement {
-  const bodyId = `fiddle-drawer-${block.hash}`;
+  const bodyId = `fiddle-drawer-${blockKey(block)}`;
   return {
     type: "mdxJsxFlowElement",
     name: "div",
@@ -994,7 +1018,7 @@ export function createFiddleNode(
   const attributes: MdxJsxAttribute[] = [
     { type: "mdxJsxAttribute", name: "class", value: "fiddle-figure" },
     { type: "mdxJsxAttribute", name: "data-fiddle", value: "true" },
-    { type: "mdxJsxAttribute", name: "data-scene-hash", value: block.hash },
+    { type: "mdxJsxAttribute", name: "data-scene-hash", value: blockKey(block) },
     // The harness renders at this size (fiddle-runtime forwards it via the
     // host's configure message) — without it every scene renders at the
     // 1920x1080 default and non-16:9 fences stretch to fit their box. Always
@@ -1162,6 +1186,7 @@ export const remarkMotionCanvas: Plugin<[MotionCanvasOptions?], Root> = (
         poster: metaOptions.poster,
         kind: isFiddle ? "fiddle" : "motion-canvas",
       };
+      block.id = blockId(block);
 
       const variantId = posterVariantId(
         hash,
@@ -1192,12 +1217,24 @@ export const remarkMotionCanvas: Plugin<[MotionCanvasOptions?], Root> = (
       }
     }
 
-    if (extractedBlocks.length > 0) {
+    // Replace-by-source rather than plain registration, and unconditionally:
+    // a file whose last fence was just deleted has to drop its old entries
+    // too, and that file produces no blocks at all.
+    if (file.path) {
+      if (options.registry) {
+        options.registry.replaceBlocksForSource(file.path, extractedBlocks);
+      } else {
+        replaceMotionCanvasBlocksForSource(file.path, extractedBlocks);
+      }
+    } else if (extractedBlocks.length > 0) {
       if (options.registry) {
         options.registry.registerBlocks(extractedBlocks);
       } else {
         registerMotionCanvasBlocks(extractedBlocks);
       }
+    }
+
+    if (extractedBlocks.length > 0) {
       if (verbose) {
         console.log(
           `[remark-motion-canvas] Found ${extractedBlocks.length} motion-canvas block(s) in ${file.path || "unknown"}`,

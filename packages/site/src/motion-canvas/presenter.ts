@@ -156,6 +156,7 @@ export class MotionCanvasPresenter {
   private segmentsReady = false;
   private segmentsCallbacks: Array<(segments: Segment[]) => void> = [];
   private renderCallbacks: Array<() => void> = [];
+  private failureCallbacks: Array<(error: Error) => void> = [];
   private pollLoopId: number | null = null;
   private unsubscribePlayerRender: (() => void) | null = null;
   private unsubscribeSlidesChanged: (() => void) | null = null;
@@ -271,16 +272,23 @@ export class MotionCanvasPresenter {
       );
       this.blitToCanvas(this.stage.finalBuffer);
     } catch (error) {
+      // Not rethrown — the run loop keeps going and a later frame may well
+      // render. Returning without notifying renderCallbacks is what keeps a
+      // failed frame from counting as "the canvas has something on it".
       console.error("[MotionCanvasPresenter] Render error:", error);
+      return;
     }
+    this.notifyRendered();
   }
 
   private blitPresenterFrame(): void {
     if (!this.scenePresenter || !this.canvas) return;
     this.blitToCanvas(this.scenePresenter.stage.finalBuffer);
-    for (const cb of this.renderCallbacks) {
-      cb();
-    }
+    this.notifyRendered();
+  }
+
+  private notifyRendered(): void {
+    for (const cb of this.renderCallbacks) cb();
   }
 
   private startPollLoop(tick: () => void): void {
@@ -314,26 +322,43 @@ export class MotionCanvasPresenter {
     if (this.scenePresenter) {
       const size = new Vector2(this.settings.width, this.settings.height);
       // Presenter has no paused state to defer into; presenting begins as
-      // soon as present() is called.
-      void this.scenePresenter.present({
-        name: "presentation",
-        fps: this.settings.fps,
-        slide: null,
-        size,
-        resolutionScale: 1,
-        colorSpace: "srgb",
-        background: this.settings.background,
-      });
+      // soon as present() is called, and the returned promise only settles
+      // when the whole presentation ends — so it can't be awaited here. It
+      // still has to be handled: a rejection is a presentation that never
+      // produced a frame, which callers learn about through onFailure rather
+      // than as an unhandled rejection.
+      this.scenePresenter
+        .present({
+          name: "presentation",
+          fps: this.settings.fps,
+          slide: null,
+          size,
+          resolutionScale: 1,
+          colorSpace: "srgb",
+          background: this.settings.background,
+        })
+        .catch((error: unknown) => this.fail(error));
       this.startPollLoop(() => this.blitPresenterFrame());
     }
   }
 
-  stop(): void {
+  private fail(error: unknown): void {
     this.stopPollLoop();
-    this.scenePresenter?.abort();
-    if (this.player) {
-      this.player.togglePlayback(false);
-    }
+    const reason = error instanceof Error ? error : new Error(String(error));
+    console.error("[MotionCanvasPresenter] Presentation failed:", reason);
+    // Copied: a handler is expected to dispose this presenter, which clears
+    // the list mid-iteration.
+    for (const cb of [...this.failureCallbacks]) cb(reason);
+  }
+
+  // Fires when a presentation rejects. Player scenes never fire it: their
+  // render errors are per-frame and the run loop survives them.
+  onFailure(callback: (error: Error) => void): () => void {
+    this.failureCallbacks.push(callback);
+    return () => {
+      const idx = this.failureCallbacks.indexOf(callback);
+      if (idx >= 0) this.failureCallbacks.splice(idx, 1);
+    };
   }
 
   resumeSlide(): void {
@@ -423,24 +448,23 @@ export class MotionCanvasPresenter {
     // asynchronously (and consumes any queued resume() before it, in the
     // same tick). Resolving on request instead of arrival is what let
     // resumeSlide() land on the still-current slide instead of the target
-    // one. Wait for the onInfoChanged dispatch that actually reflects the
-    // requested slide as current.
-    await raceWithTimeout(
-      new Promise<void>((resolve) => {
-        const unsubscribe = presenter.onInfoChanged.subscribe((info) => {
-          if (info.currentSlideId === slideId) {
-            unsubscribe();
-            resolve();
-          }
-        }, false);
-      }),
-      logger,
-    );
-  }
+    // one, so this waits for the onInfoChanged dispatch that actually
+    // reflects the requested slide as current.
+    let announceArrival = (): void => {};
+    const arrival = new Promise<void>((resolve) => {
+      announceArrival = resolve;
+    });
+    const unsubscribe = presenter.onInfoChanged.subscribe((info) => {
+      if (info.currentSlideId === slideId) announceArrival();
+    }, false);
 
-  getSlides(): string[] {
-    if (!this.scenePresenter) return [];
-    return this.scenePresenter.playback.slides.map((s) => s.id);
+    try {
+      await raceWithTimeout(arrival, logger);
+    } finally {
+      // raceWithTimeout can settle on its own timer or a logged error, in
+      // which case the arrival this is waiting for never comes.
+      unsubscribe();
+    }
   }
 
   getCurrentSlideId(): string | null {
@@ -584,6 +608,7 @@ export class MotionCanvasPresenter {
     this.segmentsReady = false;
     this.segmentsCallbacks = [];
     this.renderCallbacks = [];
+    this.failureCallbacks = [];
     this.scrubSeekInFlight = false;
     this.pendingScrubFrame = null;
     this.lastScrubFrame = null;
