@@ -40,6 +40,11 @@ blob-report
 .DS_Store
 
 packages/site/public/animations
-packages/site/public/posters
+# Rendered poster webp/meta files ARE committed: the CF Pages build image has
+# no Playwright Chromium, and render-posters only launches a browser on a
+# cache MISS — committed content-addressed posters make CI builds hermetic.
+# The manifest stays ignored (render-posters regenerates it from the cached
+# files on every build, browser-free).
+packages/site/public/posters/manifest.json
 packages/site/public/fiddle
 packages/site/src/fiddle/vendor-stamp.generated.ts
