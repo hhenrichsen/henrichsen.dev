@@ -510,6 +510,36 @@ order rather than a single hardcoded label:
 
 ![OG placeholder](/img/og.png "A second figure, for the numbering demo")
 
+## Connections
+
+Wikilinks resolve against the content collections at build time. A bare
+slug takes the target's own title, as in [[garden-demo]]; a heading anchor
+reads as the section it lands on, like [[garden-demo#Pruning]]; and an
+alias says whatever the sentence needs, so [[garden-demo|the other testbed]]
+still points at the same entry. A slug with nothing behind it, such as
+[[no-such-entry]], stays visible as a broken link instead of collapsing
+into plain text.
+
+A plain external link in the running prose stays a plain link, and picks up
+a card only where the fetch stage has read the destination — as it has for
+[Webmention](https://indieweb.org/Webmention), the protocol the "From around
+the web" footer collects over. Where this site has already quoted a page —
+[Julia's, below](https://jvns.ca/blog/2021/06/08/reasons-why-bugs-might-feel-impossible/)
+— the quote it chose wins over whatever blurb the destination ships.
+
+An embed on a line of its own pulls that section in whole. This one grafts
+a section out of the other testbed, so the plate crosses files:
+
+![[garden-demo#Grafting]]
+
+The external form carries its excerpt in the source, because the build
+never fetches anything:
+
+:::transclude{src="https://jvns.ca/blog/2021/06/08/reasons-why-bugs-might-feel-impossible/" site="jvns.ca" author="Julia Evans" title="Some reasons to work on productivity and velocity" retrieved="2026-08-14" caption="External: attribution, excerpt, retrieved date."}
+> A lot of the time when I'm debugging, the thing that's wrong is my mental
+> model of the system, not the system itself.
+:::
+
 ## Gnarly math
 
 A torture suite for the math pipeline: the align-family cases go through

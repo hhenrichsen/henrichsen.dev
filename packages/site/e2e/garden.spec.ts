@@ -1,0 +1,205 @@
+import { test, expect } from "@playwright/test";
+import { DEMO_PATH, FOOTNOTE_CHUNK_PATTERN } from "./helpers";
+
+// The "Connections" section on the code-frames demo post exercises the whole
+// garden run — wikilinks, both transclusion plates, and the edge that puts a
+// "Linked from" row on the other testbed (see
+// packages/site/src/content/blog/2026/code-frames-demo.mdx and
+// packages/site/src/content/guides/garden-demo.mdx).
+
+const GARDEN_PATH = "/guide/garden-demo";
+
+test.describe("wikilinks", () => {
+  test("a resolved link carries the target's title and navigates to it", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const link = page.locator("#connections + p a.garden-link").first();
+    await expect(link).toHaveText("Garden Demo");
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`${GARDEN_PATH}$`));
+    await expect(page.locator("h1")).toHaveText("Garden Demo");
+  });
+
+  test("a heading link reads as its section and lands on that heading's id", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const link = page.locator('#connections + p a.garden-link[href$="#pruning"]');
+    await expect(link).toHaveText("§ Pruning");
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`${GARDEN_PATH}#pruning$`));
+    await expect(page.locator("h2#pruning")).toBeInViewport();
+  });
+
+  test("an aliased link says what the sentence needs", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    await expect(page.getByRole("link", { name: "the other testbed" })).toBeVisible();
+  });
+
+  test("an unresolved link is visible in the prose and is not a link", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const broken = page.locator(".garden-link--broken");
+    await expect(broken).toHaveText("no-such-entry");
+    await expect(broken).toHaveCount(1);
+    expect(await broken.evaluate((el) => el.tagName)).toBe("SPAN");
+    // A treatment of its own, not the resolved link's color.
+    const [brokenColor, linkColor] = await Promise.all([
+      broken.evaluate((el) => getComputedStyle(el).color),
+      page.locator("a.garden-link").first().evaluate((el) => getComputedStyle(el).color),
+    ]);
+    expect(brokenColor).not.toBe(linkColor);
+  });
+});
+
+test.describe("transclusion plates", () => {
+  test("the internal plate carries the source, the pulled prose, and a version chip", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const plate = page.locator(".transclude--internal");
+    await expect(plate).toBeVisible();
+    await expect(plate.locator(".transclude__tag")).toHaveText("FROM THIS SITE");
+    await expect(plate.locator(".transclude__source")).toHaveText("Garden Demo § Grafting");
+    await expect(plate.locator(".transclude__open")).toHaveAttribute(
+      "href",
+      `${GARDEN_PATH}#grafting`,
+    );
+    await expect(plate.locator(".transclude__body")).toContainText("A graft takes a cutting");
+    await expect(plate.locator(".transclude__version")).toHaveText(/^V[0-9A-F]{4}$/);
+    await expect(plate.locator(".transclude__asof")).toContainText("AS OF");
+  });
+
+  test("an embed inside the pulled section is a plain link, not a nested plate", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const body = page.locator(".transclude--internal .transclude__body");
+    await expect(body.locator(".transclude")).toHaveCount(0);
+    await expect(body.locator("a.garden-link")).toHaveText("§ Pruning");
+  });
+
+  test("the external plate carries the domain, the excerpt, and the retrieved date", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const plate = page.locator(".transclude--external");
+    await expect(plate.locator(".transclude__tag")).toHaveText("EXTERNAL");
+    await expect(plate.locator(".transclude__source")).toHaveText("jvns.ca");
+    await expect(plate.locator(".transclude__open")).toHaveAttribute(
+      "href",
+      /^https:\/\/jvns\.ca\//,
+    );
+    await expect(plate.locator(".transclude__body")).toContainText("mental");
+    await expect(plate.locator(".transclude__retrieved")).toHaveText("RETRIEVED 2026.08.14");
+  });
+
+  test("both plates are REF figures with anchors and caption lines", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    await expect(page.locator("#ref-01.transclude--internal")).toBeVisible();
+    await expect(page.locator("#ref-02.transclude--external")).toBeVisible();
+    await expect(page.locator('a.figure-number[href="#ref-01"]')).toHaveText("REF 01");
+    await expect(page.locator('a.figure-number[href="#ref-02"]')).toHaveText("REF 02");
+    await expect(page.locator("#ref-02 .figure-number-line__caption")).toHaveText(
+      "External: attribution, excerpt, retrieved date.",
+    );
+  });
+
+  test("a plate body is excluded from the search index, so its source owns that prose", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    await expect(page.locator(".transclude--internal .transclude__body")).toHaveAttribute(
+      "data-pagefind-ignore",
+      "",
+    );
+  });
+});
+
+test.describe("backlinks", () => {
+  test("the section names the source, its collection color, and the sentence that links here", async ({
+    page,
+  }) => {
+    await page.goto(GARDEN_PATH);
+    const section = page.locator(".backlinks");
+    await expect(section.locator("h2#linked-from")).toContainText("Linked from");
+    await expect(section.locator(".backlinks__count")).toHaveText("01");
+
+    const row = section.locator(".backlinks__row");
+    await expect(row).toHaveCount(1);
+    await expect(row.locator(".backlinks__title")).toHaveText("Code Frames Demo");
+    await expect(row.locator(".backlinks__title")).toHaveAttribute("href", DEMO_PATH);
+    await expect(row.locator(".backlinks__type")).toHaveText("blog");
+    await expect(row.locator(".backlinks__quote")).toContainText("A bare slug takes the target");
+    await expect(row.locator(".backlinks__mark")).toHaveText("Garden Demo");
+
+    const [border, peach] = await Promise.all([
+      row.evaluate((el) => getComputedStyle(el).borderLeftColor),
+      page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue("--peach").trim(),
+      ),
+    ]);
+    expect(border).not.toBe("rgba(0, 0, 0, 0)");
+    expect(peach).not.toBe("");
+  });
+
+  test("the section is absent entirely on a page nothing links to", async ({ page }) => {
+    await page.goto("/blog/2025/building-a-new-site-in-may");
+    await expect(page.locator(".backlinks")).toHaveCount(0);
+    await expect(page.locator("#linked-from")).toHaveCount(0);
+  });
+
+  test("it follows the footnotes the article generated, and leads the mentions", async ({
+    page,
+  }) => {
+    await page.goto(GARDEN_PATH);
+    const order = await page.evaluate(() =>
+      [...document.querySelectorAll(".e-content h2")].map((h) => h.id),
+    );
+    expect(order.slice(-3)).toEqual(["footnotes", "linked-from", "from-around-the-web"]);
+  });
+
+  test("the seam rail lists it like any other section", async ({ page }) => {
+    await page.goto(GARDEN_PATH);
+    await expect(
+      page.locator('.seam-rail__panel .seam-rail__link[href="#linked-from"]'),
+    ).toHaveText("Linked from");
+  });
+});
+
+test("everything above is static HTML — no script needed, and none added", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+
+  await page.goto(DEMO_PATH);
+  await expect(page.locator("a.garden-link").first()).toBeVisible();
+  await expect(page.locator(".garden-link--broken")).toBeVisible();
+  await expect(page.locator(".transclude--internal .transclude__body")).toContainText(
+    "A graft takes a cutting",
+  );
+  await expect(page.locator(".transclude--external .transclude__body")).toContainText("mental");
+
+  await page.goto(GARDEN_PATH);
+  await expect(page.locator(".backlinks__quote")).toBeVisible();
+
+  await context.close();
+});
+
+test("the garden adds no chunk of its own to a page that carries it", async ({ page }) => {
+  const scripts: string[] = [];
+  page.on("request", (req) => {
+    if (req.resourceType() === "script") scripts.push(req.url());
+  });
+
+  await page.goto("/blog/2025/building-a-new-site-in-may");
+  await page.waitForLoadState("networkidle");
+  const baseline = new Set(scripts.map((url) => url.replace(/\.[^./]+\.js$/, ".js")));
+
+  scripts.length = 0;
+  await page.goto(GARDEN_PATH);
+  await page.waitForLoadState("networkidle");
+  // The footnote-card chunk (and the popover core it imports) is the aside's,
+  // not the garden's — this page carries one so the Footnotes/Linked-from
+  // order has something to order.
+  const withGarden = scripts
+    .filter((url) => !FOOTNOTE_CHUNK_PATTERN.test(url))
+    .map((url) => url.replace(/\.[^./]+\.js$/, ".js"));
+
+  expect(withGarden.filter((url) => !baseline.has(url))).toEqual([]);
+});

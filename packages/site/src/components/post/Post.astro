@@ -2,6 +2,8 @@
 import BaseLayout from "../core/BaseLayout.astro";
 import Date from "../core/Date.astro";
 import SeamRail from "./SeamRail.astro";
+import Backlinks from "./Backlinks.astro";
+import { getBacklinks } from "../../util/backlinks";
 import HeatFill from "./HeatFill.astro";
 import MathStyles from "../mdx/MathStyles.astro";
 import { getReadingTime } from "../../util/ReadingTime";
@@ -11,12 +13,25 @@ import { canonicalPath, collectionIndexPath, ogImagePath } from "../../content.c
 import { displayTitle } from "../../util/DisplayTitle";
 const { post } = Astro.props;
 
+const BACKLINKS_ID = "linked-from";
+const BACKLINKS_LABEL = "Linked from";
+
 const frontmatter = post.data;
 const readingTime = getReadingTime(post.body);
 const { Content, headings, remarkPluginFrontmatter } = await render(post);
 const hasMath = Boolean((remarkPluginFrontmatter as Record<string, unknown>).hasMath);
 const title = displayTitle(frontmatter, post.id);
 const hasSeamRail = headings.some((h) => h.depth >= 2 && h.depth <= 4);
+const backlinks = await getBacklinks(canonicalPath(post));
+// The generated section closes the page after the article's own apparatus —
+// the footnotes remark-margin-footnotes appends included — so the reader
+// finishes this post before being offered what points at it. It is a real
+// h2, so the rail carries it alongside the prose sections, and it is absent
+// when it has no rows.
+const railHeadings = [
+  ...headings,
+  ...(backlinks.length > 0 ? [{ depth: 2, slug: BACKLINKS_ID, text: BACKLINKS_LABEL }] : []),
+];
 const tags: string[] = frontmatter.tags ?? [];
 const heat = "heat" in frontmatter ? frontmatter.heat : undefined;
 const facet = "facet" in frontmatter ? frontmatter.facet : undefined;
@@ -124,9 +139,12 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
         sits in this region, re-anchored from the plate. */}
     <div class="post-body">
       <div class:list={["post-body__inner", { "post-body__inner--rail": hasSeamRail }]}>
-        {hasSeamRail && <SeamRail headings={headings} title={title} />}
+        {hasSeamRail && <SeamRail headings={railHeadings} title={title} />}
         <div class="e-content">
           <Content />
+          {backlinks.length > 0 && (
+            <Backlinks backlinks={backlinks} id={BACKLINKS_ID} label={BACKLINKS_LABEL} />
+          )}
         </div>
       </div>
     </div>

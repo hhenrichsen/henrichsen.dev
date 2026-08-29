@@ -23,7 +23,13 @@ import {
   remarkDerivation,
   MATH_ERROR_COLOR,
 } from "@henrichsen.dev/plugins/remark-prose";
+import { remarkWikilink, remarkTransclude } from "@henrichsen.dev/plugins/remark-garden";
 import { remarkMathFlag } from "./src/util/RemarkMathFlag.ts";
+import {
+  resolveSection,
+  resolveWikilink,
+} from "./src/util/contentIndex.ts";
+import { formatDotDate } from "./src/util/formatDate.ts";
 import {
   remarkStepwise,
   remarkResult,
@@ -144,6 +150,11 @@ export default defineConfig({
       remarkTerminal,
       remarkMarginFootnotes,
       remarkAdmonition,
+      // Transclusion first: the prose a plate pulls in is parsed here, and
+      // everything downstream (wikilinks included) then treats it as
+      // ordinary content of this page.
+      [remarkTransclude, { resolveSection, formatDate: formatDotDate }],
+      [remarkWikilink, { resolve: resolveWikilink }],
       remarkMotionCanvas,
       remarkCodeShell,
       remarkQuoteAttribution,

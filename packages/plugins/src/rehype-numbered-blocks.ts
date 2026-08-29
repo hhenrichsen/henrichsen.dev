@@ -69,6 +69,13 @@ const KINDS: FigureKind[] = [
   { match: "code-shell", label: "CODE", prefix: "code", placement: "wrap" },
   { match: "terminal", label: "TERM", prefix: "term", placement: "wrap" },
   { match: "stepwise", label: "STEP", prefix: "step", placement: "wrap" },
+  {
+    match: "transclude",
+    label: "REF",
+    prefix: "ref",
+    placement: "figure",
+    caption: "transclude__caption",
+  },
   { match: "katex-display", label: "EQ", prefix: "eq", placement: "wrap" },
   { match: "katex-error", label: "EQ", prefix: "eq", placement: "wrap", blockOnly: true },
 ];

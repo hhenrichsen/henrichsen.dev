@@ -52,6 +52,10 @@ const EXCLUDED_EXACT_CLASSES = new Set([
   "small-caps",
   "pull-double",
   "pull-single",
+  // A transclusion plate's chrome bands are labels; its body is prose and
+  // stays in the pass.
+  "transclude__head",
+  "transclude__foot",
 ]);
 
 // Class-name prefixes for the code-shell/fiddle/motion-canvas embed chrome

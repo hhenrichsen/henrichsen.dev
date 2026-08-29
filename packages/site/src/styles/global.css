@@ -2774,11 +2774,274 @@ html::-webkit-scrollbar-track,
    position for a fragment navigation off the element's own scroll-margin,
    which a rule that only applies once it IS the target can't be relied on
    to supply in time. */
-:where(.prose-figure, .figure-block, .mc-figure, .fiddle-figure, .derivation) {
+:where(.prose-figure, .figure-block, .mc-figure, .fiddle-figure, .derivation, .transclude) {
   scroll-margin-top: 2rem;
 }
 
-:where(.prose-figure, .figure-block, .mc-figure, .fiddle-figure, .derivation):target {
+:where(.prose-figure, .figure-block, .mc-figure, .fiddle-figure, .derivation, .transclude):target {
   outline: 1px solid var(--peach);
   outline-offset: 4px;
+}
+
+/* ============================================================
+   GARDEN — wikilinks, transclusion plates, and the backlinks footer
+   (packages/plugins: wikilink.ts, remark-wikilink.ts,
+   remark-transclude.ts; packages/site: util/linkGraph.ts,
+   components/post/Backlinks.astro). All build-time output; nothing here
+   needs script.
+   ============================================================ */
+
+/* A link into the garden reads as a link with a place behind it: green, an
+   underline tint rather than a full rule, and the faintest ground so a run
+   of them is still legible as prose. */
+.garden-link {
+  color: var(--green-text);
+  border-bottom: 1px solid color-mix(in srgb, var(--green-text) 40%, transparent);
+  background: color-mix(in srgb, var(--green) 8%, transparent);
+  text-decoration: none;
+}
+
+a.garden-link:hover,
+a.garden-link:focus-visible {
+  color: var(--yellow-text);
+  border-bottom-color: color-mix(in srgb, var(--yellow-text) 55%, transparent);
+}
+
+/* A slug with no entry behind it. Not an anchor — there is nowhere to go —
+   so it states the gap in the prose instead of hiding it. */
+.garden-link--broken {
+  color: var(--red);
+  border-bottom-style: dashed;
+  border-bottom-color: color-mix(in srgb, var(--red) 55%, transparent);
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+  cursor: help;
+}
+
+/* ---- transclusion plates ----
+   Foreign material takes the code-plate frame: a scanlined header band
+   naming the source, the body in the prose register, a provenance footer.
+   The seam color is the tell — peach for this site, blue for elsewhere. */
+.transclude {
+  --seam: var(--peach);
+  margin: 1.8em 0;
+}
+.transclude--external {
+  --seam: var(--blue);
+}
+.transclude--unresolved {
+  --seam: var(--red);
+}
+
+.transclude__frame {
+  border: 1px solid var(--surface);
+  background: var(--mantle);
+}
+
+.transclude__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 13px;
+  border-bottom: 1px solid var(--seam);
+  background-image: repeating-linear-gradient(
+    180deg,
+    var(--crt-line, rgb(0 0 0 / 0.26)) 0 1px,
+    transparent 1px 3px
+  );
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.66rem;
+}
+
+.transclude__tick {
+  flex: none;
+  width: 7px;
+  height: 9px;
+  background: var(--seam);
+  box-shadow: 0 0 7px var(--seam);
+}
+
+.transclude__tag {
+  flex: none;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  color: var(--seam);
+}
+
+/* Takes the slack in the header row and truncates rather than wrapping — a
+   long "Title § Heading" must not push the open link onto a second line. */
+.transclude__source {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--subtext);
+}
+
+.transclude__open {
+  flex: none;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  color: var(--subtext);
+}
+.transclude__open:hover,
+.transclude__open:focus-visible {
+  color: var(--seam);
+}
+
+/* The body is prose, not chrome: it keeps the reading register and drops
+   the standalone blockquote's glyph and rail — the frame is the quote. */
+.e-content .transclude__body {
+  margin: 0;
+  padding: 16px 18px 14px;
+  border-left: none;
+  color: var(--subtext);
+}
+.e-content .transclude__body::before {
+  content: none;
+}
+.e-content .transclude__body > :last-child {
+  margin-bottom: 0;
+}
+.e-content .transclude__body p {
+  font-size: 1em;
+  font-style: normal;
+}
+
+.transclude__foot {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 8px 13px 10px;
+  border-top: 1px solid var(--surface);
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  color: var(--subtext);
+}
+
+.transclude__rule {
+  flex: 1;
+}
+
+.transclude__author {
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--seam);
+}
+
+.transclude__origin {
+  letter-spacing: 0.1em;
+}
+
+/* The chip: a short content hash of the section the reader is looking at.
+   The body itself is rebuilt every deploy, so this says which revision is
+   quoted, not when the quote was taken. */
+.transclude__version {
+  border: 1px solid var(--surface);
+  padding: 3px 6px;
+  letter-spacing: 0.1em;
+  color: var(--yellow-text);
+}
+
+/* An attribute the author left out, or a target that resolved to nothing.
+   Visible, never silent, never fatal. */
+.transclude__missing {
+  color: var(--red);
+  letter-spacing: 0.1em;
+}
+
+/* ---- backlinks (Backlinks.astro) ----
+   The last section of a post: who points here, and the sentence they point
+   with. Absent entirely when nothing links in. */
+.backlinks {
+  margin-top: 3rem;
+}
+
+.backlinks__heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+  font: 600 0.75rem/1 "Ellograph CF", monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--peach-text);
+  scroll-margin-top: 2rem;
+}
+
+.backlinks__count {
+  font-weight: 400;
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  color: var(--subtext);
+}
+
+.backlinks__rule {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgb(var(--peach-rgb) / 0.5), var(--surface));
+}
+
+/* Hairline-separated rows: the 1px gap over a surface ground is the
+   separator, which leaves each row's own left border free to carry its
+   collection color. */
+.backlinks__list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border-top: 1px solid var(--surface);
+  border-bottom: 1px solid var(--surface);
+}
+
+.backlinks__row {
+  padding: 13px 0 13px 14px;
+  border-left: 2px solid var(--row-color, var(--subtext));
+  background: var(--base);
+}
+
+.backlinks__kicker {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  font: 500 0.56rem/1 "Ellograph CF", monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--row-color, var(--subtext));
+}
+
+.backlinks__sep,
+.backlinks__date {
+  color: var(--subtext);
+}
+
+.backlinks__title {
+  display: block;
+  margin-top: 7px;
+  font: 600 0.92rem/1.35 "Addington CF", Georgia, serif;
+  color: var(--text);
+}
+.backlinks__title:hover,
+.backlinks__title:focus-visible {
+  color: var(--peach-text);
+}
+
+.backlinks__quote {
+  margin-top: 5px;
+  font-size: 0.82rem;
+  font-style: italic;
+  line-height: 1.6;
+  color: var(--subtext);
+}
+
+/* The link that made the edge, marked inside its own sentence. */
+.backlinks__mark {
+  color: var(--green-text);
+  border-bottom: 1px solid color-mix(in srgb, var(--green-text) 40%, transparent);
 }

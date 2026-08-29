@@ -5,6 +5,8 @@
   "exports": {
     "./remark": "./src/remark-motion-canvas.ts",
     "./remark-prose": "./src/remark-prose.ts",
+    "./remark-garden": "./src/remark-garden.ts",
+    "./wikilink": "./src/wikilink.ts",
     "./vite": "./src/vite-motion-canvas.ts",
     "./rehype": "./src/rehype-typeset.ts",
     "./rehype-numbered-blocks": "./src/rehype-numbered-blocks.ts",
@@ -19,6 +21,7 @@
   "dependencies": {
     "@henrichsen.dev/code-shell": "workspace:*",
     "@henrichsen.dev/fiddle": "workspace:*",
+    "github-slugger": "^2.0.0",
     "katex": "^0.16.22",
     "unist-util-visit": "^5.1.0"
   },

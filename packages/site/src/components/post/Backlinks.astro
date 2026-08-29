@@ -1,0 +1,58 @@
+---
+import type { Backlink } from "../../util/linkGraph";
+import { collectionColorVar } from "../../util/collectionColors";
+import { formatDotDate } from "../../util/formatDate";
+
+interface Props {
+  backlinks: Backlink[];
+  /** Heading id, so the seam rail and the section agree on one anchor. */
+  id: string;
+  label: string;
+}
+
+const { backlinks, id, label } = Astro.props;
+const count = String(backlinks.length).padStart(2, "0");
+
+// The quote's three runs are trimmed, so the spacing around the highlighted
+// link is restored here rather than left to template whitespace — a run
+// opening with a comma must still close up against the link.
+const rows = backlinks.map((link) => {
+  const before = link.quote.before;
+  const mark = link.quote.link;
+  const after = link.quote.after;
+  return {
+    ...link,
+    mark,
+    opening: before.length > 0 ? `“${before} ` : "“",
+    closing:
+      /^[,.;:!?)\]”’]/.test(after) || after.length === 0 ? `${after}”` : ` ${after}”`,
+  };
+});
+---
+
+{/* Every quote here is another page's prose — pagefind indexes it there. */}
+<section class="backlinks" aria-labelledby={id} data-pagefind-ignore>
+  <h2 class="backlinks__heading" id={id}>
+    <span class="backlinks__name">{label}</span>
+    <span class="backlinks__count">{count}</span>
+    <span class="backlinks__rule" aria-hidden="true"></span>
+  </h2>
+  <ol class="backlinks__list">
+    {
+      rows.map((link) => (
+        <li
+          class="backlinks__row"
+          style={`--row-color: var(--${collectionColorVar[link.sourceType] ?? "subtext"})`}
+        >
+          <p class="backlinks__kicker">
+            <span class="backlinks__type">{link.sourceType}</span>
+            <span class="backlinks__sep" aria-hidden="true">·</span>
+            <span class="backlinks__date">{formatDotDate(link.sourceDate)}</span>
+          </p>
+          <a class="backlinks__title" href={link.sourceHref}>{link.sourceTitle}</a>
+          <p class="backlinks__quote">{link.opening}<span class="backlinks__mark">{link.mark}</span>{link.closing}</p>
+        </li>
+      ))
+    }
+  </ol>
+</section>
