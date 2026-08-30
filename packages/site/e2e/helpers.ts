@@ -133,6 +133,16 @@ export const FIDDLE_CHUNK_PATTERN =
 export const SEARCH_CHUNK_PATTERN = /\/_astro\/overlay[.-]\S*\.js|\/pagefind\//i;
 
 // The lazy footnote-card chunk (src/footnotes/cards.ts, named "cards" — no
-// other entry point shares that chunk name), requested only on pages whose
-// prose carries a .footnote-marker.
-export const FOOTNOTE_CHUNK_PATTERN = /\/_astro\/cards[.-]\S*\.js/i;
+// other entry point shares that chunk name) and the anchored-popover core it
+// imports (src/popovers/anchored.ts, shared with the garden hover cards, so
+// Vite splits it out). Requested only on pages whose prose carries a
+// .footnote-marker.
+export const FOOTNOTE_CHUNK_PATTERN = /\/_astro\/(cards|anchored)[.-]\S*\.js/i;
+
+// The lazy garden hover-card chunk (src/garden/hover-cards.ts). Requested
+// only once a reader shows intent on a link into the garden — never on load.
+export const GARDEN_CHUNK_PATTERN = /\/_astro\/hover-cards[.-]\S*\.js/i;
+
+// The page's own hover-card shard, named by <body data-garden>. Data, not
+// code: requested once the page has rendered, ahead of any intent.
+export const GARDEN_SHARD_PATTERN = /\/garden\/\S+\.json/i;

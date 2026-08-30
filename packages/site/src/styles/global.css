@@ -3045,3 +3045,112 @@ a.garden-link:focus-visible {
   color: var(--green-text);
   border-bottom: 1px solid color-mix(in srgb, var(--green-text) 40%, transparent);
 }
+
+/* ---- hover cards ----
+   A preview of what a garden link points at, built client-side from the
+   build's manifest (src/garden/). The plate language at card scale: mantle
+   ground, hairline frame, a 2px seam across the top — molten for this site,
+   blue for elsewhere. Chrome, not prose: every string arrives typeset from
+   the build, so nothing here is in the rehype pass's reach. */
+.garden-card {
+  position: absolute;
+  z-index: 40;
+  border: 1px solid var(--surface);
+  background: var(--mantle);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.5);
+}
+
+.garden-card__seam {
+  display: block;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--rosewater),
+    var(--yellow) 25%,
+    var(--peach) 55%,
+    transparent
+  );
+}
+
+.garden-card--external .garden-card__seam {
+  background: linear-gradient(90deg, var(--blue), transparent);
+}
+
+.garden-card__body {
+  padding: 12px 14px 13px;
+}
+
+.garden-card__kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 500 0.56rem/1.2 "Ellograph CF", monospace;
+  letter-spacing: 0.14em;
+  color: var(--subtext);
+}
+
+.garden-card__sep {
+  color: var(--surface);
+}
+
+/* The kicker's leading run carries the card's own accent: the collection on
+   an internal card, the section on a heading card, the domain on an
+   external one — where the breadcrumb's accent is the run it ends on. */
+.garden-card--internal .garden-card__run--0 {
+  color: var(--yellow-text);
+}
+.garden-card--heading .garden-card__run--1 {
+  color: var(--peach-text);
+}
+.garden-card--external .garden-card__run--0 {
+  color: var(--blue);
+}
+
+.garden-card__dot {
+  flex: none;
+  width: 6px;
+  height: 8px;
+  background: var(--blue);
+  box-shadow: 0 0 6px var(--blue);
+}
+
+.garden-card__title {
+  margin: 7px 0 0;
+  font: 600 0.94rem/1.35 var(--prose-heading-font);
+  color: var(--text);
+}
+
+.garden-card__excerpt {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--subtext);
+}
+
+/* The external card's excerpt is somebody else's sentence, so it takes the
+   quotation rail the transclusion plates use for the same reason. */
+.garden-card--external .garden-card__excerpt {
+  padding-left: 10px;
+  border-left: 2px solid var(--surface);
+}
+
+.garden-card__meta {
+  margin: 9px 0 0;
+  font: 400 0.56rem/1.2 "Ellograph CF", monospace;
+  letter-spacing: 0.1em;
+  color: color-mix(in srgb, var(--subtext) 70%, var(--base));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .garden-card {
+    animation: garden-card-in 140ms var(--ease-out-cubic);
+  }
+}
+
+@keyframes garden-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}

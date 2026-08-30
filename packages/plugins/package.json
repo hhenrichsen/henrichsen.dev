@@ -7,6 +7,7 @@
     "./remark-prose": "./src/remark-prose.ts",
     "./remark-garden": "./src/remark-garden.ts",
     "./wikilink": "./src/wikilink.ts",
+    "./markdown-scan": "./src/markdown-scan.ts",
     "./vite": "./src/vite-motion-canvas.ts",
     "./rehype": "./src/rehype-typeset.ts",
     "./rehype-numbered-blocks": "./src/rehype-numbered-blocks.ts",

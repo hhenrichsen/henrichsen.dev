@@ -1,4 +1,5 @@
 ---
+import { typesetText } from "@henrichsen.dev/plugins/rehype";
 import type { Backlink } from "../../util/linkGraph";
 import { collectionColorVar } from "../../util/collectionColors";
 import { formatDotDate } from "../../util/formatDate";
@@ -16,10 +17,15 @@ const count = String(backlinks.length).padStart(2, "0");
 // The quote's three runs are trimmed, so the spacing around the highlighted
 // link is restored here rather than left to template whitespace — a run
 // opening with a comma must still close up against the link.
+//
+// These runs are sliced out of another page's markdown, so they never met
+// the rehype pass that typesets that page. Each is typeset against the
+// previous one's last character, so a quote at a seam reads the way it does
+// in the sentence it came from.
 const rows = backlinks.map((link) => {
-  const before = link.quote.before;
-  const mark = link.quote.link;
-  const after = link.quote.after;
+  const before = typesetText(link.quote.before);
+  const mark = typesetText(link.quote.link, { prior: before.at(-1) });
+  const after = typesetText(link.quote.after, { prior: mark.at(-1) });
   return {
     ...link,
     mark,

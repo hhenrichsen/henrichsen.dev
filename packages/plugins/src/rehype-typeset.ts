@@ -215,6 +215,34 @@ function applyMathSymbols(value: string): string {
   );
 }
 
+export interface TypesetTextOptions
+  extends Pick<RehypeTypesetOptions, "smartQuotes" | "dashesAndEllipsis" | "mathSymbols"> {
+  /**
+   * Character the run follows, for the quote heuristic. Omitted means the
+   * run starts its own context, so a leading quote opens.
+   */
+  prior?: string;
+}
+
+/**
+ * The text-level half of this plugin, for prose that never reaches the hast
+ * tree — excerpts and quotes a build pass lifts out of markdown and hands to
+ * a client as strings. Small caps and hanging punctuation are element work
+ * and stay out; everything else matches what rendered prose gets.
+ *
+ * Runs that were sliced apart are typeset one after another, each given the
+ * previous run's last character as `prior`, so a quote at a seam still
+ * reads as opening or closing the way it does in the whole sentence.
+ */
+export function typesetText(value: string, options: TypesetTextOptions = {}): string {
+  const opts = { ...DEFAULTS, ...options };
+  let out = value;
+  if (opts.dashesAndEllipsis) out = applyDashesAndEllipsis(out);
+  if (opts.mathSymbols) out = applyMathSymbols(out);
+  if (opts.smartQuotes) out = applySmartQuotes(out, options.prior);
+  return out;
+}
+
 function hangingClassFor(ch: string): "pull-double" | "pull-single" | undefined {
   if (ch === "“" || ch === '"') return "pull-double";
   if (ch === "‘" || ch === "'") return "pull-single";

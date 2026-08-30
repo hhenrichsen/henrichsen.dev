@@ -1,12 +1,12 @@
+import { anchoredBox, HOVER_CLOSE_MS, HOVER_OPEN_MS, HOVER_QUERY } from "../popovers/anchored";
+
 // Kept in sync by hand with global.css's footnote media queries — no
 // shared constant between a page script and a stylesheet. See the
 // footnote CSS comment (global.css) for the breakpoint's derivation.
 const FOOTNOTE_BREAKPOINT = "(min-width: 1680px)";
 const FOOTNOTE_GAP_PX = 24;
-const FOOTNOTE_HOVER_QUERY = "(hover: hover) and (pointer: fine)";
-const FOOTNOTE_HOVER_OPEN_MS = 140;
-const FOOTNOTE_HOVER_CLOSE_MS = 280;
 const FOOTNOTE_CARD_MAX_PX = 380;
+const FOOTNOTE_CARD_OFFSET_PX = 10;
 
 // Margin notes are position:absolute with no `top` set, so each one's
 // vertical position is its CSS static position (see global.css). Two notes
@@ -54,20 +54,21 @@ function positionFootnoteCard(): void {
   if (!(parent instanceof HTMLElement)) return;
   const column = openMarker.closest(".e-content") ?? parent;
   const parentRect = parent.getBoundingClientRect();
-  const columnRect = column.getBoundingClientRect();
   const markerRect = openMarker.getBoundingClientRect();
-
-  const width = Math.min(FOOTNOTE_CARD_MAX_PX, columnRect.width);
-  const markerCenter = markerRect.left + markerRect.width / 2;
-  const left = Math.max(
-    columnRect.left,
-    Math.min(markerCenter - width / 2, columnRect.right - width),
-  );
+  const { left, top, width } = anchoredBox({
+    anchor: markerRect,
+    container: column.getBoundingClientRect(),
+    maxWidth: FOOTNOTE_CARD_MAX_PX,
+    offset: FOOTNOTE_CARD_OFFSET_PX,
+  });
 
   openNote.style.width = `${width}px`;
   openNote.style.left = `${left - parentRect.left}px`;
-  openNote.style.top = `${markerRect.bottom - parentRect.top + 10}px`;
-  openNote.style.setProperty("--footnote-caret-x", `${markerCenter - left}px`);
+  openNote.style.top = `${top - parentRect.top}px`;
+  openNote.style.setProperty(
+    "--footnote-caret-x",
+    `${markerRect.left + markerRect.width / 2 - left}px`,
+  );
 }
 
 // The card's placement lives in inline styles, so they can't be cleared
@@ -195,7 +196,7 @@ function bindFootnoteListeners(): void {
   // card. Touch never reaches this path (no `hover: hover`), and a click
   // always wins over a pending hover.
   document.addEventListener("mouseover", (e) => {
-    if (!window.matchMedia(FOOTNOTE_HOVER_QUERY).matches) return;
+    if (!window.matchMedia(HOVER_QUERY).matches) return;
     if (window.matchMedia(FOOTNOTE_BREAKPOINT).matches) return;
     const marker = footnoteMarkerFrom(e.target);
     if (marker) {
@@ -204,7 +205,7 @@ function bindFootnoteListeners(): void {
       window.clearTimeout(hoverOpenTimer);
       hoverOpenTimer = window.setTimeout(
         () => openFootnoteCard(marker),
-        FOOTNOTE_HOVER_OPEN_MS,
+        HOVER_OPEN_MS,
       );
       return;
     }
@@ -216,7 +217,7 @@ function bindFootnoteListeners(): void {
     if (!openNote || openedByClick) return;
     hoverCloseTimer = window.setTimeout(
       () => closeFootnoteCard(false),
-      FOOTNOTE_HOVER_CLOSE_MS,
+      HOVER_CLOSE_MS,
     );
   });
 

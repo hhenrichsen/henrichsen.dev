@@ -28,6 +28,13 @@ test.describe("rehypeTypeset — rendered prose", () => {
     await expect(target).not.toContainText("component's emission");
   });
 
+  test("a backlink quote carries the typography of the page it was cut from", async ({ page }) => {
+    await page.goto("/guide/garden-demo");
+    const quote = page.locator(".backlinks__quote");
+    await expect(quote).toContainText("target’s own title");
+    await expect(quote).not.toContainText("target's own title");
+  });
+
   test("a code-shell frame on the same page keeps straight quotes", async ({ page }) => {
     await page.goto(DEMO_PATH);
 

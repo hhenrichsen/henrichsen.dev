@@ -1,5 +1,10 @@
 import { test, expect } from "@playwright/test";
-import { DEMO_PATH, FOOTNOTE_CHUNK_PATTERN } from "./helpers";
+import {
+  DEMO_PATH,
+  FOOTNOTE_CHUNK_PATTERN,
+  GARDEN_CHUNK_PATTERN,
+  GARDEN_SHARD_PATTERN,
+} from "./helpers";
 
 // The "Connections" section on the code-frames demo post exercises the whole
 // garden run — wikilinks, both transclusion plates, and the edge that puts a
@@ -202,4 +207,190 @@ test("the garden adds no chunk of its own to a page that carries it", async ({ p
     .map((url) => url.replace(/\.[^./]+\.js$/, ".js"));
 
   expect(withGarden.filter((url) => !baseline.has(url))).toEqual([]);
+});
+
+test.describe("hover cards", () => {
+  const card = ".garden-card";
+
+  test("a resolved link previews the entry it points at", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    await page.locator("#connections + p a.garden-link").first().hover();
+
+    const preview = page.locator(`${card}--internal`);
+    await expect(preview).toBeVisible();
+    await expect(preview.locator(".garden-card__kicker")).toHaveText(/GUIDE.*2026\.08\.20.*MIN/);
+    await expect(preview.locator(".garden-card__title")).toHaveText("Garden Demo");
+    await expect(preview.locator(".garden-card__excerpt")).toContainText("Second testbed");
+  });
+
+  test("a heading link previews the section, with what that section holds", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    await page.locator('#connections + p a.garden-link[href$="#pruning"]').hover();
+
+    const preview = page.locator(`${card}--heading`);
+    await expect(preview).toBeVisible();
+    await expect(preview.locator(".garden-card__kicker")).toHaveText(/GARDEN DEMO.*§ PRUNING/);
+    await expect(preview.locator(".garden-card__excerpt")).toContainText("Cuts that remove");
+    await expect(preview.locator(".garden-card__meta")).toHaveText(/^H2 · \d+ [A-Z]/);
+    // A section preview is the section, not the whole entry.
+    await expect(preview.locator(".garden-card__title")).toHaveCount(0);
+  });
+
+  test("no chunk reaches the page before a reader shows intent", async ({ page }) => {
+    const requests: string[] = [];
+    page.on("request", (req) => requests.push(req.url()));
+
+    await page.goto(DEMO_PATH);
+    await page.waitForLoadState("networkidle");
+    expect(requests.filter((url) => GARDEN_CHUNK_PATTERN.test(url))).toEqual([]);
+
+    await page.locator("#connections + p a.garden-link").first().hover();
+    await expect(page.locator(card)).toBeVisible();
+    expect(requests.filter((url) => GARDEN_CHUNK_PATTERN.test(url))).toHaveLength(1);
+  });
+
+  test("Escape dismisses it, and so does a click elsewhere", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const link = page.locator("#connections + p a.garden-link").first();
+
+    await link.hover();
+    await expect(page.locator(card)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(card)).toHaveCount(0);
+
+    // A dismissed card stays dismissed until the pointer leaves and comes
+    // back, so this is a fresh hover rather than a re-assertion of the old one.
+    await page.locator("h1").hover();
+    await link.hover();
+    await expect(page.locator(card)).toBeVisible();
+    await page.locator("h1").click();
+    await expect(page.locator(card)).toHaveCount(0);
+  });
+
+  test("the card never gets between the reader and the link", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const link = page.locator("#connections + p a.garden-link").first();
+    await link.hover();
+    await expect(page.locator(card)).toBeVisible();
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`${GARDEN_PATH}$`));
+  });
+
+  test("the seam is the tell, and it follows the theme", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const seam = page.locator(`${card}__seam`);
+    const gradient = () => seam.evaluate((el) => getComputedStyle(el).backgroundImage);
+
+    const setTheme = (theme: "mocha" | "latte") =>
+      page.evaluate((t) => document.documentElement.classList.toggle("light", t === "latte"), theme);
+
+    await setTheme("mocha");
+    await page.locator("#connections + p a.garden-link").first().hover();
+    await expect(page.locator(`${card}--internal`)).toBeVisible();
+    const internal = await gradient();
+
+    await page.locator(INDIEWEB_LINK).hover();
+    await expect(page.locator(`${card}--external`)).toBeVisible();
+    const external = await gradient();
+    expect(external).not.toBe(internal);
+
+    await setTheme("latte");
+    expect(await gradient()).not.toBe(external);
+  });
+});
+
+test.describe("hover-card shards", () => {
+  // A guide with prose, and nothing in it the garden can describe: no
+  // wikilinks, and no external link the fetch stage has metadata for.
+  const TRIGGERLESS_PATH = "/guide/motion-canvas-monorepo";
+
+  test("the page fetches its own shard, once, and nothing else garden-shaped", async ({ page }) => {
+    const requests: string[] = [];
+    page.on("request", (req) => requests.push(req.url()));
+
+    await page.goto(DEMO_PATH);
+    await page.waitForLoadState("networkidle");
+
+    const shard = await page.locator("body").getAttribute("data-garden");
+    expect(shard).toMatch(/^\/garden\/blog\/2026\/code-frames-demo-[0-9a-f]{16}\.json$/);
+    expect(
+      requests.filter((url) => GARDEN_SHARD_PATTERN.test(url)).map((url) => new URL(url).pathname),
+    ).toEqual([shard]);
+  });
+
+  test("it waits for the load event, so it never competes with the render", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    await page.waitForLoadState("networkidle");
+
+    const timing = await page.evaluate(() => {
+      const [navigation] = performance.getEntriesByType(
+        "navigation",
+      ) as PerformanceNavigationTiming[];
+      const shard = performance
+        .getEntriesByType("resource")
+        .find((entry) => /\/garden\/\S+\.json$/.test(entry.name));
+      return shard ? { started: shard.startTime, loaded: navigation.loadEventEnd } : null;
+    });
+
+    expect(timing).not.toBeNull();
+    expect(timing!.loaded).toBeGreaterThan(0);
+    expect(timing!.started).toBeGreaterThanOrEqual(timing!.loaded);
+  });
+
+  test("a hover that beats the prefetch joins it, rather than fetching twice", async ({ page }) => {
+    const requests: string[] = [];
+    await page.route(/\/garden\/\S+\.json$/, async (route) => {
+      requests.push(route.request().url());
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      await route.continue();
+    });
+
+    await page.goto(DEMO_PATH);
+    await page.locator("#connections + p a.garden-link").first().hover();
+    await expect(page.locator(".garden-card")).toBeVisible();
+    expect(requests).toHaveLength(1);
+  });
+
+  test("a page the garden can say nothing about carries no shard and fetches none", async ({
+    page,
+  }) => {
+    const requests: string[] = [];
+    page.on("request", (req) => requests.push(req.url()));
+
+    await page.goto(TRIGGERLESS_PATH);
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.locator("body")).not.toHaveAttribute("data-garden");
+    expect(
+      requests.filter((url) => GARDEN_SHARD_PATTERN.test(url) || GARDEN_CHUNK_PATTERN.test(url)),
+    ).toEqual([]);
+  });
+});
+
+test.describe("hover cards — reduced motion", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  test("the card arrives without an entrance", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    await page.locator("#connections + p a.garden-link").first().hover();
+    const card = page.locator(".garden-card");
+    await expect(card).toBeVisible();
+    expect(await card.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  });
+});
+
+test.describe("hover cards — touch", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("the first tap opens the card and the second follows the link", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const link = page.locator("#connections + p a.garden-link").first();
+
+    await link.tap();
+    await expect(page.locator(".garden-card")).toBeVisible();
+    expect(page.url()).toContain(DEMO_PATH);
+
+    await link.tap();
+    await expect(page).toHaveURL(new RegExp(`${GARDEN_PATH}$`));
+  });
 });

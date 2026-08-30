@@ -8,6 +8,7 @@ import "../../styles/catppuccin.css";
 import "../../styles/global.css";
 import "../../../../../fonts/fonts.css";
 import { ClientRouter } from "astro:transitions";
+import { gardenShardUrl } from "../../util/gardenShardIndex";
 
 interface Props {
   title?: string;
@@ -38,6 +39,9 @@ const {
 const site = Astro.site ?? new URL(Astro.url.origin);
 const canonicalUrl = new URL(canonicalPath ?? Astro.url.pathname, site).toString();
 const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
+// Undefined on a page whose links the garden can say nothing about, which
+// leaves the attribute off and the shard unfetched.
+const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
 ---
 
 <html
@@ -155,7 +159,7 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
     <CodeFold />
     <CopyCode />
   </head>
-  <body>
+  <body data-garden={gardenShard}>
     <Header command={command} />
 
     <div class:list={["shell", { "shell--wide": wide }]}>
@@ -737,5 +741,111 @@ const img = ogImageUrl ?? new URL("/img/" + image, site).toString();
 
   document.addEventListener("astro:before-swap", () => {
     if (footnoteModule) void footnoteModule.then((mod) => mod.disposeFootnoteCards());
+  });
+
+  // Garden hover cards. The card chunk is the whole cost until a reader
+  // shows intent on a link into the garden: it loads on the first delayed
+  // hover (or the first tap), and owns every listener from then on. Without
+  // it — or without JS at all — the links are links.
+  //
+  // The data is not code, so it need not wait for intent: the page names one
+  // content-addressed shard in `data-garden`, and this fetches it once the
+  // page has finished rendering, on idle. Both paths go through
+  // loadGardenShard, so a hover that beats the prefetch joins the same
+  // request instead of starting a second one.
+  // Mirrors src/garden/hover-cards.ts, which owns the selector once the
+  // chunk lands.
+  import type { GardenShard } from "../../garden/shard";
+
+  const GARDEN_TRIGGER = "a.garden-link";
+  const GARDEN_FINE_POINTER = "(hover: hover) and (pointer: fine)";
+  const GARDEN_OPEN_MS = 140;
+  const GARDEN_IDLE_TIMEOUT_MS = 2000;
+  const GARDEN_IDLE_FALLBACK_MS = 200;
+  let gardenModule: Promise<typeof import("../../garden/hover-cards")> | null = null;
+  let gardenArmed = true;
+  let gardenTimer = 0;
+  let gardenShardUrl: string | null = null;
+  let gardenShard: Promise<GardenShard | null> | null = null;
+
+  // Reads the URL fresh every call: a view transition swaps the whole body,
+  // so the incoming page's shard replaces the outgoing page's memo.
+  function loadGardenShard(): Promise<GardenShard | null> {
+    const url = document.body.dataset.garden ?? null;
+    if (url !== gardenShardUrl) {
+      gardenShardUrl = url;
+      gardenShard = null;
+    }
+    if (!url) return Promise.resolve(null);
+    gardenShard ??= fetch(url)
+      .then((response) => (response.ok ? (response.json() as Promise<GardenShard>) : null))
+      .catch(() => null);
+    return gardenShard;
+  }
+
+  function prefetchGardenShard(): void {
+    if (!document.body.dataset.garden) return;
+    const fetchShard = () => void loadGardenShard();
+    const whenIdle = () => {
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(fetchShard, { timeout: GARDEN_IDLE_TIMEOUT_MS });
+      } else {
+        window.setTimeout(fetchShard, GARDEN_IDLE_FALLBACK_MS);
+      }
+    };
+    if (document.readyState === "complete") whenIdle();
+    else window.addEventListener("load", whenIdle, { once: true });
+  }
+
+  function gardenTriggerFrom(target: EventTarget | null): HTMLAnchorElement | null {
+    if (!(target instanceof Element)) return null;
+    const trigger = target.closest(GARDEN_TRIGGER);
+    return trigger instanceof HTMLAnchorElement ? trigger : null;
+  }
+
+  async function startGarden(trigger: HTMLAnchorElement): Promise<void> {
+    gardenArmed = false;
+    try {
+      gardenModule ??= import("../../garden/hover-cards");
+      const mod = await gardenModule;
+      mod.initGardenCards(loadGardenShard);
+      await mod.openGardenCard(trigger);
+    } catch (error) {
+      console.error("[garden] Failed to load the hover-card chunk:", error);
+      gardenModule = null;
+      gardenArmed = true;
+    }
+  }
+
+  document.addEventListener("mouseover", (e) => {
+    if (!gardenArmed) return;
+    window.clearTimeout(gardenTimer);
+    if (!window.matchMedia(GARDEN_FINE_POINTER).matches) return;
+    const trigger = gardenTriggerFrom(e.target);
+    if (!trigger) return;
+    gardenTimer = window.setTimeout(() => void startGarden(trigger), GARDEN_OPEN_MS);
+  });
+
+  // Capture phase, ahead of ClientRouter's bubble-phase click listener,
+  // which checks `ev.defaultPrevented` before it takes over an href.
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (!gardenArmed) return;
+      if (window.matchMedia(GARDEN_FINE_POINTER).matches) return;
+      const trigger = gardenTriggerFrom(e.target);
+      if (!trigger) return;
+      e.preventDefault();
+      void startGarden(trigger);
+    },
+    { capture: true },
+  );
+
+  document.addEventListener("astro:page-load", prefetchGardenShard);
+  prefetchGardenShard();
+
+  document.addEventListener("astro:before-swap", () => {
+    window.clearTimeout(gardenTimer);
+    if (gardenModule) void gardenModule.then((mod) => mod.disposeGardenCards());
   });
 </script>

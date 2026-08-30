@@ -2,7 +2,11 @@ import { describe, it, expect } from "vitest";
 import { unified } from "unified";
 import { fromHtml } from "hast-util-from-html";
 import { toHtml } from "hast-util-to-html";
-import { rehypeTypeset, type RehypeTypesetOptions } from "../src/rehype-typeset";
+import {
+  rehypeTypeset,
+  typesetText,
+  type RehypeTypesetOptions,
+} from "../src/rehype-typeset";
 
 // Routed through a real unified() processor rather than calling the
 // attacher directly — that's the only way to invoke a unified Plugin
@@ -359,5 +363,37 @@ describe("rehypeTypeset — class extraction", () => {
     expect(toHtml(result as Parameters<typeof toHtml>[0])).toBe(
       '<span class="foo katex">a "quoted" -- run</span>',
     );
+  });
+});
+
+describe("typesetText — prose that never reaches the tree", () => {
+  it("applies the same quote, dash, and ellipsis transforms as the tree pass", () => {
+    expect(typesetText(`He said "it's fine" -- then... left`)).toBe(
+      "He said “it’s fine” – then… left",
+    );
+  });
+
+  it("leaves small caps and hanging punctuation to the element pass", () => {
+    expect(typesetText('"NASA" runs it')).toBe("“NASA” runs it");
+  });
+
+  it("opens a quote when the run starts its own context", () => {
+    expect(typesetText('"opening')).toBe("“opening");
+  });
+
+  it("closes a quote that follows a word in the previous run", () => {
+    expect(typesetText('" and on', { prior: "e" })).toBe("” and on");
+  });
+
+  it("reads runs sliced from one sentence as that sentence", () => {
+    const before = typesetText('She wrote "');
+    const link = typesetText("the zine", { prior: before.at(-1) });
+    const after = typesetText('" last year', { prior: link.at(-1) });
+    expect(`${before}${link}${after}`).toBe("She wrote “the zine” last year");
+  });
+
+  it("honours the same switches the plugin takes", () => {
+    expect(typesetText('a "b" -- c', { smartQuotes: false })).toBe('a "b" – c');
+    expect(typesetText("a -- b", { dashesAndEllipsis: false })).toBe("a -- b");
   });
 });
