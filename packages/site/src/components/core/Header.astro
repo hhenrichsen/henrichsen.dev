@@ -27,16 +27,31 @@ const { command = "ls /" } = Astro.props;
           <span class="shell-header__tap" aria-hidden="true">TAP</span>
         </a>
         {/* Statically present so the lazy overlay chunk only wires listeners
-            onto it, hidden until the header is in searching mode. */}
-        <input
-          type="text"
-          class="shell-header__search-input"
-          data-search-input
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="find..."
-          aria-label="Search"
-        />
+            onto it, hidden until the header is in searching mode. The mirror
+            paints the filter tokens and the ghost completion; the real input
+            keeps its caret and its 16px floor. */}
+        <div class="shell-header__field">
+          <span class="shell-header__search-glyph" aria-hidden="true">&gt;</span>
+          <span class="shell-header__field-text">
+            <span class="shell-header__mirror" aria-hidden="true">
+              <span data-search-mirror></span><span
+                class="shell-header__ghost"
+                data-search-ghost></span>
+            </span>
+            <input
+              type="text"
+              class="shell-header__search-input"
+              data-search-input
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="find..."
+              aria-label="Search"
+            />
+          </span>
+          <span class="shell-header__complete" data-search-complete aria-hidden="true"
+            >&rarr; COMPLETE</span
+          >
+        </div>
       </div>
       <div class="shell-header__readout">
         <ThemeToggle />
@@ -55,6 +70,7 @@ const { command = "ls /" } = Astro.props;
 
 <style>
   .shell-header {
+    position: relative;
     background-color: var(--crust);
     background-image: repeating-linear-gradient(
       180deg,
@@ -77,6 +93,17 @@ const { command = "ls /" } = Astro.props;
     width: 100%;
     max-width: var(--container-max);
     margin: 0 auto;
+  }
+
+  /* Searching is a takeover: the band, the seam under it and the results
+     below all run edge to edge, and the corner ticks that frame the resting
+     column would sit at the viewport edges. */
+  .shell-header--searching .shell-header__inner {
+    max-width: none;
+  }
+
+  .shell-header--searching .shell-header__tick {
+    display: none;
   }
 
   .shell-header__band {
@@ -157,27 +184,99 @@ const { command = "ls /" } = Astro.props;
     color: var(--subtext);
   }
 
-  /* 16px is a hard floor: iOS Safari zooms the whole layout when a focused
-     input's text is smaller, leaving the results panel half off-screen and
-     the page zoomed after close. The peach --searching border on the wrap
-     is this control's focus indicator, so its own outline is suppressed. */
-  .shell-header__search-input {
+  .shell-header__field {
     display: none;
     flex: 1;
     min-width: 0;
+    align-items: center;
     padding: 0 22px;
+  }
+
+  .shell-header__search-glyph {
+    color: var(--peach);
+    margin-right: 10px;
+    font: 400 12.5px/1 "Ellograph CF", monospace;
+  }
+
+  .shell-header__field-text {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+  }
+
+  /* 16px is a hard floor: iOS Safari zooms the whole layout when a focused
+     input's text is smaller, leaving the results panel half off-screen and
+     the page zoomed after close. The peach --searching border on the wrap
+     is this control's focus indicator, so its own outline is suppressed.
+     The mirror repeats these metrics exactly — painted glyphs that don't sit
+     on the real ones are the whole failure mode of this technique. */
+  .shell-header__search-input,
+  .shell-header__mirror {
+    font: 400 16px/1 "Ellograph CF", monospace;
+    letter-spacing: normal;
+    white-space: pre;
+  }
+
+  .shell-header__search-input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
     border: 0;
     background: transparent;
-    font: 400 16px/1 "Ellograph CF", monospace;
     color: var(--text);
     outline: none;
+  }
+
+  .shell-header__mirror {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    pointer-events: none;
+    color: var(--text);
+  }
+
+  /* Painted runs must overflow the mirror rather than shrink inside it —
+     scrollLeft is what keeps them under the input's own scrolled text. */
+  .shell-header__mirror > span {
+    flex: none;
+  }
+
+  .shell-header__ghost {
+    color: var(--subtext);
+    opacity: 0.55;
+  }
+
+  /* Painting moves to the mirror once the overlay is live, leaving the input
+     to carry the caret and the selection alone. */
+  .shell-header--searching .shell-header__search-input {
+    color: transparent;
+    caret-color: var(--text);
+  }
+
+  .shell-header__complete {
+    display: none;
+    margin-left: 14px;
+    flex: none;
+    font: 500 9px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.12em;
+    color: var(--subtext);
+    border: 1px solid var(--surface);
+    padding: 5px 7px;
+  }
+
+  .shell-header__field[data-ghost="true"] .shell-header__complete {
+    display: block;
   }
 
   .shell-header--searching .shell-header__prompt {
     display: none;
   }
 
-  .shell-header--searching .shell-header__search-input {
+  .shell-header--searching .shell-header__field {
     display: flex;
   }
 
@@ -214,15 +313,16 @@ const { command = "ls /" } = Astro.props;
     z-index: 60;
   }
 
-  /* Gradient hairline, only while searching. */
+  /* Molten seam under the takeover band, full width. */
   .shell-header__hairline {
     display: none;
     height: 2px;
     background: linear-gradient(
       90deg,
       var(--rosewater),
-      var(--yellow) 25%,
-      var(--peach) 55%,
+      var(--yellow) 20%,
+      var(--peach) 44%,
+      color-mix(in srgb, var(--peach) 12%, transparent) 76%,
       transparent
     );
   }
@@ -401,7 +501,7 @@ const { command = "ls /" } = Astro.props;
     }
 
     .shell-header__prompt,
-    .shell-header__search-input {
+    .shell-header__field {
       padding: 11px 12px;
     }
 

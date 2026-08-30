@@ -26,9 +26,11 @@ import {
 import { remarkWikilink, remarkTransclude } from "@henrichsen.dev/plugins/remark-garden";
 import { remarkMathFlag } from "./src/util/RemarkMathFlag.ts";
 import {
+  contentFrontmatter,
   resolveSection,
   resolveWikilink,
 } from "./src/util/contentIndex.ts";
+import { buildVocabulary } from "./src/search/vocabulary.ts";
 import { formatDotDate } from "./src/util/formatDate.ts";
 import {
   remarkStepwise,
@@ -65,6 +67,31 @@ function rehypeHeadingTextSpan() {
   };
 }
 
+const SEARCH_VOCABULARY_ID = "virtual:search-vocabulary";
+const SEARCH_VOCABULARY_MODULE = `\0${SEARCH_VOCABULARY_ID}`;
+
+// The overlay's filter hints and index stamp are content-derived, so they are
+// baked into the overlay's own lazy chunk here instead of being shipped in the
+// page or fetched at runtime.
+/** @returns {import('vite').Plugin} */
+function searchVocabularyPlugin() {
+  let includeDrafts = process.env.INCLUDE_DRAFTS === "1";
+  return {
+    name: "search-vocabulary",
+    configResolved(config) {
+      includeDrafts ||= config.command === "serve";
+    },
+    resolveId(id) {
+      return id === SEARCH_VOCABULARY_ID ? SEARCH_VOCABULARY_MODULE : undefined;
+    },
+    load(id) {
+      if (id !== SEARCH_VOCABULARY_MODULE) return undefined;
+      const vocabulary = buildVocabulary(contentFrontmatter(), includeDrafts);
+      return `export default ${JSON.stringify(vocabulary)};`;
+    },
+  };
+}
+
 // https://astro.build/config
 export default defineConfig({
   site: "https://henrichsen.dev",
@@ -83,7 +110,7 @@ export default defineConfig({
     allowedHosts: ["oni"],
   },
   vite: {
-    plugins: [viteMotionCanvasPlugin()],
+    plugins: [viteMotionCanvasPlugin(), searchVocabularyPlugin()],
     resolve: {
       // The fiddle's ts-worker needs the runtime typescript@5.9.3 hoisted at
       // the repo root; this package nests typescript@7 (tooling only, no

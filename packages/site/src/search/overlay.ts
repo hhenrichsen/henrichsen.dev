@@ -1,5 +1,7 @@
 import { navigate } from "astro:transitions/client";
-import { parseSearchQuery } from "./query";
+import vocabulary from "virtual:search-vocabulary";
+import { parseSearchQuery, segmentQuery } from "./query";
+import { ghostFor, clearsSearch } from "./completion";
 import { collectionColorVar } from "../util/collectionColors";
 // `?inline`, not a plain CSS import: Astro hoists any stylesheet reachable
 // from a page's module graph — dynamic imports included — into that page's
@@ -10,10 +12,16 @@ import overlayCss from "./overlay.css?inline";
 const RESULT_LIMIT = 10;
 const DEBOUNCE_MS = 150;
 
-// Hardcoded to real, frequent tags rather than a build-time top-tag
-// computation — also what the search-filters e2e fixtures exercise, so
-// these are guaranteed to return results against real content.
-const SUGGESTIONS = ["type:guide", "tag:motion-canvas", "heat:cast"];
+const HINT_KEYS = "↑↓ MOVE · ⏎ OPEN · → COMPLETE · ⌫ CLEAR";
+
+// The filter keys the status line advertises, in the order it prints them.
+// `facet` completes and filters like the rest; the line names the three a
+// reader reaches for.
+const VOCABULARY_HINTS: { key: "type" | "heat" | "tag"; values: string }[] = [
+  { key: "type", values: vocabulary.values.type.join("|") },
+  { key: "heat", values: vocabulary.values.heat.join("|") },
+  { key: "tag", values: "…" },
+];
 
 interface PagefindResultData {
   url: string;
@@ -107,11 +115,15 @@ function highlightTitle(title: string, freeText: string): string {
 
 interface OverlayElements {
   header: HTMLElement;
+  field: HTMLElement;
   input: HTMLInputElement;
+  mirror: HTMLElement;
+  mirrorText: HTMLElement;
+  ghost: HTMLElement;
   escChip: HTMLElement;
   dim: HTMLElement;
   panel: HTMLElement;
-  status: HTMLElement;
+  count: HTMLElement;
   results: HTMLElement;
 }
 
@@ -136,6 +148,13 @@ function buildHeatDashes(heat: string): HTMLElement {
   return wrap;
 }
 
+function separator(): HTMLElement {
+  const dot = document.createElement("span");
+  dot.className = "search-overlay__sep";
+  dot.textContent = "·";
+  return dot;
+}
+
 function buildRow(entry: PagefindResultData, index: number, freeText: string): HTMLAnchorElement {
   const row = document.createElement("a");
   row.className = "search-overlay__row";
@@ -156,7 +175,12 @@ function buildRow(entry: PagefindResultData, index: number, freeText: string): H
   const chipLabel = document.createElement("span");
   chipLabel.textContent = [type, facet].filter(Boolean).join(" · ").toUpperCase();
   chip.append(chipLabel);
-  if (heat) chip.append(buildHeatDashes(heat));
+  if (heat) {
+    const heatLabel = document.createElement("span");
+    heatLabel.className = "search-overlay__row-heat-label";
+    heatLabel.textContent = `HEAT:${heat.toUpperCase()}`;
+    chip.append(separator(), heatLabel, buildHeatDashes(heat));
+  }
 
   const title = document.createElement("span");
   title.className = "search-overlay__row-title";
@@ -199,31 +223,33 @@ function sanitizeExcerpt(excerpt: string): string {
   return out.innerHTML;
 }
 
-function suggestionButton(token: string): HTMLButtonElement {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "search-overlay__suggestion";
-  btn.textContent = token;
-  btn.addEventListener("click", () => appendSuggestion(token));
-  return btn;
+function buildVocabularyLine(): HTMLElement {
+  const line = document.createElement("span");
+  line.className = "search-overlay__vocab";
+  for (const [i, hint] of VOCABULARY_HINTS.entries()) {
+    if (i > 0) line.append(separator());
+    const group = document.createElement("span");
+    group.className = "search-overlay__vocab-key";
+    group.textContent = `${hint.key}:`;
+    const values = document.createElement("span");
+    values.className = `search-overlay__token--${hint.key}`;
+    values.textContent = hint.values;
+    group.append(values);
+    line.append(group);
+  }
+  return line;
 }
 
-function renderStatusLine(countLabel: string | null): void {
-  const { status } = elements!;
-  status.innerHTML = "";
-  if (countLabel) {
-    const count = document.createElement("span");
-    count.textContent = countLabel;
-    status.append(count, document.createTextNode(" · "));
-  }
-  const tryLabel = document.createElement("span");
-  tryLabel.className = "search-overlay__try";
-  tryLabel.textContent = "try";
-  status.append(tryLabel, document.createTextNode(" "));
-  SUGGESTIONS.forEach((token, i) => {
-    status.append(suggestionButton(token));
-    if (i < SUGGESTIONS.length - 1) status.append(document.createTextNode(" "));
-  });
+function buildFooter(): HTMLElement {
+  const footer = document.createElement("div");
+  footer.className = "search-overlay__footer";
+  const keys = document.createElement("span");
+  keys.textContent = HINT_KEYS;
+  const index = document.createElement("span");
+  index.className = "search-overlay__index";
+  index.textContent = `INDEX ${vocabulary.indexDate} · ${vocabulary.documents} DOCUMENTS`;
+  footer.append(keys, index);
+  return footer;
 }
 
 function setActiveIndex(next: number): void {
@@ -247,12 +273,12 @@ function setActiveIndex(next: number): void {
 }
 
 function renderEmptyResults(): void {
-  const { results, input } = elements!;
+  const { results, input, count } = elements!;
   results.innerHTML = "";
   activeIndex = -1;
   input.removeAttribute("aria-activedescendant");
   input.setAttribute("aria-expanded", "false");
-  renderStatusLine(null);
+  count.textContent = "";
 }
 
 function renderResults(
@@ -261,7 +287,7 @@ function renderResults(
   elapsedMs: number,
   freeText: string,
 ): void {
-  const { results, input } = elements!;
+  const { results, input, count } = elements!;
   results.innerHTML = "";
   for (const [i, entry] of entries.entries()) {
     results.append(buildRow(entry, i, freeText));
@@ -269,13 +295,11 @@ function renderResults(
   setActiveIndex(0);
   input.setAttribute("aria-expanded", entries.length ? "true" : "false");
   const matchLabel = `${total} match${total === 1 ? "" : "es"}`;
-  const elapsedLabel = `${(elapsedMs / 1000).toFixed(3)}s`;
-  renderStatusLine(`${matchLabel} in ${elapsedLabel}`);
+  count.textContent = `${matchLabel} in ${(elapsedMs / 1000).toFixed(3)}s`;
 }
 
 // Every failure path lands here rather than as an unhandled rejection: the
-// status line is the only place the reader can be told the index didn't
-// load, and the suggestions it re-renders keep the overlay usable.
+// status line is the only place the reader can be told the index didn't load.
 async function runSearch(rawQuery: string): Promise<void> {
   const token = ++searchToken;
   const { query, filters } = parseSearchQuery(rawQuery);
@@ -299,7 +323,7 @@ async function runSearch(rawQuery: string): Promise<void> {
     if (token !== searchToken || !elements) return;
     elements.results.innerHTML = "";
     elements.input.setAttribute("aria-expanded", "false");
-    renderStatusLine("search unavailable");
+    elements.count.textContent = "search unavailable";
   }
 }
 
@@ -308,11 +332,40 @@ function scheduleSearch(rawQuery: string): void {
   debounceTimer = window.setTimeout(() => void runSearch(rawQuery), DEBOUNCE_MS);
 }
 
-function appendSuggestion(token: string): void {
+function caretAtEnd(input: HTMLInputElement): boolean {
+  return input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
+}
+
+/** The ghost currently offered, or "" when none is. */
+function activeGhost(): string {
+  const { input, ghost } = elements!;
+  return caretAtEnd(input) ? ghost.textContent ?? "" : "";
+}
+
+// The mirror paints what the input holds; the input keeps the caret. Both
+// carry identical metrics (Header.astro sets them in one rule), so the two
+// layers stay glyph-for-glyph aligned as the input scrolls.
+function paintQuery(): void {
+  const { input, mirror, mirrorText, ghost, field } = elements!;
+  mirrorText.replaceChildren();
+  for (const segment of segmentQuery(input.value)) {
+    const run = document.createElement("span");
+    run.textContent = segment.text;
+    if (segment.key) run.className = `search-overlay__token--${segment.key}`;
+    mirrorText.append(run);
+  }
+  ghost.textContent = caretAtEnd(input) ? ghostFor(input.value, vocabulary) : "";
+  field.dataset.ghost = ghost.textContent.length > 0 ? "true" : "false";
+  mirror.scrollLeft = input.scrollLeft;
+}
+
+function acceptGhost(): void {
   const { input } = elements!;
-  const sep = input.value.length && !input.value.endsWith(" ") ? " " : "";
-  input.value = `${input.value}${sep}${token} `;
-  input.focus();
+  const ghost = activeGhost();
+  if (ghost.length === 0) return;
+  input.value += ghost;
+  input.setSelectionRange(input.value.length, input.value.length);
+  paintQuery();
   if (debounceTimer !== null) window.clearTimeout(debounceTimer);
   void runSearch(input.value);
 }
@@ -327,13 +380,8 @@ function activateCurrentOrFirst(): void {
 }
 
 function focusables(): HTMLElement[] {
-  const { input, escChip, status, results } = elements!;
-  return [
-    input,
-    escChip,
-    ...Array.from(status.querySelectorAll<HTMLElement>("button")),
-    ...Array.from(results.querySelectorAll<HTMLElement>("a")),
-  ];
+  const { input, escChip, results } = elements!;
+  return [input, escChip, ...Array.from(results.querySelectorAll<HTMLElement>("a"))];
 }
 
 function trapTab(e: KeyboardEvent): void {
@@ -362,12 +410,22 @@ function onDocumentKeydown(e: KeyboardEvent): void {
 }
 
 function onInputKeydown(e: KeyboardEvent): void {
+  const { input } = elements!;
   if (e.key === "ArrowDown") {
     e.preventDefault();
     setActiveIndex(activeIndex + 1);
   } else if (e.key === "ArrowUp") {
     e.preventDefault();
     setActiveIndex(activeIndex - 1);
+  } else if (e.key === "ArrowRight") {
+    // Mid-query the caret still moves; only a live ghost claims the key.
+    if (activeGhost().length === 0) return;
+    e.preventDefault();
+    acceptGhost();
+  } else if (e.key === "Backspace") {
+    if (!clearsSearch(input.value)) return;
+    e.preventDefault();
+    closeOverlay();
   } else if (e.key === "Enter") {
     e.preventDefault();
     activateCurrentOrFirst();
@@ -394,9 +452,13 @@ function adoptOverlayStyles(): void {
 
 function buildElements(header: HTMLElement): OverlayElements {
   adoptOverlayStyles();
+  const field = header.querySelector<HTMLElement>(".shell-header__field");
   const input = header.querySelector<HTMLInputElement>("[data-search-input]");
+  const mirror = header.querySelector<HTMLElement>(".shell-header__mirror");
+  const mirrorText = header.querySelector<HTMLElement>("[data-search-mirror]");
+  const ghost = header.querySelector<HTMLElement>("[data-search-ghost]");
   const escChip = header.querySelector<HTMLElement>("[data-search-esc]");
-  if (!input || !escChip) {
+  if (!field || !input || !mirror || !mirrorText || !ghost || !escChip) {
     throw new Error("[search] Header is missing the static search-overlay affordances");
   }
 
@@ -407,10 +469,17 @@ function buildElements(header: HTMLElement): OverlayElements {
   const panel = document.createElement("div");
   panel.className = "search-overlay__panel";
 
+  const column = document.createElement("div");
+  column.className = "search-overlay__column";
+
   const status = document.createElement("div");
   status.className = "search-overlay__status";
-  status.setAttribute("role", "status");
-  status.setAttribute("aria-live", "polite");
+
+  const count = document.createElement("span");
+  count.className = "search-overlay__count";
+  count.setAttribute("role", "status");
+  count.setAttribute("aria-live", "polite");
+  status.append(count, buildVocabularyLine());
 
   const results = document.createElement("div");
   results.className = "search-overlay__results";
@@ -418,13 +487,12 @@ function buildElements(header: HTMLElement): OverlayElements {
   results.setAttribute("role", "listbox");
   results.addEventListener("focusin", onResultsFocusIn);
 
-  panel.append(status, results);
+  column.append(status, results, buildFooter());
+  panel.append(column);
   document.body.append(dim);
-  // The header band itself is full-bleed; the panel positions against the
-  // 1120px-wide inner wrapper so it lines up with the shell column, not the
-  // viewport edges.
-  const inner = header.querySelector<HTMLElement>(".shell-header__inner") ?? header;
-  inner.append(panel);
+  // The takeover runs edge to edge: the panel hangs off the full-bleed
+  // header band, below its seam, and centers its own column inside.
+  header.append(panel);
 
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-expanded", "false");
@@ -434,16 +502,24 @@ function buildElements(header: HTMLElement): OverlayElements {
   // The header (and this input/chip) survive view transitions
   // (transition:persist on <header>), but the overlay chunk itself is
   // re-imported and buildElements() re-run after each dispose — a dataset
-  // guard keeps these two listeners bound exactly once for the input/chip's
+  // guard keeps these listeners bound exactly once for the input/chip's
   // whole lifetime instead of accumulating a copy per open/dispose cycle.
   if (!input.dataset.searchBound) {
     input.dataset.searchBound = "true";
-    input.addEventListener("input", () => scheduleSearch(input.value));
+    input.addEventListener("input", () => {
+      paintQuery();
+      scheduleSearch(input.value);
+    });
+    // Caret moves and horizontal scrolling both change what the mirror has
+    // to paint and where.
+    for (const event of ["keyup", "click", "scroll", "select"]) {
+      input.addEventListener(event, paintQuery);
+    }
     input.addEventListener("keydown", onInputKeydown);
     escChip.addEventListener("click", closeOverlay);
   }
 
-  return { header, input, escChip, dim, panel, status, results };
+  return { header, field, input, mirror, mirrorText, ghost, escChip, dim, panel, count, results };
 }
 
 /**
@@ -472,6 +548,7 @@ export function openSearchOverlay(): void {
   elements.panel.dataset.open = "true";
   input.value = "";
   renderEmptyResults();
+  paintQuery();
   input.focus();
 
   if (!bound) {

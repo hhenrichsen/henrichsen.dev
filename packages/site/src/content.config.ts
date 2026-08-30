@@ -2,6 +2,14 @@ import { glob } from "astro/loaders";
 // Import utilities from `astro:content`
 import { z, defineCollection, getCollection } from "astro:content";
 import type { CollectionEntry } from "astro:content";
+import {
+  BLOG_TYPES,
+  GUIDE_TYPES,
+  LECTURE_TYPES,
+  SNIPPET_TYPES,
+  HEAT_VALUES,
+  FACET_VALUES,
+} from "./util/contentVocabulary";
 // Define a `loader` and `schema` for each collection
 const blog = defineCollection({
   loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/blog" }),
@@ -16,7 +24,7 @@ const blog = defineCollection({
     subtitle: z.optional(z.string()),
     hero: z.optional(z.string()),
     heroCaption: z.optional(z.string()),
-    type: z.enum(["blog"]),
+    type: z.enum(BLOG_TYPES),
     static: z.optional(z.string()),
   }),
 });
@@ -29,9 +37,9 @@ const guides = defineCollection({
     updated: z.date().optional(),
     tags: z.array(z.string()).default([]),
     description: z.optional(z.string()),
-    type: z.enum(["guide", "cookbook"]),
-    heat: z.enum(["molten", "cooling", "cast"]),
-    facet: z.enum(["tutorial", "how-to", "reference", "explanation"]),
+    type: z.enum(GUIDE_TYPES),
+    heat: z.enum(HEAT_VALUES),
+    facet: z.enum(FACET_VALUES),
     image: z.optional(z.string()),
     subtitle: z.optional(z.string()),
     hero: z.optional(z.string()),
@@ -51,7 +59,7 @@ const lectures = defineCollection({
     subtitle: z.optional(z.string()),
     hero: z.optional(z.string()),
     heroCaption: z.optional(z.string()),
-    type: z.enum(["lecture"]),
+    type: z.enum(LECTURE_TYPES),
     tags: z.array(z.string()).default([]),
     draft: z.boolean().optional().default(false),
     static: z.optional(z.string()),
@@ -67,12 +75,12 @@ const snippets = defineCollection({
     link: z.optional(z.string().url()),
     description: z.optional(z.string()),
     tags: z.array(z.string()).default([]),
-    heat: z.optional(z.enum(["molten", "cooling", "cast"])),
+    heat: z.optional(z.enum(HEAT_VALUES)),
     subtitle: z.optional(z.string()),
     hero: z.optional(z.string()),
     heroCaption: z.optional(z.string()),
     draft: z.boolean().optional().default(false),
-    type: z.enum(["snippet"]),
+    type: z.enum(SNIPPET_TYPES),
     static: z.optional(z.string()),
   }),
 });

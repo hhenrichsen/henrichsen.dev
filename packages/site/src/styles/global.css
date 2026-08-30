@@ -24,6 +24,7 @@
   --yellow-text: var(--yellow);
   --peach-text: var(--peach);
   --green-text: var(--green);
+  --mauve-text: var(--mauve);
 
   --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1);
   /* Article headings' text family — the single knob for flipping prose
@@ -82,12 +83,13 @@
      amber/orange/green instead of silting up into taupe. The percentages
      are the one knob — lower is darker. Measured against Latte base,
      mantle, and crust: yellow 6.32/5.87/5.40, peach 5.53/5.14/4.72,
-     green 5.39/5.01/4.60. Yellow runs darker than the other two because
+     green 5.39/5.01/4.60, mauve 7.25/6.74/6.20. Yellow runs darker than the others because
      it also has to clear the floor on the search <mark>'s own tinted
      ground (its 22% wash over an active row's mantle): 4.96 there. */
   --yellow-text: color-mix(in srgb, var(--ctp-latte-yellow) 55%, #000);
   --peach-text: color-mix(in srgb, var(--ctp-latte-peach) 65%, #000);
   --green-text: color-mix(in srgb, var(--ctp-latte-green) 70%, #000);
+  --mauve-text: color-mix(in srgb, var(--ctp-latte-mauve) 75%, #000);
 }
 
 .ctp-mocha-override {
@@ -106,6 +108,7 @@
   --yellow-text: var(--ctp-mocha-yellow);
   --peach-text: var(--ctp-mocha-peach);
   --green-text: var(--ctp-mocha-green);
+  --mauve-text: var(--ctp-mocha-mauve);
   --crt-line: rgb(0 0 0 / 0.28);
 }
 

@@ -1,5 +1,5 @@
-const FILTER_KEYS = ["type", "tag", "heat", "facet"] as const;
-type FilterKey = (typeof FILTER_KEYS)[number];
+export const FILTER_KEYS = ["type", "tag", "heat", "facet"] as const;
+export type FilterKey = (typeof FILTER_KEYS)[number];
 
 // A token only counts at a word boundary (start or whitespace) and must end
 // cleanly (end or whitespace): `docs/type:guide` and unmatched quotes stay in
@@ -41,4 +41,32 @@ export function parseSearchQuery(input: string): ParsedSearchQuery {
     .trim();
 
   return { query, filters };
+}
+
+export interface QuerySegment {
+  text: string;
+  /** Set when this run is a filter token; unset for free text. */
+  key?: FilterKey;
+}
+
+/**
+ * The query split into consecutive runs, marking exactly the tokens
+ * parseSearchQuery turns into filters. Concatenating every `text` reproduces
+ * the input, so a painted query cannot drift from the filters it produces.
+ */
+export function segmentQuery(input: string): QuerySegment[] {
+  const segments: QuerySegment[] = [];
+  let cut = 0;
+  for (const match of input.matchAll(TOKEN_PATTERN)) {
+    const key = match[2]!.toLowerCase();
+    const value = match[3] ?? match[4] ?? "";
+    if (!isFilterKey(key) || value.length === 0) continue;
+    const start = match.index + match[1]!.length;
+    const end = match.index + match[0]!.length;
+    if (start > cut) segments.push({ text: input.slice(cut, start) });
+    segments.push({ text: input.slice(start, end), key });
+    cut = end;
+  }
+  if (cut < input.length) segments.push({ text: input.slice(cut) });
+  return segments;
 }

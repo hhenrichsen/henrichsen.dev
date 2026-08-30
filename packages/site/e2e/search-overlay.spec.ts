@@ -128,21 +128,13 @@ test("reopening an already-open overlay keeps the query and the focus-return tar
   await expect(prompt).toBeFocused();
 });
 
-test("typing a filtered query shows a count, the suggestion tokens, and consistent results", async ({
-  page,
-}) => {
+test("typing a filtered query shows a count and consistent results", async ({ page }) => {
   await page.goto("/");
   await page.locator(".shell-header__prompt").click();
   await page.locator("[data-search-input]").fill("rust type:guide");
 
-  const status = page.locator(".search-overlay__status");
-  await expect(status).toContainText(/\d+ match(es)? in \d+\.\d+s/, { timeout: 10000 });
-  await expect(status).toContainText("try");
-  await expect(status.locator(".search-overlay__suggestion")).toHaveText([
-    "type:guide",
-    "tag:motion-canvas",
-    "heat:cast",
-  ]);
+  const count = page.locator(".search-overlay__count");
+  await expect(count).toContainText(/\d+ match(es)? in \d+\.\d+s/, { timeout: 10000 });
 
   const rows = page.locator(".search-overlay__row");
   await expect(rows.first()).toBeVisible();
@@ -158,15 +150,13 @@ test("typing a filtered query shows a count, the suggestion tokens, and consiste
   await expect(rustRow.locator(".search-overlay__dash")).toHaveCount(3);
 });
 
-test("clicking a suggestion token appends it and narrows the results", async ({ page }) => {
+test("a completed filter token narrows the results", async ({ page }) => {
   await page.goto("/");
   await page.locator(".shell-header__prompt").click();
   const input = page.locator("[data-search-input]");
-  await input.fill("type:guide");
-  await expect(page.locator(".search-overlay__row").first()).toBeVisible();
-
-  await page.locator(".search-overlay__suggestion", { hasText: "tag:motion-canvas" }).click();
-  await expect(input).toHaveValue("type:guide tag:motion-canvas ");
+  await input.fill("type:guide tag:motion-can");
+  await input.press("ArrowRight");
+  await expect(input).toHaveValue("type:guide tag:motion-canvas");
 
   const rows = page.locator(".search-overlay__row");
   await expect(rows.first()).toBeVisible();

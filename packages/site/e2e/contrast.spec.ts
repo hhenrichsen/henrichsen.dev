@@ -7,7 +7,7 @@ import { DEMO_PATH } from "./helpers";
 // set type in an accent. These tests are the guard on that: the roles have
 // to keep clearing 4.5:1, and the call sites have to keep consuming them
 // rather than drifting back to the raw accent.
-const TEXT_ROLES = ["--yellow-text", "--peach-text", "--green-text"];
+const TEXT_ROLES = ["--yellow-text", "--peach-text", "--green-text", "--mauve-text"];
 const GROUNDS = ["--base", "--mantle", "--crust"];
 const FLOOR = 4.5;
 
