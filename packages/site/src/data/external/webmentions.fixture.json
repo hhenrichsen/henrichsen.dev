@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "refresh": "hand-written; not fetched",
+  "note": "Loads only where drafts do, so the draft-only testbed pages render a real section.",
+  "generated": "2026-08-29T00:00:00.000Z",
+  "targets": {
+    "/guide/garden-demo": [
+      {
+        "source": "https://example.social/@fixture/1",
+        "label": "EXAMPLE.SOCIAL/@FIXTURE",
+        "color": "mauve",
+        "date": "2026.08.02",
+        "kind": "VIA BRIDGY · MASTODON",
+        "text": "Invented mention, so the draft-only testbed renders a plate that came in over Bridgy."
+      },
+      {
+        "source": "https://example.dev/notes/garden",
+        "label": "EXAMPLE.DEV",
+        "color": "green",
+        "date": "2026.07.30",
+        "kind": "MENTION",
+        "text": "Invented mention, so the draft-only testbed renders a plate somebody's own site sent."
+      }
+    ]
+  }
+}

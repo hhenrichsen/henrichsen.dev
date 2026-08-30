@@ -3046,6 +3046,123 @@ a.garden-link:focus-visible {
   border-bottom: 1px solid color-mix(in srgb, var(--green-text) 40%, transparent);
 }
 
+/* ---- mentions (Mentions.astro) ----
+   What the rest of the web said about this page, from the committed
+   webmention data (src/data/external/, refreshed by `bun run garden-fetch`).
+   Foreign material, so each row takes the transclusion plate's scanlined
+   header band at footer scale rather than the backlink row's bare rule.
+   Absent entirely when nothing mentions the page. */
+.mentions {
+  margin-top: 2.5rem;
+}
+
+.mentions__heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+  font: 600 0.75rem/1 "Ellograph CF", monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--peach-text);
+  scroll-margin-top: 2rem;
+}
+
+.mentions__count {
+  font-weight: 400;
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  color: var(--subtext);
+}
+
+.mentions__rule {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgb(var(--peach-rgb) / 0.5), var(--surface));
+}
+
+.mentions__list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mentions__plate {
+  border: 1px solid var(--surface);
+  background: var(--mantle);
+}
+
+.mentions__head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--surface);
+  background-image: repeating-linear-gradient(
+    180deg,
+    var(--crt-line, rgb(0 0 0 / 0.26)) 0 1px,
+    transparent 1px 3px
+  );
+  font: 500 0.56rem/1 "Ellograph CF", monospace;
+  letter-spacing: 0.12em;
+}
+
+.mentions__tick {
+  flex: none;
+  width: 6px;
+  height: 8px;
+  background: var(--row-color, var(--subtext));
+  box-shadow: 0 0 6px var(--row-color, var(--subtext));
+}
+
+/* Takes the slack in the header row and truncates rather than wrapping, so a
+   long handle cannot push the via label onto a second line. */
+.mentions__source {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--row-color, var(--subtext));
+}
+.mentions__source:hover,
+.mentions__source:focus-visible {
+  color: var(--peach-text);
+}
+
+.mentions__sep {
+  color: var(--surface);
+}
+
+.mentions__date,
+.mentions__kind {
+  white-space: nowrap;
+  color: var(--subtext);
+}
+
+.mentions__rail {
+  flex: 1;
+}
+
+/* Somebody else's sentence, in the quoting register the backlink rows use.
+   The plate is the quotation, so it drops the standalone blockquote's glyph
+   and rail the way a transclusion body does. */
+.e-content .mentions__quote {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: none;
+  font-size: 0.85rem;
+  font-style: italic;
+  line-height: 1.65;
+  color: var(--subtext);
+}
+.e-content .mentions__quote::before {
+  content: none;
+}
+
 /* ---- hover cards ----
    A preview of what a garden link points at, built client-side from the
    build's manifest (src/garden/). The plate language at card scale: mantle

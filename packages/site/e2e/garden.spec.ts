@@ -14,6 +14,13 @@ import {
 
 const GARDEN_PATH = "/guide/garden-demo";
 
+// Bare external prose links on the demo post. The fetch stage's committed
+// cache describes both (src/data/external/link-metadata.fixture.json), and
+// the site's own transclusion also quotes the second one.
+const INDIEWEB_LINK = '.e-content a[href="https://indieweb.org/Webmention"]';
+const JVNS_LINK =
+  '.e-content p a[href^="https://jvns.ca/blog/2021/06/08/reasons"]';
+
 test.describe("wikilinks", () => {
   test("a resolved link carries the target's title and navigates to it", async ({ page }) => {
     await page.goto(DEMO_PATH);
@@ -168,6 +175,56 @@ test.describe("backlinks", () => {
   });
 });
 
+test.describe("mentions", () => {
+  test("each plate names its source, its date, and how the mention arrived", async ({ page }) => {
+    await page.goto(GARDEN_PATH);
+    const section = page.locator(".mentions");
+    await expect(section.locator("h2#from-around-the-web")).toContainText("From around the web");
+    await expect(section.locator(".mentions__count")).toHaveText("02");
+
+    const plates = section.locator(".mentions__plate");
+    await expect(plates).toHaveCount(2);
+    const bridgy = plates.first();
+    await expect(bridgy.locator(".mentions__source")).toHaveText("EXAMPLE.SOCIAL/@FIXTURE");
+    await expect(bridgy.locator(".mentions__source")).toHaveAttribute(
+      "href",
+      "https://example.social/@fixture/1",
+    );
+    await expect(bridgy.locator(".mentions__date")).toHaveText("2026.08.02");
+    await expect(bridgy.locator(".mentions__kind")).toHaveText("VIA BRIDGY · MASTODON");
+    await expect(bridgy.locator(".mentions__quote")).toContainText("came in over Bridgy");
+    await expect(plates.nth(1).locator(".mentions__kind")).toHaveText("MENTION");
+
+    // The dot takes the source's own colour, not the section header's.
+    const [tick, peach] = await Promise.all([
+      bridgy.locator(".mentions__tick").evaluate((el) => getComputedStyle(el).backgroundColor),
+      page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue("--peach").trim(),
+      ),
+    ]);
+    expect(tick).not.toBe("rgba(0, 0, 0, 0)");
+    expect(peach).not.toBe("");
+  });
+
+  test("another site's prose is that site's to index, not this one's", async ({ page }) => {
+    await page.goto(GARDEN_PATH);
+    await expect(page.locator(".mentions")).toHaveAttribute("data-pagefind-ignore", "");
+  });
+
+  test("the seam rail lists it like any other section", async ({ page }) => {
+    await page.goto(GARDEN_PATH);
+    await expect(
+      page.locator('.seam-rail__panel .seam-rail__link[href="#from-around-the-web"]'),
+    ).toHaveText("From around the web");
+  });
+
+  test("the section is absent entirely on a page nothing mentions", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    await expect(page.locator(".mentions")).toHaveCount(0);
+    await expect(page.locator("#from-around-the-web")).toHaveCount(0);
+  });
+});
+
 test("everything above is static HTML — no script needed, and none added", async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
@@ -182,6 +239,7 @@ test("everything above is static HTML — no script needed, and none added", asy
 
   await page.goto(GARDEN_PATH);
   await expect(page.locator(".backlinks__quote")).toBeVisible();
+  await expect(page.locator(".mentions__quote").first()).toBeVisible();
 
   await context.close();
 });
@@ -234,6 +292,53 @@ test.describe("hover cards", () => {
     await expect(preview.locator(".garden-card__meta")).toHaveText(/^H2 · \d+ [A-Z]/);
     // A section preview is the section, not the whole entry.
     await expect(preview.locator(".garden-card__title")).toHaveCount(0);
+  });
+
+  test("a bare external link previews what the fetch stage read there", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    await page.locator(INDIEWEB_LINK).hover();
+
+    const preview = page.locator(`${card}--external`);
+    await expect(preview).toBeVisible();
+    await expect(preview.locator(".garden-card__kicker")).toHaveText(/INDIEWEB\.ORG.*EXTERNAL/);
+    await expect(preview.locator(".garden-card__dot")).toBeVisible();
+    await expect(preview.locator(".garden-card__title")).toHaveText("Webmention");
+    await expect(preview.locator(".garden-card__excerpt")).toContainText("web standard");
+    await expect(preview.locator(".garden-card__meta")).toHaveText("RETRIEVED 2026.08.29");
+    // Another site's sentence takes the quotation rail.
+    const rail = await preview
+      .locator(".garden-card__excerpt")
+      .evaluate((el) => getComputedStyle(el).borderLeftWidth);
+    expect(rail).toBe("2px");
+  });
+
+  test("a quote this site chose outranks the destination's own blurb", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    await page.locator(JVNS_LINK).hover();
+
+    const preview = page.locator(`${card}--external`);
+    await expect(preview).toBeVisible();
+    await expect(preview.locator(".garden-card__excerpt")).toContainText("mental model");
+    await expect(preview.locator(".garden-card__title")).toHaveText(/productivity and velocity/);
+    await expect(preview.locator(".garden-card__meta")).toHaveText("RETRIEVED 2026.08.14");
+  });
+
+  test("an external link nothing was fetched for stays a plain link", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    await page.locator('.e-content a[href="https://example.test/black-hat-2026"]').hover();
+    await expect(page.locator(card)).toHaveCount(0);
+  });
+
+  test("chrome that already names its destination gets no card", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    // The plate header's own link: the content it points at is already on
+    // the page, right underneath it.
+    await page.locator(".transclude--external .transclude__open").hover();
+    await expect(page.locator(card)).toHaveCount(0);
+
+    // A footnote row is chrome too, so its links are not triggers either.
+    await page.locator('.footnotes a[href="https://example.test/rehype-typeset"]').hover();
+    await expect(page.locator(card)).toHaveCount(0);
   });
 
   test("no chunk reaches the page before a reader shows intent", async ({ page }) => {

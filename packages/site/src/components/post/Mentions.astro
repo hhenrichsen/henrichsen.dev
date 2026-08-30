@@ -1,0 +1,44 @@
+---
+import type { Mention } from "../../util/external/webmentions";
+
+interface Props {
+  mentions: Mention[];
+  /** Heading id, so the seam rail and the section agree on one anchor. */
+  id: string;
+  label: string;
+}
+
+const { mentions, id, label } = Astro.props;
+const count = String(mentions.length).padStart(2, "0");
+---
+
+{/* Every quote here is somebody else's writing, fetched and typeset by the
+    fetch stage — their site owns that prose and its search index. */}
+<section class="mentions" aria-labelledby={id} data-pagefind-ignore>
+  <h2 class="mentions__heading" id={id}>
+    <span class="mentions__name">{label}</span>
+    <span class="mentions__count">{count}</span>
+    <span class="mentions__rule" aria-hidden="true"></span>
+  </h2>
+  <ol class="mentions__list">
+    {
+      mentions.map((mention) => (
+        <li class="mentions__plate" style={`--row-color: var(--${mention.color})`}>
+          <div class="mentions__head">
+            <span class="mentions__tick" aria-hidden="true" />
+            <a class="mentions__source" href={mention.source} rel="nofollow ugc noopener">
+              {mention.label}
+            </a>
+            <span class="mentions__sep" aria-hidden="true">·</span>
+            <span class="mentions__date">{mention.date}</span>
+            <span class="mentions__rail" aria-hidden="true" />
+            <span class="mentions__kind">{mention.kind}</span>
+          </div>
+          <blockquote class="mentions__quote" cite={mention.source}>
+            {`“${mention.text}”`}
+          </blockquote>
+        </li>
+      ))
+    }
+  </ol>
+</section>

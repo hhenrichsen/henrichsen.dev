@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "refresh": "bun run garden-fetch mentions",
+  "generated": "2026-08-29T19:13:06.816Z",
+  "targets": {}
+}

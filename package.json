@@ -5,6 +5,7 @@
     "inst": "bun install",
     "build": "bun run --cwd packages/site build",
     "dev": "bun run --cwd packages/site dev",
+    "garden-fetch": "bun run --cwd packages/site garden-fetch",
     "test": "bun run --cwd packages/plugins test && bun run --cwd packages/code-shell test && bun run --cwd packages/fiddle test && bun run --cwd packages/fiddle test:vendor && bun run --cwd packages/site test",
     "test:e2e": "bun run --cwd packages/plugins test:e2e && bun run --cwd packages/site test:e2e"
   },

@@ -1,0 +1,2271 @@
+{
+  "version": 1,
+  "refresh": "bun run garden-fetch links",
+  "generated": "2026-08-29T19:13:06.831Z",
+  "entries": {
+    "http://localhost:8000": {
+      "fetchedAt": "2026-08-29T19:13:07.453Z",
+      "ok": false
+    },
+    "https://12factor.net": {
+      "fetchedAt": "2026-08-29T19:13:09.022Z",
+      "ok": true,
+      "domain": "12FACTOR.NET",
+      "title": "The Twelve-Factor App",
+      "description": "A methodology for building modern, scalable, maintainable software-as-a-service apps."
+    },
+    "https://12factor.net/config": {
+      "fetchedAt": "2026-08-29T19:13:07.768Z",
+      "ok": true,
+      "domain": "12FACTOR.NET",
+      "title": "The Twelve-Factor App",
+      "description": "A methodology for building modern, scalable, maintainable software-as-a-service apps."
+    },
+    "https://2022.stateofjs.com/en-US": {
+      "fetchedAt": "2026-08-29T19:13:18.266Z",
+      "ok": true,
+      "domain": "2022.STATEOFJS.COM",
+      "title": "State of JavaScript 2022",
+      "description": "The 2022 edition of the annual survey about the latest trends in the JavaScript ecosystem."
+    },
+    "https://alpinejs.dev": {
+      "fetchedAt": "2026-08-29T19:13:20.704Z",
+      "ok": true,
+      "domain": "ALPINEJS.DEV",
+      "title": "Alpine.js",
+      "description": "A rugged, minimal framework for composing behavior directly in your markup."
+    },
+    "https://anakin.ai/blog/swe-agent": {
+      "fetchedAt": "2026-08-29T19:13:36.290Z",
+      "ok": false
+    },
+    "https://angular.io": {
+      "fetchedAt": "2026-08-29T19:13:19.326Z",
+      "ok": true,
+      "domain": "ANGULAR.IO",
+      "title": "Home • Angular",
+      "description": "The web development framework for building modern apps."
+    },
+    "https://angular.io/guide/signals": {
+      "fetchedAt": "2026-08-29T19:13:21.675Z",
+      "ok": true,
+      "domain": "ANGULAR.IO",
+      "title": "Angular",
+      "description": "Angular is a platform for building mobile and desktop web applications. Join the community of millions of developers who build compelling user interfaces with Angular."
+    },
+    "https://angular.io/guide/universal": {
+      "fetchedAt": "2026-08-29T19:13:20.520Z",
+      "ok": true,
+      "domain": "ANGULAR.IO",
+      "title": "Angular",
+      "description": "Angular is a platform for building mobile and desktop web applications. Join the community of millions of developers who build compelling user interfaces with Angular."
+    },
+    "https://apnews.com/article/openai-chatgpt-data-privacy-italy-a6ff88b53ae611ca4dee917e872ac278": {
+      "fetchedAt": "2026-08-29T19:13:30.043Z",
+      "ok": true,
+      "domain": "APNEWS.COM",
+      "title": "ChatGPT violated European privacy laws, Italy tells chatbot maker OpenAI",
+      "description": "Italian regulators say they informed OpenAI that its ChatGPT artificial intelligence chatbot has violated European Union’s stringent data privacy rules.",
+      "siteName": "AP News"
+    },
+    "https://arstechnica.com/gadgets/2024/04/amazon-ends-ai-powered-store-checkout-which-needed-1000-video-reviewers": {
+      "fetchedAt": "2026-08-29T19:13:36.307Z",
+      "ok": true,
+      "domain": "ARSTECHNICA.COM",
+      "title": "Amazon Fresh kills “Just Walk Out” shopping tech — it never really worked",
+      "description": "AI” checkout was actually powered by 1,000 human video reviewers in India.",
+      "siteName": "Ars Technica"
+    },
+    "https://arstechnica.com/security/2024/04/what-we-know-about-the-xz-utils-backdoor-that-almost-infected-the-world": {
+      "fetchedAt": "2026-08-29T19:13:38.609Z",
+      "ok": true,
+      "domain": "ARSTECHNICA.COM",
+      "title": "What we know about the xz Utils backdoor that almost infected the world",
+      "description": "Malicious updates made to a ubiquitous tool were a few weeks away from going mainstream.",
+      "siteName": "Ars Technica"
+    },
+    "https://attack.mitre.org": {
+      "fetchedAt": "2026-08-29T19:13:38.111Z",
+      "ok": true,
+      "domain": "ATTACK.MITRE.ORG",
+      "title": "MITRE ATT&CK&reg;"
+    },
+    "https://auth0.com": {
+      "fetchedAt": "2026-08-29T19:13:14.061Z",
+      "ok": true,
+      "domain": "AUTH0.COM",
+      "title": "Secure AI Agent & User Authentication | Auth0",
+      "description": "Secure users, AI agents, and more with Auth0, an easy-to-implement, scalable, and adaptable authentication and authorization platform.",
+      "siteName": "Auth0"
+    },
+    "https://authjs.dev/reference/adapter/prisma": {
+      "fetchedAt": "2026-08-29T19:13:07.659Z",
+      "ok": true,
+      "domain": "AUTHJS.DEV",
+      "title": "Auth.js | Prisma",
+      "description": "Authentication for the Web"
+    },
+    "https://aws.amazon.com/cdk": {
+      "fetchedAt": "2026-08-29T19:13:22.950Z",
+      "ok": true,
+      "domain": "AWS.AMAZON.COM",
+      "title": "Cloud Development Framework - AWS Cloud Development Kit - AWS",
+      "description": "AWS Cloud Development Kit (CDK) is an open-source software development framework used to model and provision your cloud application resources with familiar programming languages.",
+      "siteName": "Amazon Web Services, Inc."
+    },
+    "https://aws.amazon.com/ebs": {
+      "fetchedAt": "2026-08-29T19:13:15.328Z",
+      "ok": true,
+      "domain": "AWS.AMAZON.COM",
+      "title": "Cloud Block Storage - Amazon EBS - AWS",
+      "description": "Amazon Elastic Block Store (EBS) is an easy to use, high-performance cloud Storage Area Network (SAN).",
+      "siteName": "Amazon Web Services, Inc."
+    },
+    "https://aws.amazon.com/ec2": {
+      "fetchedAt": "2026-08-29T19:13:14.269Z",
+      "ok": true,
+      "domain": "AWS.AMAZON.COM",
+      "title": "Amazon EC2 - Cloud Compute Capacity - AWS",
+      "description": "Amazon EC2 provides secure, resizable compute in the cloud, offering the broadest choice of processor, storage, networking, OS, and purchase model.",
+      "siteName": "Amazon Web Services, Inc."
+    },
+    "https://aws.amazon.com/ecr": {
+      "fetchedAt": "2026-08-29T19:13:20.795Z",
+      "ok": true,
+      "domain": "AWS.AMAZON.COM",
+      "title": "Container Registry - Amazon Elastic Container Registry (Amazon ECR) - AWS",
+      "description": "Amazon Elastic Container Registry (ECR) is a fully managed Docker container registry that makes it easy to store, share, and deploy container images.",
+      "siteName": "Amazon Web Services, Inc."
+    },
+    "https://aws.amazon.com/ecs": {
+      "fetchedAt": "2026-08-29T19:13:19.689Z",
+      "ok": true,
+      "domain": "AWS.AMAZON.COM",
+      "title": "Amazon ECS",
+      "description": "Amazon Elastic Container Service (Amazon ECS) provides a fully managed container service solution that’s easy to use, scalable, secure, and reliable.",
+      "siteName": "Amazon Web Services, Inc."
+    },
+    "https://aws.amazon.com/elasticbeanstalk": {
+      "fetchedAt": "2026-08-29T19:13:17.513Z",
+      "ok": true,
+      "domain": "AWS.AMAZON.COM",
+      "title": "Web App Deployment - AWS Elastic Beanstalk - AWS",
+      "description": "AWS Elastic Beanstalk helps you deploy and manage web applications with capacity provisioning, app health monitoring, and more.",
+      "siteName": "Amazon Web Services, Inc."
+    },
+    "https://aws.amazon.com/fargate": {
+      "fetchedAt": "2026-08-29T19:13:18.629Z",
+      "ok": true,
+      "domain": "AWS.AMAZON.COM",
+      "title": "Serverless Compute - AWS Fargate - AWS",
+      "description": "AWS Fargate is a serverless compute engine for containers that works with both Amazon Elastic Container Service (ECS) and Amazon Elastic Kubernetes (EKS).",
+      "siteName": "Amazon Web Services, Inc."
+    },
+    "https://aws.amazon.com/iam": {
+      "fetchedAt": "2026-08-29T19:13:13.179Z",
+      "ok": true,
+      "domain": "AWS.AMAZON.COM",
+      "title": "Access Management- AWS Identity and Access Management (IAM) - AWS",
+      "description": "Access management for AWS services and resources. Manage fine-grained permissions and analyze access to refine permissions.",
+      "siteName": "Amazon Web Services, Inc."
+    },
+    "https://aws.amazon.com/lambda": {
+      "fetchedAt": "2026-08-29T19:13:16.401Z",
+      "ok": true,
+      "domain": "AWS.AMAZON.COM",
+      "title": "Serverless Function, FaaS Serverless - AWS Lambda - AWS",
+      "description": "AWS Lambda is a serverless compute service for running code without having to provision or manage servers. You pay only for the compute time you consume.",
+      "siteName": "Amazon Web Services, Inc."
+    },
+    "https://aws.amazon.com/nosql": {
+      "fetchedAt": "2026-08-29T19:13:12.108Z",
+      "ok": true,
+      "domain": "AWS.AMAZON.COM",
+      "title": "What is NoSQL?",
+      "description": "Learn what NoSQL databases are what advantages nonrelational databases can have for your use case.",
+      "siteName": "Amazon Web Services, Inc."
+    },
+    "https://aws.amazon.com/s3": {
+      "fetchedAt": "2026-08-29T19:13:21.881Z",
+      "ok": true,
+      "domain": "AWS.AMAZON.COM",
+      "title": "Amazon S3 - Cloud Object Storage - AWS",
+      "description": "Amazon S3 is cloud object storage with industry-leading scalability, data availability, security, and performance. S3 is ideal for data lakes, mobile applications, backup and restore, archival, IoT devices, ML, AI, and analytics.",
+      "siteName": "Amazon Web Services, Inc."
+    },
+    "https://aws.amazon.com/what-is/database-sharding": {
+      "fetchedAt": "2026-08-29T19:13:24.026Z",
+      "ok": true,
+      "domain": "AWS.AMAZON.COM",
+      "title": "What is Sharding? - Database Sharding Explained - AWS",
+      "description": "What is Database Sharding, how and why businesses use Database Sharding, and how to use Database Sharding with AWS.",
+      "siteName": "Amazon Web Services, Inc."
+    },
+    "https://babeljs.io": {
+      "fetchedAt": "2026-08-29T19:13:22.825Z",
+      "ok": true,
+      "domain": "BABELJS.IO",
+      "title": "Babel"
+    },
+    "https://blog.bytebytego.com/p/ep70-cloud-services-cheat-sheet": {
+      "fetchedAt": "2026-08-29T19:13:25.622Z",
+      "ok": true,
+      "domain": "BLOG.BYTEBYTEGO.COM",
+      "title": "EP70: Cloud services cheat sheet",
+      "description": "This week’s system design refresher: Top 7 ways to 10x your API performance (Youtube video) Cloud services cheat sheet Subjects that should be mandatory in schools What is FedNow? 5 inter-process communications Sponsor US Generate SDKs and…"
+    },
+    "https://blog.cleancoder.com/uncle-bob/2011/09/30/Screaming-Architecture.html": {
+      "fetchedAt": "2026-08-29T19:13:44.282Z",
+      "ok": true,
+      "domain": "BLOG.CLEANCODER.COM",
+      "title": "Clean Coder Blog"
+    },
+    "https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html": {
+      "fetchedAt": "2026-08-29T19:13:43.143Z",
+      "ok": true,
+      "domain": "BLOG.CLEANCODER.COM",
+      "title": "Clean Coder Blog"
+    },
+    "https://blog.cloudflare.com/inside-the-log4j2-vulnerability-cve-2021-44228": {
+      "fetchedAt": "2026-08-29T19:13:38.610Z",
+      "ok": true,
+      "domain": "BLOG.CLOUDFLARE.COM",
+      "title": "Inside the Log4j2 vulnerability (CVE-2021-44228)",
+      "description": "In this post we explain the history of this vulnerability, how it was introduced, how Cloudflare is protecting our clients. We will update later with actual attempted exploitation we are seeing blocked by our firewall service.",
+      "siteName": "Cloudflare Blog"
+    },
+    "https://blog.cloudflare.com/quantifying-the-impact-of-cloudbleed": {
+      "fetchedAt": "2026-08-29T19:13:40.260Z",
+      "ok": true,
+      "domain": "BLOG.CLOUDFLARE.COM",
+      "title": "Quantifying the Impact of “Cloudbleed”",
+      "description": "Last Thursday we released details on a bug in Cloudflare’s parser impacting our customers. It was an extremely serious bug that caused data flowing through Cloudflare’s network to be leaked onto the Internet.",
+      "siteName": "Cloudflare Blog"
+    },
+    "https://blog.designary.com/archive": {
+      "fetchedAt": "2026-08-29T19:13:35.669Z",
+      "ok": true,
+      "domain": "BLOG.DESIGNARY.COM",
+      "title": "Archive - Designary",
+      "description": "Full archive of all the posts from Designary."
+    },
+    "https://blog.designary.com/archive?sort=top": {
+      "fetchedAt": "2026-08-29T19:13:33.264Z",
+      "ok": true,
+      "domain": "BLOG.DESIGNARY.COM",
+      "title": "Archive - Designary",
+      "description": "Full archive of all the posts from Designary."
+    },
+    "https://blog.designary.com/p/spacing-systems-and-scales-ui-design": {
+      "fetchedAt": "2026-08-29T19:13:34.354Z",
+      "ok": true,
+      "domain": "BLOG.DESIGNARY.COM",
+      "title": "Basics: Spacing systems & scales in UI design",
+      "description": "Use the baseline grid and the Gestalt principle of proximity to define a consistent & effective spacing system"
+    },
+    "https://blog.logrocket.com/methods-for-microservice-communication": {
+      "fetchedAt": "2026-08-29T19:13:10.981Z",
+      "ok": true,
+      "domain": "BLOG.LOGROCKET.COM",
+      "title": "3 methods for microservice communication - LogRocket Blog",
+      "description": "Communication between microservices can wreak havoc on your application if you don’t evaluate your options and pick the best one ahead of time.",
+      "siteName": "LogRocket Blog"
+    },
+    "https://blog.logrocket.com/node-js-orms-why-shouldnt-use": {
+      "fetchedAt": "2026-08-29T19:13:09.496Z",
+      "ok": true,
+      "domain": "BLOG.LOGROCKET.COM",
+      "title": "Node.js ORMs: Why you shouldn’t use them - LogRocket Blog",
+      "description": "ORM is a powerful tool, but it adds a layer of complexity that can cause some hiccups. Here’s why you may want to avoid ORM in your next project.",
+      "siteName": "LogRocket Blog"
+    },
+    "https://blog.testdouble.com/posts/2021-03-19-react-context-for-dependency-injection-not-state": {
+      "fetchedAt": "2026-08-29T19:13:18.137Z",
+      "ok": true,
+      "domain": "BLOG.TESTDOUBLE.COM",
+      "title": "Using React Context for dependency injection, not state management",
+      "description": "Learn how to use React Context for dependency injection instead of state management, with insights from Redux maintainer Mark Erikson."
+    },
+    "https://bootcamp.uxdesign.cc/responsive-across-all-devices-an-incredible-guide-to-responsive-ui-ux-design-7d710eddc9c8": {
+      "fetchedAt": "2026-08-29T19:13:34.139Z",
+      "ok": true,
+      "domain": "BOOTCAMP.UXDESIGN.CC",
+      "title": "Responsive Across All Devices: An Incredible Guide to Responsive UI/UX Design",
+      "description": "In today’s digital landscape, responsive UI/UX design is essential. With the wide variety of devices that users use to access websites and…",
+      "siteName": "Medium"
+    },
+    "https://bulma.io": {
+      "fetchedAt": "2026-08-29T19:13:22.817Z",
+      "ok": true,
+      "domain": "BULMA.IO",
+      "title": "Bulma: Free, open source, and modern CSS framework based on Flexbox",
+      "description": "Bulma is a free, open source CSS framework based on Flexbox and built with Sass. It’s 100% responsive, fully modular, and available for free."
+    },
+    "https://bun.sh/blog/bun-v1.1": {
+      "fetchedAt": "2026-08-29T19:13:36.009Z",
+      "ok": true,
+      "domain": "BUN.SH",
+      "title": "Bun 1.1",
+      "description": "Bun now supports Windows!",
+      "siteName": "Bun"
+    },
+    "https://calendly.com/hhenrichsen": {
+      "fetchedAt": "2026-08-29T19:13:08.574Z",
+      "ok": true,
+      "domain": "CALENDLY.COM",
+      "title": "Hunter Henrichsen",
+      "description": "Welcome to my scheduling page. Please follow the instructions to add an event to my calendar.",
+      "siteName": "Calendly"
+    },
+    "https://catjam.fi/articles/next-supabase-what-do-differently": {
+      "fetchedAt": "2026-08-29T19:13:44.395Z",
+      "ok": true,
+      "domain": "CATJAM.FI",
+      "title": "Next.js + Supabase app in production: what would I do differently",
+      "description": "My learnings for building a Next.js and Supabase app and keeping it running in production"
+    },
+    "https://catjam.fi/articles/next-supabase-what-do-differently?utm_source=hhenrichsen-lecture-notes": {
+      "fetchedAt": "2026-08-29T19:13:43.315Z",
+      "ok": true,
+      "domain": "CATJAM.FI",
+      "title": "Next.js + Supabase app in production: what would I do differently",
+      "description": "My learnings for building a Next.js and Supabase app and keeping it running in production"
+    },
+    "https://chat.motioncanvas.io": {
+      "fetchedAt": "2026-08-29T19:13:07.499Z",
+      "ok": false
+    },
+    "https://claudiajs.com": {
+      "fetchedAt": "2026-08-29T19:13:26.095Z",
+      "ok": false
+    },
+    "https://clerk.com": {
+      "fetchedAt": "2026-08-29T19:13:13.892Z",
+      "ok": true,
+      "domain": "CLERK.COM",
+      "title": "Clerk | Authentication and User Management",
+      "description": "The easiest way to add authentication and user management to your application. Purpose-built for React, Next.js, Remix, and “The Modern Web”.",
+      "siteName": "Clerk"
+    },
+    "https://codepen.io/hhenrichsen/pen/XWONLEy": {
+      "fetchedAt": "2026-08-29T19:13:22.959Z",
+      "ok": true,
+      "domain": "CODEPEN.IO",
+      "title": "UI Crash Course",
+      "description": "…"
+    },
+    "https://collectui.com": {
+      "fetchedAt": "2026-08-29T19:13:23.003Z",
+      "ok": true,
+      "domain": "COLLECTUI.COM",
+      "title": "CollectUI - Daily Design Inspiration",
+      "description": "Discover amazing UI designs, portfolios, and inspiration curated by design magicians",
+      "siteName": "CollectUI"
+    },
+    "https://collectui.com/designs": {
+      "fetchedAt": "2026-08-29T19:13:24.121Z",
+      "ok": true,
+      "domain": "COLLECTUI.COM",
+      "title": "All Designs - Collect UI",
+      "description": "Explore every product design reference curated by Collect UI across apps, dashboards, and more."
+    },
+    "https://coolify.io": {
+      "fetchedAt": "2026-08-29T19:13:47.049Z",
+      "ok": true,
+      "domain": "COOLIFY.IO",
+      "title": "Coolify",
+      "description": "Self-hosting platform with superpowers. Deploy apps, databases & 280+ services to your server. Open-source alternative to Heroku.",
+      "siteName": "Coolify"
+    },
+    "https://create.t3.gg": {
+      "fetchedAt": "2026-08-29T19:13:07.801Z",
+      "ok": true,
+      "domain": "CREATE.T3.GG",
+      "title": "Create T3 App",
+      "description": "The best way to start a full-stack, typesafe Next.js app.",
+      "siteName": "Create T3 App"
+    },
+    "https://css-tricks.com": {
+      "fetchedAt": "2026-08-29T19:13:35.666Z",
+      "ok": true,
+      "domain": "CSS-TRICKS.COM",
+      "title": "CSS-Tricks - Learning for front-end designers and developers",
+      "description": "CSS-Tricks is where folks around the world come to learn about front-end code and everything related to it, including HTML, CSS, and yes, CSS.",
+      "siteName": "CSS-Tricks"
+    },
+    "https://css-tricks.com/a-complete-guide-to-dark-mode-on-the-web": {
+      "fetchedAt": "2026-08-29T19:13:34.420Z",
+      "ok": true,
+      "domain": "CSS-TRICKS.COM",
+      "title": "Dark Mode in CSS Guide | CSS-Tricks",
+      "description": "“Dark mode” is defined as a color scheme that uses light-colored text and other UI elements on a dark-colored background. Dark mode, dark theme, black mode, night mode… they all refer to and mean the same thing: a mostly-dark interface…",
+      "siteName": "CSS-Tricks"
+    },
+    "https://css-tricks.com/snippets/css/a-guide-to-flexbox": {
+      "fetchedAt": "2026-08-29T19:13:32.923Z",
+      "ok": true,
+      "domain": "CSS-TRICKS.COM",
+      "title": "A Complete Guide to CSS Flexbox | CSS-Tricks",
+      "description": "Our comprehensive guide to CSS flexbox layout. This complete guide explains everything about flexbox, focusing on all the different possible properties for the parent element (the flex container) and the child elements (the flex items). It…",
+      "siteName": "CSS-Tricks"
+    },
+    "https://daisyui.com": {
+      "fetchedAt": "2026-08-29T19:13:21.130Z",
+      "ok": true,
+      "domain": "DAISYUI.COM",
+      "title": "daisyUI - Tailwind CSS Component Library",
+      "description": "Tailwind CSS component library by daisyUI. Build faster with semantic components, built-in themes, and reusable UI blocks."
+    },
+    "https://david-gilbertson.medium.com/im-harvesting-credit-card-numbers-and-passwords-from-your-site-here-s-how-9a8cb347c5b5": {
+      "fetchedAt": "2026-08-29T19:13:37.098Z",
+      "ok": true,
+      "domain": "DAVID-GILBERTSON.MEDIUM.COM",
+      "title": "I’m harvesting credit card numbers and passwords from your site. Here’s how.",
+      "description": "The following is a true story. Or maybe it’s just based on a true story. Perhaps it’s not true at all.",
+      "siteName": "Medium"
+    },
+    "https://deepmind.google/discover/blog/alphadev-discovers-faster-sorting-algorithms": {
+      "fetchedAt": "2026-08-29T19:13:29.510Z",
+      "ok": true,
+      "domain": "DEEPMIND.GOOGLE",
+      "title": "AlphaDev discovers faster sorting algorithms",
+      "description": "In our paper published today in Nature, we introduce AlphaDev, an artificial intelligence (AI) system that uses reinforcement learning to discover enhanced computer science algorithms – surpassing those honed by scientists and engineers…",
+      "siteName": "Google DeepMind"
+    },
+    "https://designary.com/tip/spacing-systems-and-scales-ui-design": {
+      "fetchedAt": "2026-08-29T19:13:23.152Z",
+      "ok": false
+    },
+    "https://dev.to": {
+      "fetchedAt": "2026-08-29T19:13:10.466Z",
+      "ok": true,
+      "domain": "DEV.TO",
+      "title": "DEV Community",
+      "description": "A space to discuss and keep up software development and manage your software career",
+      "siteName": "DEV Community"
+    },
+    "https://dev.to/harshhhdev/why-orms-arent-always-a-great-idea-41kg": {
+      "fetchedAt": "2026-08-29T19:13:09.422Z",
+      "ok": false
+    },
+    "https://dev.to/mblayman/a-failed-saas-postmortem-2ek5": {
+      "fetchedAt": "2026-08-29T19:13:11.493Z",
+      "ok": true,
+      "domain": "DEV.TO",
+      "title": "A Failed SaaS Postmortem",
+      "description": "My Software as a Service failed. After three years of running College Conductor, I’m shutting it down…",
+      "siteName": "DEV Community"
+    },
+    "https://developer.mozilla.org/en-US": {
+      "fetchedAt": "2026-08-29T19:13:41.629Z",
+      "ok": true,
+      "domain": "DEVELOPER.MOZILLA.ORG",
+      "title": "MDN Web Docs",
+      "description": "The MDN Web Docs site provides information about Open Web technologies including HTML, CSS, and APIs for both Web sites and progressive web apps.",
+      "siteName": "MDN Web Docs"
+    },
+    "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Accept-Encoding": {
+      "fetchedAt": "2026-08-29T19:13:47.268Z",
+      "ok": true,
+      "domain": "DEVELOPER.MOZILLA.ORG",
+      "title": "Accept-Encoding header - HTTP | MDN",
+      "description": "The HTTP Accept-Encoding request and response header indicates the content encoding (usually a compression algorithm) that the sender can understand. In requests, the server uses content negotiation to select one of the encoding proposals…",
+      "siteName": "MDN Web Docs"
+    },
+    "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control": {
+      "fetchedAt": "2026-08-29T19:13:42.738Z",
+      "ok": true,
+      "domain": "DEVELOPER.MOZILLA.ORG",
+      "title": "Cache-Control header - HTTP | MDN",
+      "description": "The HTTP Cache-Control header holds directives (instructions) in both requests and responses that control caching in browsers and shared caches (e.g., Proxies, CDNs).",
+      "siteName": "MDN Web Docs"
+    },
+    "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/ETag": {
+      "fetchedAt": "2026-08-29T19:13:43.857Z",
+      "ok": true,
+      "domain": "DEVELOPER.MOZILLA.ORG",
+      "title": "ETag header - HTTP | MDN",
+      "description": "The HTTP ETag (entity tag) response header is an identifier for a specific version of a resource. It lets caches be more efficient and save bandwidth, as a web server does not need to resend a full response if the content has not changed…",
+      "siteName": "MDN Web Docs"
+    },
+    "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-None-Match": {
+      "fetchedAt": "2026-08-29T19:13:44.971Z",
+      "ok": true,
+      "domain": "DEVELOPER.MOZILLA.ORG",
+      "title": "If-None-Match header - HTTP | MDN",
+      "description": "The HTTP If-None-Match request header makes a request conditional. The server returns the requested resource in GET and HEAD methods with a 200 status, only if it doesn’t have an ETag matching the ones in the If-None-Match header. For…",
+      "siteName": "MDN Web Docs"
+    },
+    "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Server-Timing": {
+      "fetchedAt": "2026-08-29T19:13:46.160Z",
+      "ok": true,
+      "domain": "DEVELOPER.MOZILLA.ORG",
+      "title": "Server-Timing header - HTTP | MDN",
+      "description": "The HTTP Server-Timing response header communicates one or more performance metrics about the request-response cycle to the user agent. It is used to surface backend server timing metrics (for example, database read/write, CPU time, file…",
+      "siteName": "MDN Web Docs"
+    },
+    "https://discord.com/blog/android-react-native-framework-update": {
+      "fetchedAt": "2026-08-29T19:13:24.745Z",
+      "ok": true,
+      "domain": "DISCORD.COM",
+      "title": "An Exciting Update to Discord for Android",
+      "description": "Starting today, Discord for Android is getting a major overhaul that brings significant improvements in the quality of the mobile experience."
+    },
+    "https://discord.com/blog/why-discord-is-sticking-with-react-native": {
+      "fetchedAt": "2026-08-29T19:13:23.519Z",
+      "ok": true,
+      "domain": "DISCORD.COM",
+      "title": "Why Discord is Sticking with React Native"
+    },
+    "https://discord.gg/2xhAGpP9Fc": {
+      "fetchedAt": "2026-08-29T19:13:07.629Z",
+      "ok": true,
+      "domain": "DISCORD.GG",
+      "title": "Discord - Group Chat That’s All Fun & Games",
+      "description": "Discord is great for playing games and chilling with friends, or even building a worldwide community. Customize your own space to talk, play, and hang out.",
+      "siteName": "Discord"
+    },
+    "https://discord.gg/hHxXWy7FRQ": {
+      "fetchedAt": "2026-08-29T19:13:08.908Z",
+      "ok": true,
+      "domain": "DISCORD.GG",
+      "title": "Discord - Group Chat That’s All Fun & Games",
+      "description": "Discord is great for playing games and chilling with friends, or even building a worldwide community. Customize your own space to talk, play, and hang out.",
+      "siteName": "Discord"
+    },
+    "https://doc.rust-lang.org/stable/clippy/index.html": {
+      "fetchedAt": "2026-08-29T19:13:44.568Z",
+      "ok": true,
+      "domain": "DOC.RUST-LANG.ORG",
+      "title": "Introduction - Clippy Documentation"
+    },
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-gpu.html": {
+      "fetchedAt": "2026-08-29T19:13:26.691Z",
+      "ok": true,
+      "domain": "DOCS.AWS.AMAZON.COM",
+      "title": "Amazon ECS task definitions for GPU workloads - Amazon Elastic Container Service",
+      "description": "Amazon ECS supports workloads that use GPUs, when you create clusters with container instances that support GPUs. Amazon EC2 GPU-based container instances using the p2, p3, p4d, p5, g3, g4, and g5, g6, g6e, and g6f instance types provide…"
+    },
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Storage.html": {
+      "fetchedAt": "2026-08-29T19:13:27.933Z",
+      "ok": true,
+      "domain": "DOCS.AWS.AMAZON.COM",
+      "title": "Storage options for your Amazon EC2 instances - Amazon Elastic Compute Cloud",
+      "description": "Learn about the data storage options available for use with Amazon EC2 instances."
+    },
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_users_create.html": {
+      "fetchedAt": "2026-08-29T19:13:25.465Z",
+      "ok": true,
+      "domain": "DOCS.AWS.AMAZON.COM",
+      "title": "Create an IAM user in your AWS account - AWS Identity and Access Management",
+      "description": "Basic overview of the process used to create an IAM user and credentials in AWS Identity and Access Management."
+    },
+    "https://docs.expo.dev/guides/environment-variables": {
+      "fetchedAt": "2026-08-29T19:13:25.186Z",
+      "ok": true,
+      "domain": "DOCS.EXPO.DEV",
+      "title": "Environment variables in Expo",
+      "description": "Learn how to use environment variables in an Expo project.",
+      "siteName": "Expo Documentation"
+    },
+    "https://docs.github.com/en/actions/deployment/deploying-to-your-cloud-provider/deploying-to-amazon-elastic-container-service": {
+      "fetchedAt": "2026-08-29T19:13:26.789Z",
+      "ok": true,
+      "domain": "DOCS.GITHUB.COM",
+      "title": "Deploying to Amazon Elastic Container Service - GitHub Docs",
+      "description": "Learn how to deploy a project to Amazon Elastic Container Service (ECS) as part of a continuous deployment (CD) workflow.",
+      "siteName": "GitHub Docs"
+    },
+    "https://docs.google.com/forms/d/e/1FAIpQLSctUSWW-HPG36MuwysCZWIrE25KfuMXqRN4exYZi5vqGOEGAg/viewform?usp=sf_link": {
+      "fetchedAt": "2026-08-29T19:13:29.643Z",
+      "ok": true,
+      "domain": "DOCS.GOOGLE.COM",
+      "title": "Sandbox 04 - Questions for Tanner Linsley",
+      "description": "You can find him on: Twitter: https://x.com/tannerlinsley GitHub: https://github.com/tannerlinsley His website: https://tannerlinsley.com/",
+      "siteName": "Google Docs"
+    },
+    "https://docs.google.com/forms/d/e/1FAIpQLSd4c3JqKFSybays7xUNk3EeiUaDak7XvRqRyosng0ATCZf2bQ/viewform?usp=sf_link": {
+      "fetchedAt": "2026-08-29T19:13:28.281Z",
+      "ok": true,
+      "domain": "DOCS.GOOGLE.COM",
+      "title": "Sandbox Engineering 2024 Q&A Form",
+      "siteName": "Google Docs"
+    },
+    "https://docs.google.com/forms/d/e/1FAIpQLSdcu-u0LD5kB9rhOcA7E1ZCw6w05RlejzrFrRALEz7krkLjVQ/viewform?usp=sf_link": {
+      "fetchedAt": "2026-08-29T19:13:26.902Z",
+      "ok": true,
+      "domain": "DOCS.GOOGLE.COM",
+      "title": "Sandbox Engineering Feedback Form",
+      "siteName": "Google Docs"
+    },
+    "https://docs.google.com/presentation/d/1ivHA3nHSwD4pjBPeDdqNAfYRbRSVcug668aRqhadLYg/edit?usp=sharing": {
+      "fetchedAt": "2026-08-29T19:13:25.572Z",
+      "ok": true,
+      "domain": "DOCS.GOOGLE.COM",
+      "title": "Introduction to Docker",
+      "description": "Introduction to Docker Hunter Henrichsen 1",
+      "siteName": "Google Docs"
+    },
+    "https://docs.stripe.com/stripe-cli": {
+      "fetchedAt": "2026-08-29T19:13:43.094Z",
+      "ok": true,
+      "domain": "DOCS.STRIPE.COM",
+      "title": "Stripe CLI",
+      "description": "Install the Stripe CLI to build, test, and manage your Stripe integration from the command line."
+    },
+    "https://dokku.com": {
+      "fetchedAt": "2026-08-29T19:13:46.633Z",
+      "ok": true,
+      "domain": "DOKKU.COM",
+      "title": "Dokku - The smallest PaaS implementation you’ve ever seen"
+    },
+    "https://echobind.com/post/playwright-with-next-auth": {
+      "fetchedAt": "2026-08-29T19:13:17.068Z",
+      "ok": true,
+      "domain": "ECHOBIND.COM",
+      "title": "Playwright with Next-Auth and PrismaOverview",
+      "description": "Let’s go over how to quickly configure Playwright with Next-Auth in a Next.js application.",
+      "siteName": "Echobind"
+    },
+    "https://en.wikipedia.org/wiki/Monad_(functional_programming": {
+      "fetchedAt": "2026-08-29T19:13:34.498Z",
+      "ok": false
+    },
+    "https://en.wikipedia.org/wiki/Monad_(functional_programming)": {
+      "fetchedAt": "2026-08-29T19:13:35.757Z",
+      "ok": true,
+      "domain": "EN.WIKIPEDIA.ORG",
+      "title": "Monad (functional programming) - Wikipedia"
+    },
+    "https://engineersneedart.com/blog/movefast/movefast.html": {
+      "fetchedAt": "2026-08-29T19:13:42.209Z",
+      "ok": true,
+      "domain": "ENGINEERSNEEDART.COM",
+      "title": "Move Fast and Abandon Things"
+    },
+    "https://enterprisecraftsmanship.com/posts/do-you-need-an-orm": {
+      "fetchedAt": "2026-08-29T19:13:09.367Z",
+      "ok": true,
+      "domain": "ENTERPRISECRAFTSMANSHIP.COM",
+      "title": "Do you need an ORM?",
+      "description": "Do you need an ORM for your project given you use a relational database? And not just some lightweight like Dapper but a big one: NHibernate, Entity Framework, Hibernate? I’d like to address this question with this post.",
+      "siteName": "Enterprise Craftsmanship"
+    },
+    "https://env.fail/posts/firewreck-1": {
+      "fetchedAt": "2026-08-29T19:13:35.182Z",
+      "ok": true,
+      "domain": "ENV.FAIL",
+      "title": "900 Sites, 125 million accounts, 1 vulnerability - env.fail",
+      "description": "900 Sites, 125 million accounts, 1 vulnerability"
+    },
+    "https://eslint.org": {
+      "fetchedAt": "2026-08-29T19:13:43.701Z",
+      "ok": true,
+      "domain": "ESLINT.ORG",
+      "title": "Find and fix problems in your JavaScript code - ESLint - Pluggable JavaScript Linter",
+      "description": "A pluggable and configurable linter tool for identifying and reporting on patterns in JavaScript. Maintain your code quality with ease."
+    },
+    "https://expo.dev": {
+      "fetchedAt": "2026-08-29T19:13:24.291Z",
+      "ok": true,
+      "domain": "EXPO.DEV",
+      "title": "Expo — Build native apps with React",
+      "description": "Expo is the fastest way to build native apps for iOS, Android, and the web with React.",
+      "siteName": "Expo"
+    },
+    "https://expressive-code.com": {
+      "fetchedAt": "2026-08-29T19:13:07.450Z",
+      "ok": true,
+      "domain": "EXPRESSIVE-CODE.COM",
+      "title": "Expressive Code",
+      "description": "Present your source code on the web, making it easy to understand and visually stunning. All&nbsp;batteries included!",
+      "siteName": "Expressive Code"
+    },
+    "https://fernandovillalba.substack.com/p/its-not-microservice-or-monolith": {
+      "fetchedAt": "2026-08-29T19:13:32.109Z",
+      "ok": true,
+      "domain": "FERNANDOVILLALBA.SUBSTACK.COM",
+      "title": "It’s not microservice or monolith; it’s cognitive load you need to understand first",
+      "description": "How understanding cognitive load and team capacity can help you decide on an architectural style"
+    },
+    "https://flutter.dev": {
+      "fetchedAt": "2026-08-29T19:13:24.247Z",
+      "ok": true,
+      "domain": "FLUTTER.DEV",
+      "title": "Flutter - Build apps for any screen",
+      "description": "Flutter transforms the entire app development process. Build, test, and deploy beautiful mobile, web, desktop, and embedded apps from a single codebase."
+    },
+    "https://flutterfoundation.dev": {
+      "fetchedAt": "2026-08-29T19:13:42.713Z",
+      "ok": false
+    },
+    "https://fly.io": {
+      "fetchedAt": "2026-08-29T19:13:31.501Z",
+      "ok": true,
+      "domain": "FLY.IO",
+      "title": "Computers for agents",
+      "description": "Sandboxes aren’t enough. Give your agent a real computer and get back to building.",
+      "siteName": "Fly.io"
+    },
+    "https://fly.io/docs/machines": {
+      "fetchedAt": "2026-08-29T19:13:30.361Z",
+      "ok": true,
+      "domain": "FLY.IO",
+      "title": "Fly Machines",
+      "description": "Documentation and guides from the team at Fly.io.",
+      "siteName": "Fly"
+    },
+    "https://forms.gle/BFYvoySKPak98uEw5": {
+      "fetchedAt": "2026-08-29T19:13:08.879Z",
+      "ok": true,
+      "domain": "FORMS.GLE",
+      "title": "Sandbox Engineering Fall 2023 Q&A Form",
+      "siteName": "Google Docs"
+    },
+    "https://forms.gle/QqM3vF8ySoRE67gv8": {
+      "fetchedAt": "2026-08-29T19:13:10.280Z",
+      "ok": true,
+      "domain": "FORMS.GLE",
+      "title": "Sandbox Engineering Fall 2023 Feedback Form",
+      "siteName": "Google Docs"
+    },
+    "https://getbootstrap.com": {
+      "fetchedAt": "2026-08-29T19:13:22.535Z",
+      "ok": true,
+      "domain": "GETBOOTSTRAP.COM",
+      "title": "Bootstrap",
+      "description": "Powerful, extensible, and feature-packed frontend toolkit. Build and customize with Sass, utilize prebuilt grid system and components, and bring projects to life with powerful JavaScript plugins."
+    },
+    "https://gist.github.com/cpursley/c8fb81fe8a7e5df038158bdfe0f06dbb": {
+      "fetchedAt": "2026-08-29T19:13:12.999Z",
+      "ok": true,
+      "domain": "GIST.GITHUB.COM",
+      "title": "Postgres is Enough",
+      "description": "Postgres is Enough . GitHub Gist: instantly share code, notes, and snippets.",
+      "siteName": "Gist"
+    },
+    "https://gist.github.com/scokmen/f813c904ef79022e84ab2409574d1b45": {
+      "fetchedAt": "2026-08-29T19:13:11.229Z",
+      "ok": true,
+      "domain": "GIST.GITHUB.COM",
+      "title": "Typescript Http Status Codes Enum",
+      "description": "Typescript Http Status Codes Enum. GitHub Gist: instantly share code, notes, and snippets.",
+      "siteName": "Gist"
+    },
+    "https://github.blog/2020-02-14-automating-mysql-schema-migrations-with-github-actions-and-more": {
+      "fetchedAt": "2026-08-29T19:13:14.417Z",
+      "ok": true,
+      "domain": "GITHUB.BLOG",
+      "title": "Automating MySQL schema migrations with GitHub Actions and more",
+      "description": "In this deep dive, we cover how our daily schema migrations amounted to a significant toil on the database infrastructure team, and how we searched for a solution to automate the manual parts of the process.",
+      "siteName": "The GitHub Blog"
+    },
+    "https://github.com/astral-sh/ruff": {
+      "fetchedAt": "2026-08-29T19:13:55.271Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - astral-sh/ruff: An extremely fast Python linter and code formatter, written in Rust.",
+      "description": "An extremely fast Python linter and code formatter, written in Rust. - astral-sh/ruff",
+      "siteName": "GitHub"
+    },
+    "https://github.com/axllent/mailpit": {
+      "fetchedAt": "2026-08-29T19:13:41.772Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - axllent/mailpit: An email and SMTP testing tool with API for developers",
+      "description": "An email and SMTP testing tool with API for developers - axllent/mailpit",
+      "siteName": "GitHub"
+    },
+    "https://github.com/checkstyle/checkstyle": {
+      "fetchedAt": "2026-08-29T19:13:58.435Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - checkstyle/checkstyle: Checkstyle is a development tool to help programmers write Java code that adheres to a…",
+      "description": "Checkstyle is a development tool to help programmers write Java code that adheres to a coding standard. By default it supports the Google Java Style Guide and Sun Code Conventions, but is highly co…",
+      "siteName": "GitHub"
+    },
+    "https://github.com/conduit-dart/conduit": {
+      "fetchedAt": "2026-08-29T19:13:32.650Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - conduit-dart/conduit: Dart HTTP server framework for building REST APIs. Includes PostgreSQL ORM and OAuth2…",
+      "description": "Dart HTTP server framework for building REST APIs. Includes PostgreSQL ORM and OAuth2 provider. - conduit-dart/conduit",
+      "siteName": "GitHub"
+    },
+    "https://github.com/GoogleChrome/lighthouse": {
+      "fetchedAt": "2026-08-29T19:13:48.977Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - GoogleChrome/lighthouse: Automated auditing, performance metrics, and best practices for the web.",
+      "description": "Automated auditing, performance metrics, and best practices for the web. - GoogleChrome/lighthouse",
+      "siteName": "GitHub"
+    },
+    "https://github.com/hhenrichsen/blog-data-example": {
+      "fetchedAt": "2026-08-29T19:13:50.445Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - hhenrichsen/blog-data-example",
+      "description": "Contribute to hhenrichsen/blog-data-example development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/hhenrichsen/docker-node-api-example": {
+      "fetchedAt": "2026-08-29T19:13:38.090Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - hhenrichsen/docker-node-api-example",
+      "description": "Contribute to hhenrichsen/docker-node-api-example development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/hhenrichsen/henrichsen.dev/pull/1": {
+      "fetchedAt": "2026-08-29T19:13:09.604Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "Motion canvas vite plugin by hhenrichsen · Pull Request #1 · hhenrichsen/henrichsen.dev",
+      "description": "Contribute to hhenrichsen/henrichsen.dev development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/hhenrichsen/heta-bot": {
+      "fetchedAt": "2026-08-29T19:13:18.728Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - hhenrichsen/heta-bot",
+      "description": "Contribute to hhenrichsen/heta-bot development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/hhenrichsen/hexnotes/tree/lecture-09": {
+      "fetchedAt": "2026-08-29T19:13:53.556Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - hhenrichsen/hexnotes at lecture-09",
+      "description": "Contribute to hhenrichsen/hexnotes development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/hhenrichsen/hx2-images": {
+      "fetchedAt": "2026-08-29T19:13:36.284Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - hhenrichsen/hx2-images",
+      "description": "Contribute to hhenrichsen/hx2-images development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/hhenrichsen/kotlin-dependency-injection-example": {
+      "fetchedAt": "2026-08-29T19:13:47.187Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - hhenrichsen/kotlin-dependency-injection-example",
+      "description": "Contribute to hhenrichsen/kotlin-dependency-injection-example development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/hhenrichsen/lambda-container-deploy": {
+      "fetchedAt": "2026-08-29T19:13:34.413Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - hhenrichsen/lambda-container-deploy",
+      "description": "Contribute to hhenrichsen/lambda-container-deploy development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/hhenrichsen/point-control-next/blob/next/.github/workflows/tests.yml": {
+      "fetchedAt": "2026-08-29T19:13:28.860Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "point-control-next/.github/workflows/tests.yml at next · hhenrichsen/point-control-next",
+      "description": "Contribute to hhenrichsen/point-control-next development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/hhenrichsen/sandbox-example-app": {
+      "fetchedAt": "2026-08-29T19:13:15.802Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - hhenrichsen/sandbox-example-app",
+      "description": "Contribute to hhenrichsen/sandbox-example-app development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/hhenrichsen/sandbox-guestbook": {
+      "fetchedAt": "2026-08-29T19:13:27.061Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - hhenrichsen/sandbox-guestbook",
+      "description": "Contribute to hhenrichsen/sandbox-guestbook development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/hhenrichsen/sandbox-services-example": {
+      "fetchedAt": "2026-08-29T19:13:43.555Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - hhenrichsen/sandbox-services-example",
+      "description": "Contribute to hhenrichsen/sandbox-services-example development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/hhenrichsen/sandbox-sharding-example": {
+      "fetchedAt": "2026-08-29T19:13:45.353Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - hhenrichsen/sandbox-sharding-example",
+      "description": "Contribute to hhenrichsen/sandbox-sharding-example development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/koajs/json-filter": {
+      "fetchedAt": "2026-08-29T19:13:14.247Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - koajs/json-filter: Middleware allowing the client to filter the response to only what they need, reducing the…",
+      "description": "Middleware allowing the client to filter the response to only what they need, reducing the amount of traffic over the wire. - koajs/json-filter",
+      "siteName": "GitHub"
+    },
+    "https://github.com/mailhog/MailHog": {
+      "fetchedAt": "2026-08-29T19:13:39.926Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - mailhog/MailHog: Web and API based SMTP testing",
+      "description": "Web and API based SMTP testing. Contribute to mailhog/MailHog development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/motion-canvas/motion-canvas": {
+      "fetchedAt": "2026-08-29T19:13:30.779Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - motion-canvas/motion-canvas: Visualize Your Ideas With Code",
+      "description": "Visualize Your Ideas With Code. Contribute to motion-canvas/motion-canvas development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/muuvmuuv/turbo-bun-svelte-trpc-starter": {
+      "fetchedAt": "2026-08-29T19:13:11.114Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - muuvmuuv/turbo-bun-svelte-trpc-starter: Turborepo starter with Svelte and tRPC running on Bun",
+      "description": "Turborepo starter with Svelte and tRPC running on Bun - muuvmuuv/turbo-bun-svelte-trpc-starter",
+      "siteName": "GitHub"
+    },
+    "https://github.com/rapid7/metasploitable3": {
+      "fetchedAt": "2026-08-29T19:13:51.881Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - rapid7/metasploitable3: Metasploitable3 is a VM that is built from the ground up with a large amount of…",
+      "description": "Metasploitable3 is a VM that is built from the ground up with a large amount of security vulnerabilities. - rapid7/metasploitable3",
+      "siteName": "GitHub"
+    },
+    "https://github.com/rust-lang/rustfmt": {
+      "fetchedAt": "2026-08-29T19:13:56.871Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - rust-lang/rustfmt: Format Rust code",
+      "description": "Format Rust code. Contribute to rust-lang/rustfmt development by creating an account on GitHub.",
+      "siteName": "GitHub"
+    },
+    "https://github.com/solaldunckel/next-13-app-router-with-trpc": {
+      "fetchedAt": "2026-08-29T19:13:20.209Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - solaldunckel/next-13-app-router-with-trpc: Next 13 app dir with tRPC, Kysely, Planetscale and Turborepo",
+      "description": "Next 13 app dir with tRPC, Kysely, Planetscale and Turborepo - solaldunckel/next-13-app-router-with-trpc",
+      "siteName": "GitHub"
+    },
+    "https://github.com/t3-oss/create-t3-turbo": {
+      "fetchedAt": "2026-08-29T19:13:12.681Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - t3-oss/create-t3-turbo: Clean and simple starter repo using the T3 Stack along with Expo React Native",
+      "description": "Clean and simple starter repo using the T3 Stack along with Expo React Native - t3-oss/create-t3-turbo",
+      "siteName": "GitHub"
+    },
+    "https://github.com/trpc/trpc/discussions/3612": {
+      "fetchedAt": "2026-08-29T19:13:17.252Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "Unit Testing Frontend Components · trpc trpc · Discussion #3612",
+      "description": "Hello, I’m trying to figure out how to unit test a React component with Jest and Testing Library. I apologize for being fairly new to testing in general and I’m having a really hard time figuring o…",
+      "siteName": "GitHub"
+    },
+    "https://github.com/vercel/next.js/discussions/46805": {
+      "fetchedAt": "2026-08-29T19:13:23.437Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "Where to import reflect-metadata? · vercel next.js · Discussion #46805",
+      "description": "Summary I’m trying to use tsyringe for dependency injection for some services used in my api routes and I have no idea where I’m supposed to import ‘reflect-metadata’. It’s supposed to go in the ap…",
+      "siteName": "GitHub"
+    },
+    "https://github.com/vercel/next.js/issues/49850": {
+      "fetchedAt": "2026-08-29T19:13:25.308Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "Docs: Equivalent for the `_app.tsx` entrypoint in App Router · Issue #49850 · vercel/next.js",
+      "description": "What is the improvement or update you wish to see? Being able to create Custom Apps in the Pages Router added a lot of adaptability and customization to projects, but at the moment it doesn’t seem …",
+      "siteName": "GitHub"
+    },
+    "https://github.com/vercel/next.js/issues/53870": {
+      "fetchedAt": "2026-08-29T19:13:21.898Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "Error: […] requires a reflect polyfill. Please add ‘import “reflect-metadata”’ to the top of your entry point. · Issue…",
+      "description": "Verify canary release I verified that the issue exists in the latest Next.js canary release Provide environment information Operating System: Platform: darwin Arch: arm64 Version: Darwin Kernel Ver…",
+      "siteName": "GitHub"
+    },
+    "https://github.com/WaldemarLehner/astro-motion-canvas-poc": {
+      "fetchedAt": "2026-08-29T19:13:08.062Z",
+      "ok": true,
+      "domain": "GITHUB.COM",
+      "title": "GitHub - WaldemarLehner/astro-motion-canvas-poc: Proof of Concept for Embedding Motion Canvas Animations (not rendered…",
+      "description": "Proof of Concept for Embedding Motion Canvas Animations (not rendered, not SSR) into an Astro-generated Website - WaldemarLehner/astro-motion-canvas-poc",
+      "siteName": "GitHub"
+    },
+    "https://google.github.io/building-secure-and-reliable-systems/raw/toc.html": {
+      "fetchedAt": "2026-08-29T19:13:41.528Z",
+      "ok": true,
+      "domain": "GOOGLE.GITHUB.IO",
+      "title": "Building Secure and Reliable Systems"
+    },
+    "https://google.github.io/eng-practices/review/reviewer/standard.html": {
+      "fetchedAt": "2026-08-29T19:13:40.311Z",
+      "ok": true,
+      "domain": "GOOGLE.GITHUB.IO",
+      "title": "The Standard of Code Review",
+      "description": "Google’s Engineering Practices documentation",
+      "siteName": "eng-practices"
+    },
+    "https://grafana.com": {
+      "fetchedAt": "2026-08-29T19:13:30.759Z",
+      "ok": true,
+      "domain": "GRAFANA.COM",
+      "title": "Full-stack observability for the agentic era | Grafana Labs | Grafana Labs",
+      "description": "Avoid lock-in and ensure reliability with Grafana Cloud. The AI-powered platform built on open standards unifies metrics, logs, traces, profiles, and business data.",
+      "siteName": "Grafana Labs"
+    },
+    "https://grafana.com/oss/grafana": {
+      "fetchedAt": "2026-08-29T19:13:32.181Z",
+      "ok": true,
+      "domain": "GRAFANA.COM",
+      "title": "Grafana OSS | Leading observability tool for visualizations & dashboards",
+      "description": "Improve operational efficiency, monitor your infrastructure, and analyze metrics, logs, and traces with Grafana, the leading open source tool for dashboards and visualizations.",
+      "siteName": "Grafana Labs"
+    },
+    "https://grpc.io": {
+      "fetchedAt": "2026-08-29T19:13:42.571Z",
+      "ok": true,
+      "domain": "GRPC.IO",
+      "title": "gRPC",
+      "description": "A high-performance, open source universal RPC framework",
+      "siteName": "gRPC"
+    },
+    "https://henrichsen.dev": {
+      "fetchedAt": "2026-08-29T19:13:07.612Z",
+      "ok": true,
+      "domain": "HENRICHSEN.DEV",
+      "title": "Hunter Henrichsen"
+    },
+    "https://htmx.org": {
+      "fetchedAt": "2026-08-29T19:13:20.232Z",
+      "ok": true,
+      "domain": "HTMX.ORG",
+      "title": "</> htmx - high power tools for html",
+      "description": "htmx gives you access to AJAX, CSS Transitions, WebSockets and Server Sent Events directly in HTML, using attributes, so you can build modern user interfaces with the simplicity and power of hypertext htmx is small (~14k min.gz’d)…"
+    },
+    "https://hub.docker.com/r/minio/minio": {
+      "fetchedAt": "2026-08-29T19:13:27.745Z",
+      "ok": true,
+      "domain": "HUB.DOCKER.COM",
+      "title": "minio/minio - Docker Image"
+    },
+    "https://huntsman.usu.edu/hackusu": {
+      "fetchedAt": "2026-08-29T19:13:42.911Z",
+      "ok": true,
+      "domain": "HUNTSMAN.USU.EDU",
+      "title": "HackUSU - Utah’s Largest Collegiate Hackathon",
+      "description": "HackUSU is a 24-hour coding competition in which students compete in six different categories."
+    },
+    "https://indieweb.org/Webmention": {
+      "fetchedAt": "2026-08-29T19:13:07.895Z",
+      "ok": true,
+      "domain": "INDIEWEB.ORG",
+      "title": "Webmention",
+      "description": "Webmention is an open web standard (W3C Recommendation) for conversations and interactions across the web, a powerful building block used for a growing distributed network of peer-to-peer comments, likes, reposts, and other responses…",
+      "siteName": "IndieWeb"
+    },
+    "https://interface-index.com": {
+      "fetchedAt": "2026-08-29T19:13:41.304Z",
+      "ok": true,
+      "domain": "INTERFACE-INDEX.COM",
+      "title": "Interface Index",
+      "description": "Interface elements from the best B2B, SaaS and desktop apps and services"
+    },
+    "https://jotai.org": {
+      "fetchedAt": "2026-08-29T19:13:41.543Z",
+      "ok": true,
+      "domain": "JOTAI.ORG",
+      "title": "Jotai, primitive and flexible state management for React",
+      "description": "Jotai takes a bottom-up approach to global React state management with an atomic model inspired by Recoil. One can build state by combining atoms and renders are optimized based on atom dependency. This solves the extra re-render issue of…",
+      "siteName": "Jotai"
+    },
+    "https://jquery.com": {
+      "fetchedAt": "2026-08-29T19:13:18.405Z",
+      "ok": true,
+      "domain": "JQUERY.COM",
+      "title": "jQuery",
+      "description": "jQuery: The Write Less, Do More, JavaScript Library"
+    },
+    "https://jsonplaceholder.typicode.com": {
+      "fetchedAt": "2026-08-29T19:13:47.189Z",
+      "ok": true,
+      "domain": "JSONPLACEHOLDER.TYPICODE.COM",
+      "title": "JSONPlaceholder - Free Fake REST API"
+    },
+    "https://jvns.ca/blog/2021/06/08/reasons-why-bugs-might-feel-impossible": {
+      "fetchedAt": "2026-08-29T19:13:07.465Z",
+      "ok": true,
+      "domain": "JVNS.CA",
+      "title": "Reasons why bugs might feel “impossible”",
+      "description": "Reasons why bugs might feel “impossible”",
+      "siteName": "Julia Evans"
+    },
+    "https://knexjs.org": {
+      "fetchedAt": "2026-08-29T19:13:30.867Z",
+      "ok": true,
+      "domain": "KNEXJS.ORG",
+      "title": "SQL Query Builder for Javascript | Knex.js",
+      "description": "Beta knex.js documentation."
+    },
+    "https://kotlinlang.org/docs/js-overview.html": {
+      "fetchedAt": "2026-08-29T19:13:24.519Z",
+      "ok": true,
+      "domain": "KOTLINLANG.ORG",
+      "title": "Kotlin/JavaScript | Kotlin",
+      "siteName": "Kotlin Help"
+    },
+    "https://kubernetes.io/docs/concepts/overview": {
+      "fetchedAt": "2026-08-29T19:13:25.293Z",
+      "ok": true,
+      "domain": "KUBERNETES.IO",
+      "title": "Overview",
+      "description": "Kubernetes is a portable, extensible, open source platform for managing containerized workloads and services that facilitate both declarative configuration and automation. It has a large, rapidly growing ecosystem. Kubernetes services…",
+      "siteName": "Kubernetes"
+    },
+    "https://kysely.dev": {
+      "fetchedAt": "2026-08-29T19:13:30.817Z",
+      "ok": true,
+      "domain": "KYSELY.DEV",
+      "title": "Kysely",
+      "description": "The most powerful type-safe SQL query builder for TypeScript"
+    },
+    "https://learn.microsoft.com/en-us/azure/architecture/microservices/design": {
+      "fetchedAt": "2026-08-29T19:13:31.279Z",
+      "ok": true,
+      "domain": "LEARN.MICROSOFT.COM",
+      "title": "Design a Microservices Architecture - Azure Architecture Center",
+      "description": "Learn how to design and build a microservices architecture on Azure by following a reference implementation that illustrates best practices."
+    },
+    "https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker": {
+      "fetchedAt": "2026-08-29T19:13:32.606Z",
+      "ok": true,
+      "domain": "LEARN.MICROSOFT.COM",
+      "title": "Circuit Breaker Pattern - Azure Architecture Center",
+      "description": "Learn how to handle faults that might take varying amounts of time to fix when applications connect to a remote service or resource."
+    },
+    "https://levelup.gitconnected.com/next-js-13-trpc-a-match-made-in-heaven-9764fadd1084": {
+      "fetchedAt": "2026-08-29T19:13:12.909Z",
+      "ok": true,
+      "domain": "LEVELUP.GITCONNECTED.COM",
+      "title": "Next.js 13 + tRPC: A Match Made in Heaven",
+      "description": "Fictional image of Heaven",
+      "siteName": "Medium"
+    },
+    "https://lit.dev": {
+      "fetchedAt": "2026-08-29T19:13:20.491Z",
+      "ok": true,
+      "domain": "LIT.DEV",
+      "title": "Lit",
+      "description": "Simple. Fast. Web Components.",
+      "siteName": "lit.dev"
+    },
+    "https://livebook.manning.com/book/dependency-injection-principles-practices-patterns/chapter-1": {
+      "fetchedAt": "2026-08-29T19:13:32.486Z",
+      "ok": true,
+      "domain": "LIVEBOOK.MANNING.COM",
+      "title": "1 The basics of Dependency Injection: What, why, and how · Dependency Injection: Principles, Practices, Patterns",
+      "description": "Dispelling common myths about Dependency Injection · Understanding the purpose of Dependency Injection · Evaluating the benefits of Dependency Injection · Knowing when to apply Dependency Injection"
+    },
+    "https://localxpose.io": {
+      "fetchedAt": "2026-08-29T19:13:46.108Z",
+      "ok": true,
+      "domain": "LOCALXPOSE.IO",
+      "title": "LocalXpose: Secure Tunneling & Localhost Tunnel Software",
+      "description": "Discover LocalXpose, the trusted tunneling software to expose localhost to internet. Secure tunnels, fast local proxy for safe remote access to servers and IoT.",
+      "siteName": "LocalXpose"
+    },
+    "https://lucid.app/documents/view/3504a951-b52d-4eee-a971-d4a88e64e11b": {
+      "fetchedAt": "2026-08-29T19:13:12.813Z",
+      "ok": true,
+      "domain": "LUCID.APP",
+      "title": "Designing with Services: Lucidchart",
+      "description": "Check out my Lucidchart document! Lucidchart is the intelligent diagramming solution that empowers teams to clarify complexity, align their insights, and build the future faster. Create your own diagram or flowchart at lucidchart.com."
+    },
+    "https://lucid.app/documents/view/415cdb6a-57c4-4462-9880-0c9a9123d438": {
+      "fetchedAt": "2026-08-29T19:13:10.952Z",
+      "ok": true,
+      "domain": "LUCID.APP",
+      "title": "Authentication: Lucidchart",
+      "description": "Check out my Lucidchart document! Lucidchart is the intelligent diagramming solution that empowers teams to clarify complexity, align their insights, and build the future faster. Create your own diagram or flowchart at lucidchart.com."
+    },
+    "https://lucid.app/documents/view/b832a5ff-8344-4418-a881-ae06ffe3f067": {
+      "fetchedAt": "2026-08-29T19:13:14.593Z",
+      "ok": true,
+      "domain": "LUCID.APP",
+      "title": "Scaling Data Sources: Lucidchart",
+      "description": "Check out my Lucidchart document! Lucidchart is the intelligent diagramming solution that empowers teams to clarify complexity, align their insights, and build the future faster. Create your own diagram or flowchart at lucidchart.com."
+    },
+    "https://lucid.app/lucidchart/d1393522-348f-45d7-8ab0-818b384bf713/view?page=0_0": {
+      "fetchedAt": "2026-08-29T19:13:09.211Z",
+      "ok": true,
+      "domain": "LUCID.APP",
+      "title": "Architecture Diagrams: Lucidchart",
+      "description": "Check out my Lucidchart document! Lucidchart is the intelligent diagramming solution that empowers teams to clarify complexity, align their insights, and build the future faster. Create your own diagram or flowchart at lucidchart.com."
+    },
+    "https://lucid.app/lucidchart/f87108b1-1422-4120-8dcb-41dc5f59d4ab/view": {
+      "fetchedAt": "2026-08-29T19:13:16.200Z",
+      "ok": true,
+      "domain": "LUCID.APP",
+      "title": "Semester 1 Overview: Lucidchart",
+      "description": "Check out my Lucidchart document! Lucidchart is the intelligent diagramming solution that empowers teams to clarify complexity, align their insights, and build the future faster. Create your own diagram or flowchart at lucidchart.com."
+    },
+    "https://lucidchart.com": {
+      "fetchedAt": "2026-08-29T19:13:40.164Z",
+      "ok": true,
+      "domain": "LUCIDCHART.COM",
+      "title": "Lucidchart | Diagramming Powered By Intelligence",
+      "description": "Create next-generation diagrams with AI, data, and automation in Lucidchart. Understand and optimize every system and process.",
+      "siteName": "Lucid Software"
+    },
+    "https://lucidspark.com": {
+      "fetchedAt": "2026-08-29T19:13:40.394Z",
+      "ok": true,
+      "domain": "LUCIDSPARK.COM",
+      "title": "Lucidspark | Virtual Whiteboard Where Ideas Ignite",
+      "description": "Maximize team connection, collaboration, and creativity with Lucidspark. Move seamlessly from ideation to planning and building.",
+      "siteName": "Lucid Software"
+    },
+    "https://ma.ttias.be/server-timings-chrome-devtools": {
+      "fetchedAt": "2026-08-29T19:13:34.099Z",
+      "ok": true,
+      "domain": "MA.TTIAS.BE",
+      "title": "Server-side timings in the Chrome Devtools",
+      "description": "How to use the Server-Timing HTTP header to surface server-side timings (CPU, MySQL, filesystem) right in the Chrome DevTools Network panel."
+    },
+    "https://maggieappleton.com": {
+      "fetchedAt": "2026-08-29T19:13:07.486Z",
+      "ok": true,
+      "domain": "MAGGIEAPPLETON.COM",
+      "title": "Maggie Appleton",
+      "description": "Maggie’s digital garden filled with visual essays on programming, design, and anthropology"
+    },
+    "https://martinfowler.com/articles/injection.html": {
+      "fetchedAt": "2026-08-29T19:13:18.051Z",
+      "ok": true,
+      "domain": "MARTINFOWLER.COM",
+      "title": "Inversion of Control Containers and the Dependency Injection pattern",
+      "description": "Explaining the Dependency Injection pattern, by contrasting it with Service Locator. The choice between them is less important than the principle of separating configuration from use.",
+      "siteName": "martinfowler.com"
+    },
+    "https://martinfowler.com/articles/workflowsOfRefactoring": {
+      "fetchedAt": "2026-08-29T19:13:19.110Z",
+      "ok": true,
+      "domain": "MARTINFOWLER.COM",
+      "title": "Workflows of Refactoring",
+      "description": "Many teams miss opportunities for refactoring by not realizing the different ways refactoring can fit into their workflows.",
+      "siteName": "martinfowler.com"
+    },
+    "https://martinfowler.com/bliki/PresentationDomainDataLayering.html": {
+      "fetchedAt": "2026-08-29T19:13:20.167Z",
+      "ok": true,
+      "domain": "MARTINFOWLER.COM",
+      "title": "bliki: Presentation Domain Data Layering",
+      "description": "Layering a system into presentation (UI), domain logic, and data access. This layering is useful but should not used for the higher modules of larger systems.",
+      "siteName": "martinfowler.com"
+    },
+    "https://medium.com": {
+      "fetchedAt": "2026-08-29T19:13:14.452Z",
+      "ok": true,
+      "domain": "MEDIUM.COM",
+      "title": "Medium: Read and write stories.",
+      "description": "On Medium, anyone can share insightful perspectives, useful knowledge, and life wisdom with the world.",
+      "siteName": "Medium"
+    },
+    "https://medium.com/@mduffield_35249/the-50-percent-rule-eab97c624582": {
+      "fetchedAt": "2026-08-29T19:13:17.760Z",
+      "ok": true,
+      "domain": "MEDIUM.COM",
+      "title": "The 50 Percent Rule",
+      "description": "The 50 percent rule, when building a software product, is that a 50 percent completed product in the hands of a user/customer is far more…",
+      "siteName": "Medium"
+    },
+    "https://medium.com/7code/why-i-prefer-aws-ecs-over-beanstalk-a-personal-perspective-55b3ebc444e1": {
+      "fetchedAt": "2026-08-29T19:13:16.271Z",
+      "ok": true,
+      "domain": "MEDIUM.COM",
+      "title": "Why I migrated from AWS Beanstalk to ECS + Fargate: A Personal Perspective",
+      "description": "When faced with the choice of deployment an app in AWS, I found myself starting with Elastic Beanstalk since it was easier to start with…",
+      "siteName": "Medium"
+    },
+    "https://min.io": {
+      "fetchedAt": "2026-08-29T19:13:47.230Z",
+      "ok": true,
+      "domain": "MIN.IO",
+      "title": "Data and Memory Foundation for Enterprise AI | MinIO",
+      "description": "Give every AI agent access to your enterprise’s knowledge. AIStor delivers persistent memory and AI-ready data for training, inference, and intelligent agents."
+    },
+    "https://mrbruh.com/chattr": {
+      "fetchedAt": "2026-08-29T19:13:35.998Z",
+      "ok": true,
+      "domain": "MRBRUH.COM",
+      "title": "How I pwned half of America’s fast food chains, simultaneously",
+      "description": "How I pwned half of America&rsquo;s fast food chains, simultaneously. Also checkout Eva&rsquo;s blogpost of this event. With an upbeat pling my console alerted me that my script had finished running, to be precise it was searching for…"
+    },
+    "https://mui.com/material-ui": {
+      "fetchedAt": "2026-08-29T19:13:20.890Z",
+      "ok": true,
+      "domain": "MUI.COM",
+      "title": "Material UI: React components that implement Material Design",
+      "description": "Material UI is an open-source React component library that implements Google’s Material Design. It’s comprehensive and can be used in production out of the box."
+    },
+    "https://my-json-server.typicode.com": {
+      "fetchedAt": "2026-08-29T19:13:46.878Z",
+      "ok": true,
+      "domain": "MY-JSON-SERVER.TYPICODE.COM",
+      "title": "My JSON Server - Fake online REST server for teams"
+    },
+    "https://neo4j.com/docs/getting-started/data-modeling/guide-data-modeling": {
+      "fetchedAt": "2026-08-29T19:13:13.101Z",
+      "ok": true,
+      "domain": "NEO4J.COM",
+      "title": "Tutorial: Create a graph data model - Getting Started",
+      "description": "This tutorial is designed to help you understand how data modeling works through an example use case.",
+      "siteName": "Neo4j Graph Data Platform"
+    },
+    "https://next-auth.js.org": {
+      "fetchedAt": "2026-08-29T19:13:13.662Z",
+      "ok": true,
+      "domain": "NEXT-AUTH.JS.ORG",
+      "title": "NextAuth.js",
+      "description": "Authentication for Next.js"
+    },
+    "https://nextjs.org/docs/app/building-your-application/routing": {
+      "fetchedAt": "2026-08-29T19:13:11.189Z",
+      "ok": false
+    },
+    "https://nextjs.org/docs/pages/api-reference/next-config-js/output": {
+      "fetchedAt": "2026-08-29T19:13:13.515Z",
+      "ok": false
+    },
+    "https://nextjs.org/docs/pages/building-your-application/data-fetching/incremental-static-regeneration": {
+      "fetchedAt": "2026-08-29T19:13:12.351Z",
+      "ok": false
+    },
+    "https://ngrok.com": {
+      "fetchedAt": "2026-08-29T19:13:45.852Z",
+      "ok": true,
+      "domain": "NGROK.COM",
+      "title": "ngrok: deliver your apps, APIs, and AI on local and prod",
+      "description": "ngrok is developer infrastructure that routes and secures traffic to your apps, APIs, and AI models, wherever they run. Start on localhost, ship to prod.",
+      "siteName": "ngrok.com"
+    },
+    "https://nmn.gl/blog/vibe-coding-fantasy": {
+      "fetchedAt": "2026-08-29T19:13:45.486Z",
+      "ok": true,
+      "domain": "NMN.GL",
+      "title": "Vibe Coding is a Dangerous Fantasy",
+      "description": "Last week, X exploded when a “vibe coder” announced his SaaS was under attack. His business, built entirely with AI assistance and “zero hand-written code,” was experiencing bypassed subscriptions, maxed-out API keys, and database…",
+      "siteName": "N’s Blog"
+    },
+    "https://nuxt.com": {
+      "fetchedAt": "2026-08-29T19:13:18.889Z",
+      "ok": true,
+      "domain": "NUXT.COM",
+      "title": "Nuxt: The Full-Stack Vue Framework",
+      "description": "Build fast, production-ready web apps with Vue. File-based routing, auto-imports, and server-side rendering — all configured out of the box.",
+      "siteName": "Nuxt"
+    },
+    "https://nvd.nist.gov/vuln/detail/CVE-2024-3094": {
+      "fetchedAt": "2026-08-29T19:13:34.740Z",
+      "ok": true,
+      "domain": "NVD.NIST.GOV",
+      "title": "NVD - Home"
+    },
+    "https://oasis-model.github.io": {
+      "fetchedAt": "2026-08-29T19:13:42.803Z",
+      "ok": true,
+      "domain": "OASIS-MODEL.GITHUB.IO",
+      "title": "Oasis",
+      "description": "Generating Worlds in Realtime"
+    },
+    "https://ogp.me": {
+      "fetchedAt": "2026-08-29T19:13:25.212Z",
+      "ok": true,
+      "domain": "OGP.ME",
+      "title": "Open Graph protocol",
+      "description": "The Open Graph protocol enables any web page to become a rich object in a social graph."
+    },
+    "https://open-next.js.org": {
+      "fetchedAt": "2026-08-29T19:13:25.056Z",
+      "ok": true,
+      "domain": "OPEN-NEXT.JS.ORG",
+      "title": "OpenNext docs have moved"
+    },
+    "https://open-props.style": {
+      "fetchedAt": "2026-08-29T19:13:22.568Z",
+      "ok": true,
+      "domain": "OPEN-PROPS.STYLE",
+      "title": "Open Props: sub-atomic styles",
+      "description": "Open source CSS custom properties to help accelerate adaptive and consistent design. Available from a CDN or NPM, as CSS or Javascript."
+    },
+    "https://overthewire.org/wargames/bandit": {
+      "fetchedAt": "2026-08-29T19:13:38.811Z",
+      "ok": true,
+      "domain": "OVERTHEWIRE.ORG",
+      "title": "OverTheWire: Bandit"
+    },
+    "https://owasp.org/Top10": {
+      "fetchedAt": "2026-08-29T19:13:37.771Z",
+      "ok": true,
+      "domain": "OWASP.ORG",
+      "title": "OWASP Top 10"
+    },
+    "https://owasp.org/www-community/vulnerabilities/Heartbleed_Bug": {
+      "fetchedAt": "2026-08-29T19:13:38.874Z",
+      "ok": true,
+      "domain": "OWASP.ORG",
+      "title": "Heartbleed Bug | OWASP Foundation",
+      "description": "Heartbleed Bug on the main website for The OWASP Foundation. OWASP is a nonprofit foundation that works to improve the security of software."
+    },
+    "https://owasp.org/www-community/Vulnerability_Scanning_Tools": {
+      "fetchedAt": "2026-08-29T19:13:36.618Z",
+      "ok": true,
+      "domain": "OWASP.ORG",
+      "title": "Vulnerability Scanning Tools | OWASP Foundation",
+      "description": "Vulnerability Scanning Tools on the main website for The OWASP Foundation. OWASP is a nonprofit foundation that works to improve the security of software."
+    },
+    "https://picocss.com": {
+      "fetchedAt": "2026-08-29T19:13:22.007Z",
+      "ok": true,
+      "domain": "PICOCSS.COM",
+      "title": "Pico CSS • Minimal CSS Framework for semantic HTML",
+      "description": "Minimalist and lightweight starter kit that prioritizes semantic syntax, making every HTML element responsive and elegant by default.",
+      "siteName": "Pico CSS"
+    },
+    "https://pkg.go.dev/cmd/gofmt": {
+      "fetchedAt": "2026-08-29T19:13:44.418Z",
+      "ok": true,
+      "domain": "PKG.GO.DEV",
+      "title": "gofmt command - cmd/gofmt - Go Packages",
+      "description": "Gofmt formats Go programs."
+    },
+    "https://planetscale.com/blog/planetscale-forever": {
+      "fetchedAt": "2026-08-29T19:13:32.769Z",
+      "ok": true,
+      "domain": "PLANETSCALE.COM",
+      "title": "PlanetScale forever — PlanetScale",
+      "description": "PlanetScale is committed to providing a reliable and sustainable platform for our customers, not just in the short-term, but forever. For this reason, we are prioritizing profitability."
+    },
+    "https://playwright.dev/docs/test-snapshots": {
+      "fetchedAt": "2026-08-29T19:13:17.246Z",
+      "ok": true,
+      "domain": "PLAYWRIGHT.DEV",
+      "title": "Visual comparisons | Playwright",
+      "description": "Introduction"
+    },
+    "https://pocketbase.io": {
+      "fetchedAt": "2026-08-29T19:13:47.038Z",
+      "ok": true,
+      "domain": "POCKETBASE.IO",
+      "title": "PocketBase - Open Source backend in 1 file",
+      "description": "Open Source backend in 1 file with realtime database, authentication, file storage and admin dashboard"
+    },
+    "https://posthog.com": {
+      "fetchedAt": "2026-08-29T19:13:25.145Z",
+      "ok": true,
+      "domain": "POSTHOG.COM",
+      "title": "PostHog – We make your product self-driving",
+      "description": "PostHog automatically diagnoses problems, fixes bugs, and generates pull requests – all without you having to prompt it."
+    },
+    "https://posthog.com/startups": {
+      "fetchedAt": "2026-08-29T19:13:26.363Z",
+      "ok": true,
+      "domain": "POSTHOG.COM",
+      "title": "PostHog for Startups | $50K in credits for early-stage teams",
+      "description": "Get over $50,000 in PostHog credits for analytics, session replay, feature flags, and more, while you build a self-driving product. Plus merch and partner perks. Apply in 2 minutes."
+    },
+    "https://prettier.io": {
+      "fetchedAt": "2026-08-29T19:13:43.459Z",
+      "ok": true,
+      "domain": "PRETTIER.IO",
+      "title": "Prettier · Opinionated Code Formatter · Prettier",
+      "description": "Opinionated Code Formatter"
+    },
+    "https://pris.ly/d/help/next-js-best-practices": {
+      "fetchedAt": "2026-08-29T19:13:08.294Z",
+      "ok": true,
+      "domain": "PRIS.LY",
+      "title": "Comprehensive Guide to Using Prisma ORM with Next.js",
+      "description": "Learn best practices, monorepo strategies, and dynamic usage techniques for Prisma ORM in Next.js applications.",
+      "siteName": "Prisma"
+    },
+    "https://prometheus.io": {
+      "fetchedAt": "2026-08-29T19:13:31.086Z",
+      "ok": true,
+      "domain": "PROMETHEUS.IO",
+      "title": "Prometheus - Monitoring system & time series database",
+      "description": "An open-source monitoring system with a dimensional data model, flexible query language, efficient time series database and modern alerting approach."
+    },
+    "https://prometheus.io/docs/introduction/overview": {
+      "fetchedAt": "2026-08-29T19:13:32.292Z",
+      "ok": true,
+      "domain": "PROMETHEUS.IO",
+      "title": "Overview | Prometheus",
+      "description": "Prometheus project documentation for Overview"
+    },
+    "https://protobuf.dev": {
+      "fetchedAt": "2026-08-29T19:13:42.638Z",
+      "ok": true,
+      "domain": "PROTOBUF.DEV",
+      "title": "Protocol Buffers",
+      "description": "Protocol Buffers are language-neutral, platform-neutral extensible mechanisms for serializing structured data."
+    },
+    "https://pub.dev/documentation/dart_define/latest": {
+      "fetchedAt": "2026-08-29T19:13:25.133Z",
+      "ok": true,
+      "domain": "PUB.DEV",
+      "title": "dart_define - Dart API docs",
+      "description": "dart_define API docs, for the Dart programming language."
+    },
+    "https://purecss.io/start": {
+      "fetchedAt": "2026-08-29T19:13:22.350Z",
+      "ok": true,
+      "domain": "PURECSS.IO",
+      "title": "Pure",
+      "description": "Pure is a ridiculously tiny CSS library you can use to start any web project."
+    },
+    "https://pypi.org/project/black": {
+      "fetchedAt": "2026-08-29T19:13:44.099Z",
+      "ok": true,
+      "domain": "PYPI.ORG",
+      "title": "black",
+      "description": "The uncompromising code formatter.",
+      "siteName": "PyPI"
+    },
+    "https://pypi.org/project/pylint": {
+      "fetchedAt": "2026-08-29T19:13:45.237Z",
+      "ok": true,
+      "domain": "PYPI.ORG",
+      "title": "pylint",
+      "description": "python code static checker",
+      "siteName": "PyPI"
+    },
+    "https://qwik.builder.io/docs": {
+      "fetchedAt": "2026-08-29T19:13:21.941Z",
+      "ok": true,
+      "domain": "QWIK.BUILDER.IO",
+      "title": "Overview | Introduction 📚 Qwik Documentation",
+      "description": "No hydration, auto lazy-loading, edge-optimized, and fun 🎉!",
+      "siteName": "Qwik"
+    },
+    "https://react.dev": {
+      "fetchedAt": "2026-08-29T19:13:18.561Z",
+      "ok": true,
+      "domain": "REACT.DEV",
+      "title": "React",
+      "description": "React is the library for web and native user interfaces. Build user interfaces out of individual pieces called components written in JavaScript. React is designed to let you seamlessly combine components written by independent people…"
+    },
+    "https://reactnative.dev": {
+      "fetchedAt": "2026-08-29T19:13:23.922Z",
+      "ok": true,
+      "domain": "REACTNATIVE.DEV",
+      "title": "React Native · Learn once, write anywhere",
+      "description": "A framework for building native apps for Android, iOS, and more using React"
+    },
+    "https://redux.js.org": {
+      "fetchedAt": "2026-08-29T19:13:41.542Z",
+      "ok": true,
+      "domain": "REDUX.JS.ORG",
+      "title": "Redux - A JS library for predictable and maintainable global state management | Redux",
+      "description": "A JS library for predictable and maintainable global state management"
+    },
+    "https://refactoring.guru/design-patterns/command": {
+      "fetchedAt": "2026-08-29T19:13:36.434Z",
+      "ok": true,
+      "domain": "REFACTORING.GURU",
+      "title": "Command",
+      "description": "Command is a behavioral design pattern that turns a request into a stand-alone object that contains all information about the request. This transformation lets you pass requests as a method arguments, delay or queue a request’s execution…"
+    },
+    "https://remaster.com/blog/typescript-types-from-drf-serializers": {
+      "fetchedAt": "2026-08-29T19:13:24.117Z",
+      "ok": false
+    },
+    "https://research.google/pubs/pub45424": {
+      "fetchedAt": "2026-08-29T19:13:09.100Z",
+      "ok": true,
+      "domain": "RESEARCH.GOOGLE",
+      "title": "Why Google Stores Billions of Lines of Code in a Single Repository"
+    },
+    "https://restfulapi.net/rest-api-n-1-problem": {
+      "fetchedAt": "2026-08-29T19:13:09.331Z",
+      "ok": true,
+      "domain": "RESTFULAPI.NET",
+      "title": "What is N+1 Problem in REST?",
+      "description": "In REST APIs, the N+1 problem is a situation where client applications are required to call the server N+1 times to fetch 1 collection resource + N client resources.",
+      "siteName": "REST API Tutorial"
+    },
+    "https://retrospectivewiki.org/index.php?title=The_Prime_Directive": {
+      "fetchedAt": "2026-08-29T19:13:24.985Z",
+      "ok": true,
+      "domain": "RETROSPECTIVEWIKI.ORG",
+      "title": "The Prime Directive - Agile Retrospective Resource Wiki"
+    },
+    "https://robmensching.com/blog/posts/2024/03/30/a-microcosm-of-the-interactions-in-open-source-projects": {
+      "fetchedAt": "2026-08-29T19:13:34.974Z",
+      "ok": true,
+      "domain": "ROBMENSCHING.COM",
+      "title": "A Microcosm of the interactions in Open Source projects | RobMensching.com",
+      "description": "Originally a thread on Twitter about the xz/liblzma vulnerability, when I finished typing it, I realized I had a real world slice of Open Source interaction that deserved more attention."
+    },
+    "https://rollupjs.org": {
+      "fetchedAt": "2026-08-29T19:13:22.736Z",
+      "ok": true,
+      "domain": "ROLLUPJS.ORG",
+      "title": "Rollup",
+      "description": "compile JS code"
+    },
+    "https://shayy.org/posts/a-few-servers": {
+      "fetchedAt": "2026-08-29T19:13:44.980Z",
+      "ok": true,
+      "domain": "SHAYY.ORG",
+      "title": "A few servers and a load balancer.",
+      "description": "Deploying products with a few servers and a load balancer."
+    },
+    "https://signalvnoise.com/svn3/the-majestic-monolith": {
+      "fetchedAt": "2026-08-29T19:13:31.739Z",
+      "ok": true,
+      "domain": "SIGNALVNOISE.COM",
+      "title": "The Majestic Monolith",
+      "description": "Monolith by Rene Aigner Some patterns are just about the code. If your code looks like this, and you need it to do that, here’s what to do. You’d do well to study such patterns, as they give you a …",
+      "siteName": "Signal v. Noise"
+    },
+    "https://slack.engineering/building-hybrid-applications-with-electron": {
+      "fetchedAt": "2026-08-29T19:13:23.672Z",
+      "ok": true,
+      "domain": "SLACK.ENGINEERING",
+      "title": "Building Hybrid Applications with Electron",
+      "description": "Today we’ve just shipped a new version of the Slack Desktop application for macOS. We built it with Electron, and, as a result, it’s faster, sports a frameless look, and has a number of behind-the-scenes improvements to make for a much…"
+    },
+    "https://solito.dev": {
+      "fetchedAt": "2026-08-29T19:13:24.527Z",
+      "ok": true,
+      "domain": "SOLITO.DEV",
+      "title": "Welcome to Solito | Solito",
+      "description": "<img"
+    },
+    "https://spotbugs.github.io": {
+      "fetchedAt": "2026-08-29T19:13:44.612Z",
+      "ok": true,
+      "domain": "SPOTBUGS.GITHUB.IO",
+      "title": "SpotBugs"
+    },
+    "https://sre.google/books": {
+      "fetchedAt": "2026-08-29T19:13:15.815Z",
+      "ok": true,
+      "domain": "SRE.GOOGLE",
+      "title": "Google SRE book- Comprehensive guide to site reliability",
+      "description": "Explore the world of site reliability engineering with top-rated sre books. Find resources on SRE principles, best practices and the role of a reliability engineer"
+    },
+    "https://sre.google/sre-book/table-of-contents": {
+      "fetchedAt": "2026-08-29T19:13:17.986Z",
+      "ok": true,
+      "domain": "SRE.GOOGLE",
+      "title": "Google SRE - Site reliability engineering book Google index",
+      "description": "Go through the complete table of contents of sre Google book, outlined are the key topics and insights covered in this essential resource for SRE professionals."
+    },
+    "https://sre.google/workbook/table-of-contents": {
+      "fetchedAt": "2026-08-29T19:13:16.936Z",
+      "ok": true,
+      "domain": "SRE.GOOGLE",
+      "title": "Google SRE - SRE workbook table of content",
+      "description": "The site reliability workbook table of contents, navigate key SRE concepts of sre and practical strategies for building reliable, scalable systems."
+    },
+    "https://strikingloo.github.io/inlining-css": {
+      "fetchedAt": "2026-08-29T19:13:45.158Z",
+      "ok": true,
+      "domain": "STRIKINGLOO.GITHUB.IO",
+      "title": "The Unreasonable Effectiveness of Inlining CSS",
+      "description": "A case study: I inlined CSS on the site and document how that impacted its loading times and traffic.",
+      "siteName": "The Unreasonable Effectiveness of Inlining CSS"
+    },
+    "https://supabase.com": {
+      "fetchedAt": "2026-08-29T19:13:20.067Z",
+      "ok": true,
+      "domain": "SUPABASE.COM",
+      "title": "Supabase | The Postgres Development Platform",
+      "description": "Build production-grade applications with a Postgres database, Authentication, instant APIs, Realtime, Functions, Storage and Vector embeddings. Start for free.",
+      "siteName": "Supabase"
+    },
+    "https://supabase.com/blog/ipv6": {
+      "fetchedAt": "2026-08-29T19:13:15.484Z",
+      "ok": true,
+      "domain": "SUPABASE.COM",
+      "title": "Brace yourself, IPv6 is coming",
+      "description": "On February 1st 2024, AWS will start charging for IPv4 addresses. This is a big deal for the internet, and we’re here to help you prepare."
+    },
+    "https://supabase.com/blog/pg-paper-dump": {
+      "fetchedAt": "2026-08-29T19:13:16.724Z",
+      "ok": true,
+      "domain": "SUPABASE.COM",
+      "title": "Announcing Data Preservation Service",
+      "description": "Secure, reliable and timeless backups"
+    },
+    "https://supabase.com/docs/guides/auth": {
+      "fetchedAt": "2026-08-29T19:13:14.266Z",
+      "ok": true,
+      "domain": "SUPABASE.COM",
+      "title": "Auth | Supabase Docs",
+      "description": "Use Supabase to authenticate and authorize your users."
+    },
+    "https://supabase.com/docs/guides/deployment/managing-environments?queryGroups=environment&environment=ci": {
+      "fetchedAt": "2026-08-29T19:13:18.947Z",
+      "ok": true,
+      "domain": "SUPABASE.COM",
+      "title": "Managing Environments | Supabase Docs",
+      "description": "Manage multiple environments using Database Migrations and GitHub Actions."
+    },
+    "https://supabase.com/docs/guides/troubleshooting/rls-performance-and-best-practices-Z5Jjwv": {
+      "fetchedAt": "2026-08-29T19:13:17.841Z",
+      "ok": true,
+      "domain": "SUPABASE.COM",
+      "title": "Supabase Docs | Troubleshooting | RLS Performance and Best Practices",
+      "description": "Supabase is the Postgres development platform providing all the backend features you need to build a product."
+    },
+    "https://svelte.dev": {
+      "fetchedAt": "2026-08-29T19:13:19.507Z",
+      "ok": true,
+      "domain": "SVELTE.DEV",
+      "title": "Svelte • Web development for the rest of us",
+      "description": "Web development for the rest of us"
+    },
+    "https://svelte.dev/blog/svelte-5-is-alive": {
+      "fetchedAt": "2026-08-29T19:13:20.548Z",
+      "ok": true,
+      "domain": "SVELTE.DEV",
+      "title": "Svelte 5 is alive",
+      "description": "Our biggest release yet"
+    },
+    "https://swc.rs": {
+      "fetchedAt": "2026-08-29T19:13:22.831Z",
+      "ok": true,
+      "domain": "SWC.RS",
+      "title": "Rust-based platform for the Web - SWC",
+      "description": "SWC is an extensible Rust-based platform for the next generation of fast developer tools. It’s used by tools like Next.js, Parcel, and Deno, as well as companies like Vercel, ByteDance, Tencent, Shopify, Trip.com, and more. SWC can be used…"
+    },
+    "https://t4stack.com": {
+      "fetchedAt": "2026-08-29T19:13:24.928Z",
+      "ok": true,
+      "domain": "T4STACK.COM",
+      "title": "T4 App - Universal React Starter Kit",
+      "description": "Open Source, Full-Stack Starter Kit for Shipping Universal React Apps.",
+      "siteName": "T4 App Stack"
+    },
+    "https://tailscale.com": {
+      "fetchedAt": "2026-08-29T19:13:45.656Z",
+      "ok": true,
+      "domain": "TAILSCALE.COM",
+      "title": "Tailscale | Secure Connectivity for AI, IoT & Multi-Cloud",
+      "description": "The connectivity platform for devs, IT, and security teams. Zero Trust identity-based access that deploys in minutes and scales to every resource. Start free."
+    },
+    "https://tailwindcss.com": {
+      "fetchedAt": "2026-08-29T19:13:21.580Z",
+      "ok": true,
+      "domain": "TAILWINDCSS.COM",
+      "title": "Tailwind CSS - Rapidly build modern websites without ever leaving your HTML.",
+      "description": "Tailwind CSS is a utility-first CSS framework for rapidly building modern websites without ever leaving your HTML."
+    },
+    "https://tailwindcss.com/blog/tailwindcss-v4-alpha": {
+      "fetchedAt": "2026-08-29T19:13:22.665Z",
+      "ok": true,
+      "domain": "TAILWINDCSS.COM",
+      "title": "Open-sourcing our progress on Tailwind CSS v4.0",
+      "description": "We just tagged the first public v4.0.0-alpha so you can start experimenting with it and help us get to a stable release later this year."
+    },
+    "https://tamagui.dev": {
+      "fetchedAt": "2026-08-29T19:13:24.841Z",
+      "ok": true,
+      "domain": "TAMAGUI.DEV",
+      "title": "Tamagui",
+      "description": "React Native style library and UI kit with the best web performance",
+      "siteName": "Tamagui"
+    },
+    "https://techblog.bozho.net/orm-haters-dont-get-it": {
+      "fetchedAt": "2026-08-29T19:13:11.994Z",
+      "ok": true,
+      "domain": "TECHBLOG.BOZHO.NET",
+      "title": "ORM Haters Don’t Get It - Bozho’s tech blog",
+      "description": "I’ve seen tons of articles and comments (especially comments) that tell us how bad, crappy and wrong is the concept of ORM (object-relational mapping). Here are the usual claims, andContinue reading",
+      "siteName": "Bozho’s tech blog"
+    },
+    "https://techcrunch.com/2024/01/22/disney-holotile": {
+      "fetchedAt": "2026-08-29T19:13:29.077Z",
+      "ok": true,
+      "domain": "TECHCRUNCH.COM",
+      "title": "Disney offers an elegant solution to VR’s movement problem | TechCrunch",
+      "description": "Remember the Virtuix Omni? I’ll never forget trying out an early version of the virtual reality treadmill in a hotel suite many E3s ago. The system, which",
+      "siteName": "TechCrunch"
+    },
+    "https://techcrunch.com/2024/03/06/apple-terminates-epic-games-developer-account-calling-it-a-threat-to-the-ios-ecosystem": {
+      "fetchedAt": "2026-08-29T19:13:30.904Z",
+      "ok": true,
+      "domain": "TECHCRUNCH.COM",
+      "title": "Apple terminates Epic Games developer account calling it a ‘threat’ to the iOS ecosystem | TechCrunch",
+      "description": "The Apple-Epic saga has taken a new turn today as the Fortnite game developer, Epic Games, shared that Apple has terminated its developer account. This is",
+      "siteName": "TechCrunch"
+    },
+    "https://technology.riotgames.com/news/taxonomy-tech-debt": {
+      "fetchedAt": "2026-08-29T19:13:42.034Z",
+      "ok": true,
+      "domain": "TECHNOLOGY.RIOTGAMES.COM",
+      "title": "A Taxonomy of Tech Debt",
+      "description": "Hi there. I’m Bill “LtRandolph” Clark, and I’m the engineering manager for the Champions team on LoL . I’ve worked on several different teams on League over the past years, but one focus has been consistent: I’m obsessed with tech debt. I…",
+      "siteName": "Riot Games"
+    },
+    "https://termly.io/pricing": {
+      "fetchedAt": "2026-08-29T19:13:37.827Z",
+      "ok": true,
+      "domain": "TERMLY.IO",
+      "title": "Pricing - Termly",
+      "description": "Learn more about Termly’s different plans and pricing. We offer solutions for various levels of data privacy compliance needs.",
+      "siteName": "Termly"
+    },
+    "https://trpc.io/docs/client/nextjs/setup": {
+      "fetchedAt": "2026-08-29T19:13:08.307Z",
+      "ok": true,
+      "domain": "TRPC.IO",
+      "title": "Set up with Next.js Pages Router | tRPC",
+      "description": "This guide is for the Next.js Pages Router. If you are using the Next.js App Router, see the App Router setup guide instead."
+    },
+    "https://twitter.com/discord/status/822874230631100416": {
+      "fetchedAt": "2026-08-29T19:13:24.340Z",
+      "ok": true,
+      "domain": "TWITTER.COM",
+      "title": "Discord (@discord) on X",
+      "description": "@_ihatethings_ We use electron for the desktop app, so it’s all javascript and react!",
+      "siteName": "X (formerly Twitter)"
+    },
+    "https://typicode.github.io/husky": {
+      "fetchedAt": "2026-08-29T19:13:44.756Z",
+      "ok": true,
+      "domain": "TYPICODE.GITHUB.IO",
+      "title": "Husky",
+      "description": "Git hooks made easy"
+    },
+    "https://ui.shadcn.com": {
+      "fetchedAt": "2026-08-29T19:13:20.876Z",
+      "ok": true,
+      "domain": "UI.SHADCN.COM",
+      "title": "The Foundation for your Design System - shadcn/ui",
+      "description": "A set of beautifully designed components that you can customize, extend, and build on. Start here then make it your own. Open Source. Open Code."
+    },
+    "https://uigarage.net": {
+      "fetchedAt": "2026-08-29T19:13:23.260Z",
+      "ok": true,
+      "domain": "UIGARAGE.NET",
+      "title": "UI Garage Website"
+    },
+    "https://unocss.dev": {
+      "fetchedAt": "2026-08-29T19:13:21.258Z",
+      "ok": true,
+      "domain": "UNOCSS.DEV",
+      "title": "UnoCSS",
+      "description": "The instant on-demand Atomic CSS engine"
+    },
+    "https://unocss.dev/presets/attributify": {
+      "fetchedAt": "2026-08-29T19:13:22.376Z",
+      "ok": true,
+      "domain": "UNOCSS.DEV",
+      "title": "UnoCSS",
+      "description": "The instant on-demand Atomic CSS engine"
+    },
+    "https://vanilla.js.org": {
+      "fetchedAt": "2026-08-29T19:13:19.356Z",
+      "ok": true,
+      "domain": "VANILLA.JS.ORG",
+      "title": "Vanilla JS #",
+      "description": "Vanilla JS is a fast, lightweight, cross-platform framework for building incredible, powerful JavaScript applications.",
+      "siteName": "vanilla-js-dom"
+    },
+    "https://vercel.com/docs/accounts/plans/hobby": {
+      "fetchedAt": "2026-08-29T19:13:07.904Z",
+      "ok": false
+    },
+    "https://vercel.com/docs/cli/env": {
+      "fetchedAt": "2026-08-29T19:13:09.013Z",
+      "ok": false
+    },
+    "https://vuejs.org": {
+      "fetchedAt": "2026-08-29T19:13:18.707Z",
+      "ok": true,
+      "domain": "VUEJS.ORG",
+      "title": "Vue.js",
+      "description": "Vue.js - The Progressive JavaScript Framework"
+    },
+    "https://web.dev/articles/extract-critical-css": {
+      "fetchedAt": "2026-08-29T19:13:45.075Z",
+      "ok": true,
+      "domain": "WEB.DEV",
+      "title": "Extract critical CSS | Articles | web.dev",
+      "description": "Learn how to improve render times with critical CSS technique and how to choose the best tool for your project.",
+      "siteName": "web.dev"
+    },
+    "https://web.dev/explore/fast": {
+      "fetchedAt": "2026-08-29T19:13:46.461Z",
+      "ok": true,
+      "domain": "WEB.DEV",
+      "title": "Fast load times | web.dev",
+      "siteName": "web.dev"
+    },
+    "https://webpack.js.org": {
+      "fetchedAt": "2026-08-29T19:13:22.676Z",
+      "ok": true,
+      "domain": "WEBPACK.JS.ORG",
+      "title": "webpack",
+      "description": "webpack is a module bundler. Its main purpose is to bundle JavaScript files for usage in a browser, yet it is also capable of transforming, bundling, or packaging just about any resource or asset.",
+      "siteName": "webpack"
+    },
+    "https://winterpm.com": {
+      "fetchedAt": "2026-08-29T19:13:42.397Z",
+      "ok": true,
+      "domain": "WINTERPM.COM",
+      "description": "communications production"
+    },
+    "https://www.adminer.org": {
+      "fetchedAt": "2026-08-29T19:13:31.825Z",
+      "ok": true,
+      "domain": "ADMINER.ORG",
+      "title": "Adminer - Database management in a single PHP file",
+      "description": "Adminer is available for: MySQL, MariaDB, PostgreSQL, CockroachDB, SQLite, MS SQL, Oracle. Others can be added via plugin: Elasticsearch, SimpleDB, MongoDB, Redis, Firebird, ClickHouse."
+    },
+    "https://www.amazingcto.com/postgres-for-everything": {
+      "fetchedAt": "2026-08-29T19:13:30.599Z",
+      "ok": true,
+      "domain": "AMAZINGCTO.COM",
+      "title": "Just Use Postgres for Everything",
+      "description": "Replace Redis, MongoDB, Kafka & more with PostgreSQL. Reduce complexity, boost development speed. Complete guide with real examples.",
+      "siteName": "Amazing CTO"
+    },
+    "https://www.apollographql.com/docs/react/data/subscriptions": {
+      "fetchedAt": "2026-08-29T19:13:09.865Z",
+      "ok": true,
+      "domain": "APOLLOGRAPHQL.COM",
+      "title": "Subscriptions",
+      "description": "Get real-time updates from your GraphQL server",
+      "siteName": "Apollo GraphQL Docs"
+    },
+    "https://www.bitsand.cloud/posts/slashing-data-transfer-costs": {
+      "fetchedAt": "2026-08-29T19:13:28.480Z",
+      "ok": true,
+      "domain": "BITSAND.CLOUD",
+      "title": "Slashing Data Transfer Costs in AWS by 99% - Bits and Cloud"
+    },
+    "https://www.churchofjesuschrist.org/church/news/new-tree-of-life-app-lets-you-explore-and-teach-lehis-vision?lang=eng": {
+      "fetchedAt": "2026-08-29T19:13:28.770Z",
+      "ok": true,
+      "domain": "CHURCHOFJESUSCHRIST.ORG",
+      "title": "Church Newsroom - Official Newsroom of the Church of Jesus Christ of Latter-day Saints",
+      "description": "Church Newsroom - Official Newsroom of the Church of Jesus Christ of Latter-day Saints",
+      "siteName": "newsroom.churchofjesuschrist.org"
+    },
+    "https://www.cnbc.com/2024/01/29/elon-musks-neuralink-implants-brain-tech-in-human-patient-for-the-first-time.html": {
+      "fetchedAt": "2026-08-29T19:13:29.881Z",
+      "ok": true,
+      "domain": "CNBC.COM",
+      "title": "Elon Musk’s Neuralink implants brain tech in human patient for the first time",
+      "description": "The in-human clinical trial marks just one step on Neuralink’s path toward commercialization.",
+      "siteName": "CNBC"
+    },
+    "https://www.darrenhorrocks.co.uk/stop-designing-web-applications-for-millions": {
+      "fetchedAt": "2026-08-29T19:13:43.246Z",
+      "ok": true,
+      "domain": "DARRENHORROCKS.CO.UK",
+      "title": "Stop Designing Your Web Application for Millions of Users When You Don’t Even Have 100",
+      "description": "It’s easy to get carried away when you’re building a new web app. You’ve got big ideas, you picture millions of users flocking to your platform, and you start imagining the kind of infrastructure needed to handle all that traffic. So, you…"
+    },
+    "https://www.docker.com": {
+      "fetchedAt": "2026-08-29T19:13:46.593Z",
+      "ok": true,
+      "domain": "DOCKER.COM",
+      "title": "Docker: Accelerated Container Application Development",
+      "description": "Docker is a platform designed to help developers build, share, and run container applications. We handle the tedious setup, so you can focus on the code.",
+      "siteName": "Docker"
+    },
+    "https://www.electronjs.org": {
+      "fetchedAt": "2026-08-29T19:13:23.402Z",
+      "ok": true,
+      "domain": "ELECTRONJS.ORG",
+      "title": "Build cross-platform desktop apps with JavaScript, HTML, and CSS | Electron",
+      "description": "Build cross-platform desktop apps with JavaScript, HTML, and CSS"
+    },
+    "https://www.figma.com/resource-library/low-fidelity-prototyping": {
+      "fetchedAt": "2026-08-29T19:13:40.608Z",
+      "ok": true,
+      "domain": "FIGMA.COM",
+      "title": "Low-Fidelity Prototyping: What Is It and How Can It Help? | Figma",
+      "description": "Low-fidelity prototyping lets you quickly test and validate early-stage design concepts. Learn how to create low-fidelity prototypes with Figma.",
+      "siteName": "Figma"
+    },
+    "https://www.forbes.com/sites/douglaslaney/2025/04/09/selling-ai-strategy-to-employees-shopify-ceos-manifesto": {
+      "fetchedAt": "2026-08-29T19:13:45.277Z",
+      "ok": false
+    },
+    "https://www.freecodecamp.org/news/a-beginner-friendly-introduction-to-containers-vms-and-docker-79a9e3e119b": {
+      "fetchedAt": "2026-08-29T19:13:14.528Z",
+      "ok": true,
+      "domain": "FREECODECAMP.ORG",
+      "title": "A Beginner-Friendly Introduction to Containers, VMs and Docker",
+      "description": "By Preethi Kasireddy If you’re a programmer or techie, chances are you’ve at least heard of Docker: a helpful tool for packing, shipping, and running applications within “containers.” It’d be hard not to, with all the attention it’s…",
+      "siteName": "freeCodeCamp.org"
+    },
+    "https://www.freecodecamp.org/news/aws-iam-explained": {
+      "fetchedAt": "2026-08-29T19:13:15.692Z",
+      "ok": true,
+      "domain": "FREECODECAMP.ORG",
+      "title": "AWS Identity and Access Management (IAM) – Explained With an Analogy",
+      "description": "AWS IAM (Identity and Access Management) gives you control over who can access your AWS services and resources based on some predefined permissions. The two keywords here are “who” and “permissions”. “Who” refers to a specific identity…",
+      "siteName": "freeCodeCamp.org"
+    },
+    "https://www.freecodecamp.org/news/how-to-automate-database-migrations-in-mongodb-d6b68efe084e": {
+      "fetchedAt": "2026-08-29T19:13:13.358Z",
+      "ok": true,
+      "domain": "FREECODECAMP.ORG",
+      "title": "How to automate database migrations in MongoDB",
+      "description": "By Shailesh Shekhawat Introduction As a software developer at some point, you might have to deal with database migrations in one way or another. As software or applications evolve and improve over the time, your database must as well. And…",
+      "siteName": "freeCodeCamp.org"
+    },
+    "https://www.google.com/books/edition/_/zzczEAAAQBAJ?hl=en&gbpv=1": {
+      "fetchedAt": "2026-08-29T19:13:32.856Z",
+      "ok": true,
+      "domain": "GOOGLE.COM",
+      "title": "Dependency Injection Principles, Practices, and Patterns",
+      "description": "SummaryDependency Injection Principles, Practices, and Patterns teaches you to use DI to reduce hard-coded dependencies between application components. You’ll start by learning what DI is and what types of applications will benefit from…",
+      "siteName": "Google Books"
+    },
+    "https://www.hackthebox.com/hacker": {
+      "fetchedAt": "2026-08-29T19:13:39.070Z",
+      "ok": true,
+      "domain": "HACKTHEBOX.COM",
+      "title": "Hack The Box: Cybersecurity Training For The Best",
+      "description": "Join Hack The Box to learn cybersecurity through hands-on labs and challenges. Advance your skills, earn certifications, and connect with a thriving community of cybersecurity professionals."
+    },
+    "https://www.hackthissite.org": {
+      "fetchedAt": "2026-08-29T19:13:39.880Z",
+      "ok": true,
+      "domain": "HACKTHISSITE.ORG",
+      "title": "HackThisSite",
+      "description": "HackThisSite.org is a free, safe and legal training ground for hackers to test and expand their ethical hacking skills with challenges, CTFs, and more."
+    },
+    "https://www.hackusu.com": {
+      "fetchedAt": "2026-08-29T19:13:30.188Z",
+      "ok": false
+    },
+    "https://www.hetzner.com": {
+      "fetchedAt": "2026-08-29T19:13:46.296Z",
+      "ok": true,
+      "domain": "HETZNER.COM",
+      "title": "Günstige Dedicated Server, Cloud & Hosting aus Deutschland",
+      "description": "Günstige Hosting-Lösungen, Dedicated Server und Cloud-Services bei Hetzner ✓ DSGVO-konform ✓ günstige Preise ✓ 100 % grüne Energie"
+    },
+    "https://www.hotjar.com": {
+      "fetchedAt": "2026-08-29T19:13:25.743Z",
+      "ok": true,
+      "domain": "HOTJAR.COM",
+      "title": "Contentsquare + Hotjar | powering better digital experiences",
+      "description": "Contentsquare, the global leader in digital experience analytics, has joined forces with Hotjar, the leading product experience insights platform in the midsize and SMB market."
+    },
+    "https://www.ibm.com/topics/data-replication": {
+      "fetchedAt": "2026-08-29T19:13:33.824Z",
+      "ok": true,
+      "domain": "IBM.COM",
+      "title": "What Is Data Replication? | IBM",
+      "description": "Data replication is the process of creating and maintaining multiple copies of the same data to help ensure data availability, reliability and resilience."
+    },
+    "https://www.kurtosis.com": {
+      "fetchedAt": "2026-08-29T19:13:25.932Z",
+      "ok": true,
+      "domain": "KURTOSIS.COM",
+      "title": "Kurtosis OSS",
+      "description": "The open source dev environment engine for blockchain infra."
+    },
+    "https://www.meetup.com/utah-java-users-group/events/296259318": {
+      "fetchedAt": "2026-08-29T19:13:30.507Z",
+      "ok": true,
+      "domain": "MEETUP.COM",
+      "title": "Venkat Subramaniam! Design Trade Offs in Modern Architectures, Thu, Feb 15, 2024, 6:00 PM | Meetup",
+      "description": "* 6pm Pizza * 6:30-7:45 **Presentation** * 7:45-8:00 Group Discussion / Q&A * 8:00 Door prizes **Design Trade Offs in Modern Architectures** Over the years we have learne",
+      "siteName": "Meetup"
+    },
+    "https://www.metasploit.com": {
+      "fetchedAt": "2026-08-29T19:13:39.594Z",
+      "ok": true,
+      "domain": "METASPLOIT.COM",
+      "title": "Metasploit | Penetration Testing Software, Pen Testing Security | Metasploit",
+      "description": "Find security issues, verify vulnerability mitigations & manage security assessments with Metasploit. Get the world’s best penetration testing software now.",
+      "siteName": "Metasploit"
+    },
+    "https://www.mongodb.com/features/database-sharding-explained": {
+      "fetchedAt": "2026-08-29T19:13:32.615Z",
+      "ok": true,
+      "domain": "MONGODB.COM",
+      "title": "Database Sharding: Concepts & Examples",
+      "description": "Learn what database sharding is, when to use it, and the different types of sharding.",
+      "siteName": "MongoDB"
+    },
+    "https://www.nativewind.dev": {
+      "fetchedAt": "2026-08-29T19:13:24.681Z",
+      "ok": true,
+      "domain": "NATIVEWIND.DEV",
+      "title": "Nativewind",
+      "description": "Use Tailwind in React Native."
+    },
+    "https://www.nngroup.com/articles/ten-usability-heuristics": {
+      "fetchedAt": "2026-08-29T19:13:41.149Z",
+      "ok": true,
+      "domain": "NNGROUP.COM",
+      "title": "10 Usability Heuristics for User Interface Design",
+      "description": "Jakob Nielsen’s 10 principles for interaction design. They are called “heuristics” because they are broad rules of thumb and not specific usability guidelines.",
+      "siteName": "Nielsen Norman Group"
+    },
+    "https://www.npr.org/2024/04/01/1242019127/google-incognito-mode-settlement-search-history": {
+      "fetchedAt": "2026-08-29T19:13:45.757Z",
+      "ok": false
+    },
+    "https://www.prisma.io/docs/guides/other/troubleshooting-orm/help-articles/nextjs-prisma-client-monorepo": {
+      "fetchedAt": "2026-08-29T19:13:08.143Z",
+      "ok": true,
+      "domain": "PRISMA.IO",
+      "title": "Comprehensive Guide to Using Prisma ORM with Next.js",
+      "description": "Learn best practices, monorepo strategies, and dynamic usage techniques for Prisma ORM in Next.js applications.",
+      "siteName": "Prisma"
+    },
+    "https://www.radix-ui.com": {
+      "fetchedAt": "2026-08-29T19:13:20.695Z",
+      "ok": true,
+      "domain": "RADIX-UI.COM",
+      "title": "Radix UI",
+      "description": "Components, icons, and colors for building high‑quality, accessible UI. Free and open-source."
+    },
+    "https://www.serverless.com": {
+      "fetchedAt": "2026-08-29T19:13:26.579Z",
+      "ok": true,
+      "domain": "SERVERLESS.COM",
+      "title": "Serverless Framework - Build Serverless Applications on AWS",
+      "description": "Deploy APIs, scheduled tasks, workflows and event-driven apps to AWS Lambda easily with the Serverless Framework.",
+      "siteName": "Serverless Framework"
+    },
+    "https://www.serverless.com/framework": {
+      "fetchedAt": "2026-08-29T19:13:27.758Z",
+      "ok": true,
+      "domain": "SERVERLESS.COM",
+      "title": "Framework | Serverless Framework",
+      "description": "Zero-friction development tooling for auto-scaling apps on AWS Lambda. Define functions and events in YAML, deploy with one command, extend with hundreds of plugins.",
+      "siteName": "Serverless Framework"
+    },
+    "https://www.slido.com": {
+      "fetchedAt": "2026-08-29T19:13:40.307Z",
+      "ok": true,
+      "domain": "SLIDO.COM",
+      "title": "Home | Slido - Audience Interaction Made Easy",
+      "description": "Slido is an easy to use Q&A and polling platform. Increase engagement at your meetings, events, and conferences.",
+      "siteName": "Slido"
+    },
+    "https://www.solidjs.com": {
+      "fetchedAt": "2026-08-29T19:13:48.303Z",
+      "ok": true,
+      "domain": "SOLIDJS.COM",
+      "title": "SolidJS",
+      "description": "Solid is a purely reactive library. It was designed from the ground up with a reactive core. It’s influenced by reactive principles developed by previous libraries."
+    },
+    "https://www.spectator.co.uk/article/ai-just-changed-the-world-again": {
+      "fetchedAt": "2026-08-29T19:13:28.964Z",
+      "ok": true,
+      "domain": "SPECTATOR.CO.UK",
+      "title": "AI just changed the world. Again",
+      "description": "Argentine President Javier Milei’s recent speech, to the World Economic Forum in Davos, has caused a stir for several reasons. First, it was someone saying something interesting at the World Economic Forum in Davos. Also, it was someone…",
+      "siteName": "The Spectator"
+    },
+    "https://www.terraform.io": {
+      "fetchedAt": "2026-08-29T19:13:30.167Z",
+      "ok": true,
+      "domain": "TERRAFORM.IO",
+      "title": "Terraform | HashiCorp Developer",
+      "description": "Explore Terraform product documentation, tutorials, and examples.",
+      "siteName": "Terraform | HashiCorp Developer"
+    },
+    "https://www.typescriptlang.org": {
+      "fetchedAt": "2026-08-29T19:13:43.934Z",
+      "ok": true,
+      "domain": "TYPESCRIPTLANG.ORG",
+      "title": "JavaScript With Syntax For Types.",
+      "description": "TypeScript extends JavaScript by adding types to the language. TypeScript speeds up your development experience by catching errors and providing fixes before you even run your code."
+    },
+    "https://www.vultr.com": {
+      "fetchedAt": "2026-08-29T19:13:28.156Z",
+      "ok": true,
+      "domain": "VULTR.COM",
+      "title": "SSD VPS Servers, Cloud Servers and Cloud Hosting",
+      "description": "Vultr Global Cloud Hosting - Brilliantly Fast SSD VPS Cloud Servers. 100% KVM Virtualization",
+      "siteName": "Vultr"
+    },
+    "https://www.vultr.com?ref=9583345": {
+      "fetchedAt": "2026-08-29T19:13:30.571Z",
+      "ok": true,
+      "domain": "VULTR.COM",
+      "title": "SSD VPS Servers, Cloud Servers and Cloud Hosting",
+      "description": "Vultr Global Cloud Hosting - Brilliantly Fast SSD VPS Cloud Servers. 100% KVM Virtualization",
+      "siteName": "Vultr"
+    },
+    "https://www.webcomponents.org/introduction": {
+      "fetchedAt": "2026-08-29T19:13:21.051Z",
+      "ok": true,
+      "domain": "WEBCOMPONENTS.ORG",
+      "title": "webcomponents.org - Discuss & share web components"
+    },
+    "https://www.windowscentral.com/software-apps/sam-altman-ai-will-make-coders-10x-more-productive-not-replace-them": {
+      "fetchedAt": "2026-08-29T19:13:45.475Z",
+      "ok": true,
+      "domain": "WINDOWSCENTRAL.COM",
+      "title": "Sam Altman claims he&rsquo;s less interested in replacing coders and now wants to make them 10x more productive with AI",
+      "description": "OpenAI CEO says he plans to use artificial intelligence to make software engineers more productive, rather than replacing them.",
+      "siteName": "Windows Central"
+    },
+    "https://www.wireshark.org": {
+      "fetchedAt": "2026-08-29T19:13:39.716Z",
+      "ok": true,
+      "domain": "WIRESHARK.ORG",
+      "title": "Wireshark • Go Deep",
+      "description": "Wireshark: The world’s most popular network protocol analyzer",
+      "siteName": "Wireshark"
+    },
+    "https://www.youtube.com/@DEFCONConference": {
+      "fetchedAt": "2026-08-29T19:13:36.376Z",
+      "ok": false
+    },
+    "https://www.youtube.com/@SteveSchoger": {
+      "fetchedAt": "2026-08-29T19:13:35.092Z",
+      "ok": false
+    },
+    "https://www.youtube.com/@SteveSchoger/videos": {
+      "fetchedAt": "2026-08-29T19:13:39.645Z",
+      "ok": false
+    },
+    "https://www.youtube.com/watch?v=7Z9rrryIOC4": {
+      "fetchedAt": "2026-08-29T19:13:38.301Z",
+      "ok": false
+    },
+    "https://www.youtube.com/watch?v=cCOL7MC4Pl0": {
+      "fetchedAt": "2026-08-29T19:13:33.759Z",
+      "ok": false
+    },
+    "https://zustand.docs.pmnd.rs/getting-started/introduction": {
+      "fetchedAt": "2026-08-29T19:13:41.379Z",
+      "ok": false
+    }
+  }
+}

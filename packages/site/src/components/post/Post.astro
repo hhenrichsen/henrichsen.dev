@@ -3,7 +3,9 @@ import BaseLayout from "../core/BaseLayout.astro";
 import Date from "../core/Date.astro";
 import SeamRail from "./SeamRail.astro";
 import Backlinks from "./Backlinks.astro";
+import Mentions from "./Mentions.astro";
 import { getBacklinks } from "../../util/backlinks";
+import { getMentions } from "../../util/external/store";
 import HeatFill from "./HeatFill.astro";
 import MathStyles from "../mdx/MathStyles.astro";
 import { getReadingTime } from "../../util/ReadingTime";
@@ -15,6 +17,8 @@ const { post } = Astro.props;
 
 const BACKLINKS_ID = "linked-from";
 const BACKLINKS_LABEL = "Linked from";
+const MENTIONS_ID = "from-around-the-web";
+const MENTIONS_LABEL = "From around the web";
 
 const frontmatter = post.data;
 const readingTime = getReadingTime(post.body);
@@ -23,14 +27,16 @@ const hasMath = Boolean((remarkPluginFrontmatter as Record<string, unknown>).has
 const title = displayTitle(frontmatter, post.id);
 const hasSeamRail = headings.some((h) => h.depth >= 2 && h.depth <= 4);
 const backlinks = await getBacklinks(canonicalPath(post));
-// The generated section closes the page after the article's own apparatus —
+const mentions = getMentions(canonicalPath(post));
+// The generated sections close the page after the article's own apparatus —
 // the footnotes remark-margin-footnotes appends included — so the reader
-// finishes this post before being offered what points at it. It is a real
-// h2, so the rail carries it alongside the prose sections, and it is absent
-// when it has no rows.
+// finishes this post before being offered what points at it: first this
+// site, then everywhere else. Both are real h2s, so the rail carries them
+// alongside the prose sections, and each is absent when it has no rows.
 const railHeadings = [
   ...headings,
   ...(backlinks.length > 0 ? [{ depth: 2, slug: BACKLINKS_ID, text: BACKLINKS_LABEL }] : []),
+  ...(mentions.length > 0 ? [{ depth: 2, slug: MENTIONS_ID, text: MENTIONS_LABEL }] : []),
 ];
 const tags: string[] = frontmatter.tags ?? [];
 const heat = "heat" in frontmatter ? frontmatter.heat : undefined;
@@ -144,6 +150,9 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
           <Content />
           {backlinks.length > 0 && (
             <Backlinks backlinks={backlinks} id={BACKLINKS_ID} label={BACKLINKS_LABEL} />
+          )}
+          {mentions.length > 0 && (
+            <Mentions mentions={mentions} id={MENTIONS_ID} label={MENTIONS_LABEL} />
           )}
         </div>
       </div>

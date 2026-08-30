@@ -753,11 +753,14 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
   // page has finished rendering, on idle. Both paths go through
   // loadGardenShard, so a hover that beats the prefetch joins the same
   // request instead of starting a second one.
-  // Mirrors src/garden/hover-cards.ts, which owns the selector once the
+  // Mirrors src/garden/hover-cards.ts, which owns both selectors once the
   // chunk lands.
   import type { GardenShard } from "../../garden/shard";
 
-  const GARDEN_TRIGGER = "a.garden-link";
+  const GARDEN_TRIGGER = 'a.garden-link, .e-content a[href^="http"]';
+  const GARDEN_SKIP =
+    ".transclude, .prose-figure, .figure-block, .mc-figure, .fiddle-figure, .derivation," +
+    " .code-shell, .terminal, .footnotes, .footnote-note, .backlinks, .mentions";
   const GARDEN_FINE_POINTER = "(hover: hover) and (pointer: fine)";
   const GARDEN_OPEN_MS = 140;
   const GARDEN_IDLE_TIMEOUT_MS = 2000;
@@ -800,7 +803,9 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
   function gardenTriggerFrom(target: EventTarget | null): HTMLAnchorElement | null {
     if (!(target instanceof Element)) return null;
     const trigger = target.closest(GARDEN_TRIGGER);
-    return trigger instanceof HTMLAnchorElement ? trigger : null;
+    if (!(trigger instanceof HTMLAnchorElement)) return null;
+    if (trigger.classList.contains("garden-link")) return trigger;
+    return trigger.closest(GARDEN_SKIP) ? null : trigger;
   }
 
   async function startGarden(trigger: HTMLAnchorElement): Promise<void> {
@@ -834,7 +839,9 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
       if (!gardenArmed) return;
       if (window.matchMedia(GARDEN_FINE_POINTER).matches) return;
       const trigger = gardenTriggerFrom(e.target);
-      if (!trigger) return;
+      // A tap only previews a garden link; an external link may have nothing
+      // cached, and a tap that does nothing is worse than no card.
+      if (!trigger?.classList.contains("garden-link")) return;
       e.preventDefault();
       void startGarden(trigger);
     },
