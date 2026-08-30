@@ -201,6 +201,7 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
 <script>
   import { ENGINE_VERSION } from "../../motion-canvas/engine-version";
   import { FIDDLE_VENDOR_STAMP } from "../../fiddle/vendor-stamp.generated";
+  import { relativeDateText } from "../../util/relativeDate";
 
   document.addEventListener("astro:before-swap", (e) => {
     const isLatte = document.documentElement.classList.contains("light");
@@ -869,6 +870,22 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
 
   document.addEventListener("astro:page-load", initSearchActivator);
   initSearchActivator();
+
+  // Date.astro's static HTML is the absolute date; this swaps the visible
+  // text to a relative form once, on load — the absolute value stays in
+  // datetime/title. No timers: it never updates again until the next load.
+  function updateRelativeDates(): void {
+    const now = new Date();
+    document.querySelectorAll<HTMLTimeElement>(".js-relative-date").forEach((el) => {
+      const iso = el.getAttribute("datetime");
+      const target = iso ? new Date(iso) : null;
+      if (!target || Number.isNaN(target.getTime())) return;
+      el.textContent = relativeDateText(now, target);
+    });
+  }
+
+  document.addEventListener("astro:page-load", updateRelativeDates);
+  updateRelativeDates();
 
   document.addEventListener("astro:before-swap", () => {
     if (searchModule) void searchModule.then((mod) => mod.disposeSearchOverlay());

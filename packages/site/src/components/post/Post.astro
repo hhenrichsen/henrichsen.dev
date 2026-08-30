@@ -122,9 +122,8 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
       </div>
     </div>
 
-    {/* Machine-readable publish date for the dt-published microformat —
-        Date.astro renders a relative distance, not an absolute value, so
-        this stays hidden rather than duplicating visible text. */}
+    {/* Machine-readable publish date for the dt-published microformat, kept
+        as its own node independent of Date.astro's own display. */}
     <time
       class="dt-published"
       datetime={frontmatter.date.toISOString()}
