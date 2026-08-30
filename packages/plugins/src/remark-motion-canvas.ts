@@ -692,59 +692,111 @@ export function createPlayerNode(
   };
 }
 
-// The animation pane's own min/max width in the resizable split, and the
-// default the static grid (and a divider double-click/Home/End reset) uses.
-// Duplicated in BaseLayout.astro's divider drag/keyboard handlers (a
-// different package — no shared constants module exists for this) — keep
-// both in sync if either changes.
-export const FIDDLE_ANIM_MIN_WIDTH = 180;
-export const FIDDLE_ANIM_MAX_WIDTH = 480;
-export const FIDDLE_ANIM_DEFAULT_WIDTH = 296;
+// The animation pane's own floor in the resizable split, and the default
+// the static grid (and a resizer double-click reset) uses. There is no
+// fixed ceiling: the pane takes whatever the split's measured width leaves
+// once the code column keeps its own floor.
+const FIDDLE_ANIM_MIN_WIDTH = 180;
+const FIDDLE_ANIM_DEFAULT_WIDTH = 296;
 
-// The pane-resize divider sitting between the code and animation panes
-// (window-splitter ARIA pattern: a focusable role="separator", not a
-// button). BaseLayout.astro's page-chrome delegate drags/nudges it by
-// writing `--fiddle-anim-width` onto the closest `.fiddle-split`; this node
-// only has to exist and be reachable pre-activation, same as the fullscreen
-// and copy chips.
-function createFiddleDivider(): MdxJsxFlowElement {
+// The console's floor and default. It only resizes in workspace fullscreen,
+// where the frame owns the viewport height and the split gives up whatever
+// the console takes; the flow layout keeps its fixed strip.
+const FIDDLE_CONSOLE_MIN_HEIGHT = 80;
+const FIDDLE_CONSOLE_DEFAULT_HEIGHT = 180;
+
+interface FiddleResizer {
+  className: string;
+  orientation: "vertical" | "horizontal";
+  label: string;
+  // The custom property this resizer writes, the ancestor it writes it on,
+  // and the descendant whose current size seeds a drag.
+  property: string;
+  owner: string;
+  measure: string;
+  // The element whose measured size both sides share, and the custom
+  // property on it holding what the other side keeps. Ceiling = that
+  // measured size, less the reserve and the resizer's own track.
+  space: string;
+  reserve: string;
+  min: number;
+  fallback: number;
+}
+
+// A window-splitter (ARIA separator pattern: a focusable role="separator",
+// not a button). Every bound and selector the drag/keyboard handlers need
+// rides on the node itself, so BaseLayout.astro's page-chrome delegate
+// stays axis-agnostic and holds no copy of these numbers. The node only has
+// to exist and be reachable pre-activation, same as the fullscreen and copy
+// chips.
+//
+// The static aria-value* triple describes the un-scripted widget, which
+// cannot move at all: min, max and now are all the rendered default. The
+// delegate measures the real range and rewrites min/max on page load, on
+// viewport resize and on fullscreen change.
+function createFiddleResizer(spec: FiddleResizer): MdxJsxFlowElement {
   return {
     type: "mdxJsxFlowElement",
     name: "div",
     attributes: [
-      { type: "mdxJsxAttribute", name: "class", value: "fiddle-divider" },
+      {
+        type: "mdxJsxAttribute",
+        name: "class",
+        value: `fiddle-resizer ${spec.className}`,
+      },
       { type: "mdxJsxAttribute", name: "role", value: "separator" },
-      { type: "mdxJsxAttribute", name: "aria-orientation", value: "vertical" },
-      {
-        type: "mdxJsxAttribute",
-        name: "aria-label",
-        value: "Resize code and preview panes",
-      },
-      {
-        type: "mdxJsxAttribute",
-        name: "aria-valuemin",
-        value: String(FIDDLE_ANIM_MIN_WIDTH),
-      },
-      {
-        type: "mdxJsxAttribute",
-        name: "aria-valuemax",
-        value: String(FIDDLE_ANIM_MAX_WIDTH),
-      },
-      {
-        type: "mdxJsxAttribute",
-        name: "aria-valuenow",
-        value: String(FIDDLE_ANIM_DEFAULT_WIDTH),
-      },
+      { type: "mdxJsxAttribute", name: "aria-orientation", value: spec.orientation },
+      { type: "mdxJsxAttribute", name: "aria-label", value: spec.label },
+      { type: "mdxJsxAttribute", name: "aria-valuemin", value: String(spec.fallback) },
+      { type: "mdxJsxAttribute", name: "aria-valuemax", value: String(spec.fallback) },
+      { type: "mdxJsxAttribute", name: "aria-valuenow", value: String(spec.fallback) },
+      { type: "mdxJsxAttribute", name: "data-resize-var", value: spec.property },
+      { type: "mdxJsxAttribute", name: "data-resize-owner", value: spec.owner },
+      { type: "mdxJsxAttribute", name: "data-resize-measure", value: spec.measure },
+      { type: "mdxJsxAttribute", name: "data-resize-space", value: spec.space },
+      { type: "mdxJsxAttribute", name: "data-resize-reserve", value: spec.reserve },
+      { type: "mdxJsxAttribute", name: "data-resize-min", value: String(spec.min) },
+      { type: "mdxJsxAttribute", name: "data-resize-default", value: String(spec.fallback) },
       { type: "mdxJsxAttribute", name: "tabindex", value: "0" },
     ],
     children: [],
   };
 }
 
-// A collapse/restore toggle chip for one pane. `data-collapse-target`
-// names which pane it hides; BaseLayout's delegate reads it to flip
-// `.fiddle-split`'s `data-collapsed` (only one pane can be collapsed at a
-// time).
+function createFiddlePaneDivider(): MdxJsxFlowElement {
+  return createFiddleResizer({
+    className: "fiddle-divider",
+    orientation: "vertical",
+    label: "Resize code and preview panes",
+    property: "--fiddle-anim-width",
+    owner: ".fiddle-split",
+    measure: ".fiddle-pane-animation",
+    space: ".fiddle-split",
+    reserve: "--fiddle-code-min",
+    min: FIDDLE_ANIM_MIN_WIDTH,
+    fallback: FIDDLE_ANIM_DEFAULT_WIDTH,
+  });
+}
+
+function createFiddleConsoleDivider(): MdxJsxFlowElement {
+  return createFiddleResizer({
+    className: "fiddle-console-divider",
+    orientation: "horizontal",
+    label: "Resize console",
+    property: "--fiddle-console-height",
+    owner: ".fiddle-drawer",
+    measure: ".fiddle-drawer__body",
+    space: ".fiddle-frame",
+    reserve: "--fiddle-console-reserve",
+    min: FIDDLE_CONSOLE_MIN_HEIGHT,
+    fallback: FIDDLE_CONSOLE_DEFAULT_HEIGHT,
+  });
+}
+
+// A pane-visibility toggle chip. Pressed means the pane is on screen, so
+// both chips ship pressed. `data-collapse-target` names the pane;
+// BaseLayout's delegate reads it to flip `.fiddle-split`'s `data-collapsed`
+// (only one pane can be collapsed at a time).
 function createFiddleCollapseChip(
   target: "code" | "animation",
   label: string,
@@ -756,8 +808,8 @@ function createFiddleCollapseChip(
       { type: "mdxJsxAttribute", name: "class", value: "fiddle-collapse" },
       { type: "mdxJsxAttribute", name: "type", value: "button" },
       { type: "mdxJsxAttribute", name: "data-collapse-target", value: target },
-      { type: "mdxJsxAttribute", name: "aria-pressed", value: "false" },
-      { type: "mdxJsxAttribute", name: "aria-label", value: `Collapse ${label} pane` },
+      { type: "mdxJsxAttribute", name: "aria-pressed", value: "true" },
+      { type: "mdxJsxAttribute", name: "aria-label", value: `Show ${label} pane` },
     ],
     children: [{ type: "text", value: label }],
   };
@@ -832,6 +884,7 @@ function createFiddleFrameHeader(block: MotionCanvasBlock): MdxJsxFlowElement {
       },
       createFiddleCollapseChip("code", "Code"),
       createFiddleCollapseChip("animation", "Preview"),
+      createFiddleFullscreenChip(),
     ],
   };
 }
@@ -882,34 +935,21 @@ function createFiddleCanvasBox(
   };
 }
 
-// Reuses `.mc-frame__fullscreen`'s class (one delegate/CSS handles both
-// the standalone player and the fiddle) with `data-fullscreen-target`
-// pointed at the pane, not the whole `.mc-frame`, so fullscreening keeps
-// the code editor out of view.
-function createFiddlePaneHeader(): MdxJsxFlowElement {
+// The fiddle fullscreens the whole frame and reuses `.mc-frame__fullscreen`
+// (one delegate and one set of CSS serve the standalone player and the
+// fiddle alike). A reader who wants the preview alone collapses the code
+// pane with its own chip.
+function createFiddleFullscreenChip(): MdxJsxFlowElement {
   return {
     type: "mdxJsxFlowElement",
-    name: "div",
+    name: "button",
     attributes: [
-      { type: "mdxJsxAttribute", name: "class", value: "fiddle-pane-animation__header" },
+      { type: "mdxJsxAttribute", name: "class", value: "mc-frame__fullscreen" },
+      { type: "mdxJsxAttribute", name: "type", value: "button" },
+      { type: "mdxJsxAttribute", name: "aria-pressed", value: "false" },
+      { type: "mdxJsxAttribute", name: "data-fullscreen-target", value: ".fiddle-frame" },
     ],
-    children: [
-      {
-        type: "mdxJsxFlowElement",
-        name: "button",
-        attributes: [
-          { type: "mdxJsxAttribute", name: "class", value: "mc-frame__fullscreen" },
-          { type: "mdxJsxAttribute", name: "type", value: "button" },
-          { type: "mdxJsxAttribute", name: "aria-pressed", value: "false" },
-          {
-            type: "mdxJsxAttribute",
-            name: "data-fullscreen-target",
-            value: ".fiddle-pane-animation",
-          },
-        ],
-        children: [{ type: "text", value: "Fullscreen" }],
-      },
-    ],
+    children: [{ type: "text", value: "Fullscreen" }],
   };
 }
 
@@ -926,6 +966,7 @@ function createFiddleDrawer(block: MotionCanvasBlock): MdxJsxFlowElement {
       { type: "mdxJsxAttribute", name: "data-open", value: "false" },
     ],
     children: [
+      createFiddleConsoleDivider(),
       {
         type: "mdxJsxFlowElement",
         name: "div",
@@ -1070,7 +1111,7 @@ export function createFiddleNode(
             ],
             children: [codeNode],
           },
-          createFiddleDivider(),
+          createFiddlePaneDivider(),
           {
             type: "mdxJsxFlowElement",
             name: "div",
@@ -1082,7 +1123,6 @@ export function createFiddleNode(
               },
             ],
             children: [
-              createFiddlePaneHeader(),
               createFiddleCanvasBox(block, posterEntry),
               createStaticPlayerControls(posterEntry),
             ],

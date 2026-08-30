@@ -1110,9 +1110,9 @@ tbody tr:last-child {
   font-family: "Ellograph CF", monospace;
 }
 
-/* The fiddle's pane-header form: a bordered mono microlabel. The
-   standalone player has no header at all any more — its fullscreen control
-   is a `.mc-ctrl-btn` in the control bar, and takes that class's styling. */
+/* The fiddle's frame-bar form: a bordered mono microlabel. The standalone
+   player has no header at all any more — its fullscreen control is a
+   `.mc-ctrl-btn` in the control bar, and takes that class's styling. */
 .mc-frame__fullscreen:not(.mc-ctrl-btn) {
   flex: none;
   border: 1px solid var(--surface);
@@ -1539,7 +1539,12 @@ tbody tr:last-child {
   }
 }
 
+/* `--fiddle-console-reserve` is what the frame's height owes everything
+   that is not the console body — the header bar, the drawer's own strip,
+   and a workable split — so the resize delegate can measure the console's
+   ceiling against the fullscreen frame (`data-resize-reserve`). */
 .fiddle-frame {
+  --fiddle-console-reserve: 260px;
   position: relative;
   border: 1px solid var(--frame-line);
   background: var(--crust);
@@ -1558,13 +1563,16 @@ tbody tr:last-child {
    belt-and-braces no-relayout guard. */
 /* Third column (the divider) is `auto` (its own fixed width, see
    `.fiddle-divider`), not part of the resize math — only the code (`1fr`,
-   floored at 220px so a wide `--fiddle-anim-width` can't squeeze it to
-   nothing) and animation (`--fiddle-anim-width`, JS-driven) columns resize.
-   `--fiddle-anim-width` defaults to 296px, the frame's original fixed
-   preview width, so an unresized fiddle renders identically to before. */
+   floored at `--fiddle-code-min` so a wide `--fiddle-anim-width` can't
+   squeeze it to nothing) and animation (`--fiddle-anim-width`, JS-driven)
+   columns resize. `--fiddle-anim-width` defaults to 296px, the frame's
+   original fixed preview width, so an unresized fiddle renders identically
+   to before. `--fiddle-code-min` is also what the resize delegate reserves
+   when it measures the preview's ceiling (`data-resize-reserve`). */
 .fiddle-split {
+  --fiddle-code-min: 220px;
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) auto var(--fiddle-anim-width, 296px);
+  grid-template-columns: minmax(var(--fiddle-code-min), 1fr) auto var(--fiddle-anim-width, 296px);
   /* Stretch, not start: the preview column centers its content vertically
      into the row's full height, which only exists if the grid item itself
      is stretched to match the taller code column. */
@@ -1649,40 +1657,60 @@ tbody tr:last-child {
   min-width: 0;
 }
 
-/* Window-splitter (ARIA separator) between the code and animation panes —
-   pointer drag + keyboard nudge live in BaseLayout.astro's page-chrome
-   delegate, so this works pre-activation like the fullscreen/copy chips.
-   Quiet by design: a hairline border that only brightens peach on
-   hover/focus, no visible "handle" shape. */
-.fiddle-divider {
+/* Window-splitters (ARIA separators): the code|preview divider, and the
+   console divider that trades height with the split in workspace
+   fullscreen. Pointer drag + keyboard nudge live in BaseLayout.astro's
+   page-chrome delegate, so both work pre-activation like the
+   fullscreen/copy chips. Quiet by design: a hairline that only brightens
+   peach on hover/focus, no visible "handle" shape. The hairline turning
+   peach is also the focus indicator — a ring around a 10px-thin, pane-long
+   separator would read as a second border rather than a focus state. */
+.fiddle-resizer {
   flex: none;
-  width: 10px;
-  align-self: stretch;
   position: relative;
-  border-left: 1px solid var(--frame-line);
-  cursor: ew-resize;
   touch-action: none;
 }
-.fiddle-divider::after {
+.fiddle-resizer::after {
   content: "";
   position: absolute;
-  inset: 0 3px;
   background-color: transparent;
   transition: background-color 150ms ease;
 }
-.fiddle-divider:hover::after,
-.fiddle-divider:focus-visible::after {
+.fiddle-resizer:hover::after,
+.fiddle-resizer:focus-visible::after {
   background-color: var(--peach);
 }
-/* The splitter is visible from 721px up, which includes every touch tablet,
-   and a 10px drag target is not grabbable with a finger. The expansion is
-   gated to coarse pointers on purpose: widening it unconditionally would
+.fiddle-resizer:focus-visible {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fiddle-resizer::after {
+    transition: none;
+  }
+}
+/* A 10px drag target is not grabbable with a finger, and the splitter is
+   visible from 721px up, which includes every touch tablet. The expansion
+   is gated to coarse pointers on purpose: widening it unconditionally would
    eat ~17px of the editor gutter for mouse users, who can already hit 10px
    precisely. */
 @media (pointer: coarse) {
-  .fiddle-divider::before {
+  .fiddle-resizer::before {
     content: "";
     position: absolute;
+  }
+}
+
+.fiddle-divider {
+  width: 10px;
+  align-self: stretch;
+  border-left: 1px solid var(--frame-line);
+  cursor: ew-resize;
+}
+.fiddle-divider::after {
+  inset: 0 3px;
+}
+@media (pointer: coarse) {
+  .fiddle-divider::before {
     left: 50%;
     top: 0;
     width: 44px;
@@ -1690,20 +1718,33 @@ tbody tr:last-child {
     transform: translateX(-50%);
   }
 }
-/* The full-height hairline turning peach is this control's focus indicator —
-   a ring around a 10px-wide, pane-tall separator would read as a second
-   border rather than a focus state. */
-.fiddle-divider:focus-visible {
-  outline: none;
+
+/* The console has a height to trade only where the frame owns the viewport
+   height; in the flow layout the drawer is a fixed strip under a
+   content-sized split, so the divider stays hidden there (and out of the
+   tab order with it). `.fiddle-drawer`'s own border-top draws this edge —
+   the strip itself is bare. */
+.fiddle-console-divider {
+  display: none;
+  height: 10px;
+  cursor: ns-resize;
 }
-@media (prefers-reduced-motion: reduce) {
-  .fiddle-divider::after {
-    transition: none;
+.fiddle-console-divider::after {
+  inset: 3px 0;
+}
+@media (pointer: coarse) {
+  .fiddle-console-divider::before {
+    top: 50%;
+    left: 0;
+    height: 44px;
+    width: 100%;
+    transform: translateY(-50%);
   }
 }
 
 /* Same quiet chip vocabulary as `.mc-frame__fullscreen`: border box, mono
-   microlabel, peach on hover/focus/pressed. */
+   microlabel, peach on hover/focus/pressed. Pressed is the pane being on
+   screen, so both chips start peach and the collapsed one goes quiet. */
 .fiddle-collapse {
   flex: none;
   border: 1px solid var(--surface);
@@ -1766,41 +1807,56 @@ tbody tr:last-child {
   flex: none;
 }
 
-.fiddle-pane-animation__header {
-  display: flex;
-  flex: none;
-  justify-content: flex-end;
-}
-
-/* Fullscreens the pane, not the whole `.fiddle-frame` — the code editor and
-   shared header chrome stay out of the fullscreen view; the preview's own
-   play/seek controls (appended into this same pane at activation) are still
-   inside it, so they stay usable. Same centered-letterbox-on-crust
-   treatment as `.mc-frame:fullscreen` above. */
-.fiddle-pane-animation:fullscreen {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  padding: 16px;
+/* ---- workspace fullscreen ----
+   The whole frame goes fullscreen — header bar, split, console — so every
+   chip stays reachable. The split takes the leftover height, which is what
+   gives the console divider two things to trade between. A reader who
+   wants the preview alone collapses the code pane. */
+.fiddle-frame:fullscreen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  border: 0;
   background: var(--crust);
 }
-.fiddle-pane-animation:fullscreen .fiddle-canvas-box {
-  /* Outside fullscreen this box is height-driven (flex:1 1 auto filling
-     whatever vertical room the flex column has left) — fullscreen has no
-     sibling code column to inherit that height from, so it needs its own
-     definite size the same way the standalone player's `.mc-canvas-box`
-     always has via `aspect-ratio`. */
-  width: min(100%, 100dvh * var(--fiddle-ar-decimal, 1.777778));
-  aspect-ratio: var(--fiddle-ar, 16 / 9);
-  max-height: 85dvh;
-  flex: none;
+.fiddle-frame:fullscreen .fiddle-split {
+  min-height: 0;
+  overflow: auto;
 }
-.fiddle-pane-animation:fullscreen .fiddle-pane-animation__header,
-.fiddle-pane-animation:fullscreen .mc-controls {
+.fiddle-frame:fullscreen .fiddle-pane-code {
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Collapsing is desktop-only in the flow layout, where a stacked pane
+   already gets its own screen-height of room. Fullscreen has the height at
+   any viewport width, so a collapsed code pane works on a phone too. */
+.fiddle-frame:fullscreen .fiddle-split[data-collapsed="code"] {
+  grid-template-columns: 1fr;
+}
+.fiddle-frame:fullscreen .fiddle-split[data-collapsed="code"] .fiddle-pane-code,
+.fiddle-frame:fullscreen .fiddle-split[data-collapsed="code"] .fiddle-resizer {
+  display: none;
+}
+/* The pane has a definite height here (the 1fr grid row), so the box goes
+   back to filling it. The flow layout's ratio-derived width only exists
+   because a collapsed code column leaves no sibling to borrow height from. */
+.fiddle-frame:fullscreen .fiddle-split[data-collapsed="code"] .fiddle-canvas-box {
+  flex: 1 1 auto;
   width: 100%;
-  max-width: min(100%, 100dvh * var(--fiddle-ar-decimal, 1.777778));
+  margin: 0;
+  aspect-ratio: auto;
+}
+
+/* The console swaps its fixed strip for the dragged height, and its divider
+   appears — but only while it is open, since a closed console has no height
+   to trade. */
+.fiddle-frame:fullscreen .fiddle-drawer[data-open="true"] > .fiddle-console-divider {
+  display: block;
+}
+.fiddle-frame:fullscreen .fiddle-drawer__body {
+  max-height: none;
+  height: var(--fiddle-console-height, 180px);
 }
 
 /* The available-space container: grows to fill whatever vertical room the

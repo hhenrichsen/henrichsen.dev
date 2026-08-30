@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import {
   activateFiddle,
   DEMO_PATH,
@@ -1228,6 +1228,57 @@ test.describe("resizable divider", () => {
     await divider.dblclick();
     await assertNoScrollbar();
   });
+
+  // The preview's ceiling is measured, not a fixed 480px: it is whatever the
+  // split's own width leaves once the code column keeps its min-width and
+  // the divider keeps its track.
+  test("the ceiling is the split's width less the code pane's floor", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    const divider = figure.locator(".fiddle-divider");
+    const split = figure.locator(".fiddle-split");
+
+    const room = await split.evaluate((el) => {
+      const reserve = Number.parseFloat(
+        getComputedStyle(el).getPropertyValue("--fiddle-code-min"),
+      );
+      const track = el.querySelector(".fiddle-divider")!.getBoundingClientRect().width;
+      return Math.round(el.clientWidth - reserve - track);
+    });
+    await expect(divider).toHaveAttribute("aria-valuemax", String(room));
+
+    await divider.focus();
+    await page.keyboard.press("End");
+    await expect(divider).toHaveAttribute("aria-valuenow", String(room));
+    const codePane = (await figure.locator(".fiddle-pane-code").boundingBox())!;
+    expect(codePane.width).toBeGreaterThanOrEqual(219);
+  });
+
+  test("workspace fullscreen lifts the ceiling past the old fixed 480px maximum", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    const divider = figure.locator(".fiddle-divider");
+    const animationPane = figure.locator(".fiddle-pane-animation");
+
+    const flowMax = Number(await divider.getAttribute("aria-valuemax"));
+
+    await figure.locator(".fiddle-frame__bar .mc-frame__fullscreen").click();
+    await expect(figure.locator(".fiddle-console-divider")).toBeHidden({ timeout: 5000 });
+    await expect
+      .poll(() => divider.getAttribute("aria-valuemax").then(Number))
+      .toBeGreaterThan(flowMax);
+
+    const fullscreenMax = Number(await divider.getAttribute("aria-valuemax"));
+    expect(fullscreenMax).toBeGreaterThan(480);
+
+    await divider.focus();
+    await page.keyboard.press("End");
+    await expect(divider).toHaveAttribute("aria-valuenow", String(fullscreenMax));
+    const pane = (await animationPane.boundingBox())!;
+    expect(pane.width).toBeGreaterThan(480);
+  });
 });
 
 test.describe("collapsible panes", () => {
@@ -1243,15 +1294,21 @@ test.describe("collapsible panes", () => {
     const before = await animationPane.boundingBox();
     expect(before).not.toBeNull();
 
-    await codeCollapse.click();
+    // The chip is a visibility toggle: pressed means the pane is on screen.
     await expect(codeCollapse).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      figure.locator('.fiddle-collapse[data-collapse-target="animation"]'),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    await codeCollapse.click();
+    await expect(codeCollapse).toHaveAttribute("aria-pressed", "false");
     await expect(codePane).toBeHidden();
     const collapsed = await animationPane.boundingBox();
     expect(collapsed).not.toBeNull();
     expect(collapsed!.width).toBeGreaterThan(before!.width);
 
     await codeCollapse.click();
-    await expect(codeCollapse).toHaveAttribute("aria-pressed", "false");
+    await expect(codeCollapse).toHaveAttribute("aria-pressed", "true");
     await expect(codePane).toBeVisible();
   });
 
@@ -1309,28 +1366,268 @@ test.describe("collapsible panes", () => {
   });
 });
 
-test.describe("fiddle fullscreen chip", () => {
-  test("clicking it requests fullscreen on the animation pane and reflects the state on the button", async ({
+test.describe("fiddle fullscreen", () => {
+  // Same DOM-state technique as player-frame.spec.ts's fullscreen chip
+  // test — fullscreen itself is flaky/unsupported under headless Chromium,
+  // so assert the state BaseLayout's fullscreenchange listener drives
+  // rather than document.fullscreenElement directly.
+  test("the workspace chip fullscreens the whole frame and reflects the state on the button", async ({
     page,
   }) => {
     await page.goto(DEMO_PATH);
     const figure = fiddleFigures(page).first();
-    const chip = figure.locator(".fiddle-pane-animation .mc-frame__fullscreen");
+    const chip = figure.locator(".fiddle-frame__bar .mc-frame__fullscreen");
     await expect(chip).toHaveAttribute("aria-pressed", "false");
 
-    // Same DOM-state technique as player-frame.spec.ts's fullscreen chip
-    // test — fullscreen itself is flaky/unsupported under headless
-    // Chromium, so assert the state BaseLayout's fullscreenchange listener
-    // drives rather than document.fullscreenElement directly.
     await chip.click();
     await expect(chip).toHaveAttribute("aria-pressed", "true", { timeout: 5000 });
     await expect(chip).toHaveText("Exit fullscreen");
-
-    // Must not also trigger the broad activation surface.
-    await expect(figure.locator("iframe")).toHaveCount(0);
+    // Fullscreen keeps both panes — collapsing one is the reader's own call.
+    await expect(figure.locator(".fiddle-split")).toHaveAttribute("data-collapsed", "none");
 
     await chip.click();
     await expect(chip).toHaveAttribute("aria-pressed", "false", { timeout: 5000 });
     await expect(chip).toHaveText("Fullscreen");
+  });
+
+  test("the preview pane carries no fullscreen affordance of its own", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await expect(figure.locator(".fiddle-pane-animation .mc-frame__fullscreen")).toHaveCount(0);
+    await expect(figure.locator(".fiddle-pane-animation__header")).toHaveCount(0);
+    // One chip for the whole frame, in the header bar.
+    await expect(figure.locator(".mc-frame__fullscreen")).toHaveCount(1);
+  });
+
+  test("a pane collapsed during fullscreen is put back on exit", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    const chip = figure.locator(".fiddle-frame__bar .mc-frame__fullscreen");
+    const split = figure.locator(".fiddle-split");
+    const codeCollapse = figure.locator('.fiddle-collapse[data-collapse-target="code"]');
+
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true", { timeout: 5000 });
+    await codeCollapse.click();
+    await expect(split).toHaveAttribute("data-collapsed", "code");
+    await expect(codeCollapse).toHaveAttribute("aria-pressed", "false");
+
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "false", { timeout: 5000 });
+    await expect(split).toHaveAttribute("data-collapsed", "none");
+    await expect(codeCollapse).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("exiting with Esc restores the flow layout exactly — split, console height, console state", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    const splitter = figure.locator(".fiddle-divider");
+    const consoleDivider = figure.locator(".fiddle-console-divider");
+    const drawer = figure.locator(".fiddle-drawer");
+    const animationPane = figure.locator(".fiddle-pane-animation");
+
+    // Give the flow layout a non-default state to return to.
+    await splitter.focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    const splitBefore = await splitter.getAttribute("aria-valuenow");
+    const paneBefore = (await animationPane.boundingBox())!;
+    expect(splitBefore).not.toBe("296");
+
+    await figure.locator(".fiddle-frame__bar .mc-frame__fullscreen").click();
+    await expect(consoleDivider).toBeHidden({ timeout: 5000 });
+
+    // Churn every piece of state the modes can touch.
+    await drawer.locator(".fiddle-drawer__toggle").click();
+    await expect(drawer).toHaveAttribute("data-open", "true");
+    await expect(consoleDivider).toBeVisible();
+    await consoleDivider.focus();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    await splitter.focus();
+    await page.keyboard.press("End");
+    await expect(splitter).toHaveAttribute(
+      "aria-valuenow",
+      (await splitter.getAttribute("aria-valuemax"))!,
+    );
+
+    // Exit the way Esc does, not via the chip: the restore hangs off
+    // fullscreenchange, so every exit route must land in the same place.
+    // Headless Chromium routes Esc through browser UI rather than the
+    // fullscreen controller, so drive the same event Esc raises.
+    await page.evaluate(() => document.exitFullscreen());
+    await expect(splitter).toHaveAttribute("aria-valuenow", splitBefore!, { timeout: 5000 });
+    await expect(consoleDivider).toHaveAttribute("aria-valuenow", "180");
+    await expect(drawer).toHaveAttribute("data-open", "false");
+    await expect(figure.locator(".fiddle-split")).toHaveAttribute("data-collapsed", "none");
+    const paneAfter = (await animationPane.boundingBox())!;
+    expect(Math.abs(paneAfter.width - paneBefore.width)).toBeLessThanOrEqual(2);
+  });
+
+  test("the editor survives fullscreen — text intact and still one undo away", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await activateFiddle(figure);
+    const content = figure.locator(".cm-content");
+    await expect(content).toBeVisible();
+
+    await content.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("\n// survives-fullscreen-marker");
+    await expect(content).toContainText("survives-fullscreen-marker");
+
+    const chip = figure.locator(".fiddle-frame__bar .mc-frame__fullscreen");
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true", { timeout: 5000 });
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "false", { timeout: 5000 });
+
+    await expect(content).toContainText("survives-fullscreen-marker");
+    // A remounted CodeMirror would arrive with an empty history, so the
+    // single undo proves the instance is the same one that took the typing.
+    await content.click();
+    await page.keyboard.press("Control+z");
+    await expect(content).not.toContainText("survives-fullscreen-marker");
+  });
+
+  test("the harness iframe survives fullscreen and collapse — same element, never reloaded, still rendering", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await activateFiddle(figure);
+    const canvasBox = figure.locator(".fiddle-canvas-box");
+    await expect
+      .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
+      .not.toBeNull();
+
+    // The frame counter is the scene's playhead and rewinds every loop, so
+    // it proves liveness, not continuity. Continuity is the iframe element
+    // staying the same node with no further load event: a reparent that
+    // reloaded the harness would fire one and restart the scene cold.
+    await figure.evaluate((f) => {
+      const iframe = f.querySelector("iframe")!;
+      const w = window as unknown as { __probe: { iframe: Element; loads: number } };
+      w.__probe = { iframe, loads: 0 };
+      iframe.addEventListener("load", () => (w.__probe.loads += 1));
+    });
+
+    // The preview-alone route is now a code-pane collapse, so both routes
+    // that reflow the pane get the same continuity check.
+    const roundTrips = [
+      figure.locator(".fiddle-frame__bar .mc-frame__fullscreen"),
+      figure.locator('.fiddle-collapse[data-collapse-target="code"]'),
+    ];
+    for (const control of roundTrips) {
+      const pressed = await control.getAttribute("aria-pressed");
+      await control.click();
+      await expect(control).not.toHaveAttribute("aria-pressed", pressed!, { timeout: 5000 });
+      await control.click();
+      await expect(control).toHaveAttribute("aria-pressed", pressed!, { timeout: 5000 });
+
+      const state = await figure.evaluate((f) => {
+        const w = window as unknown as { __probe: { iframe: Element; loads: number } };
+        return {
+          same: f.querySelector("iframe") === w.__probe.iframe,
+          loads: w.__probe.loads,
+          count: f.querySelectorAll("iframe").length,
+        };
+      });
+      expect(state).toEqual({ same: true, loads: 0, count: 1 });
+
+      const mark = await canvasBox.getAttribute("data-fiddle-frame");
+      await expect
+        .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
+        .not.toBe(mark);
+    }
+  });
+
+  test("fullscreen on a cold fiddle activates it, and leaves untouched fiddles silent", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await expect(figure.locator(".cm-editor")).toHaveCount(0);
+    expect(await fiddleInstanceCount(page)).toBe(-1);
+
+    // Asking for fullscreen is intent to use the fiddle.
+    await figure.locator(".fiddle-frame__bar .mc-frame__fullscreen").click();
+    await expect(figure.locator(".cm-editor")).toBeVisible({ timeout: 15000 });
+    await expect
+      .poll(() => figure.locator(".fiddle-canvas-box").getAttribute("data-fiddle-frame"), {
+        timeout: 15000,
+      })
+      .not.toBeNull();
+
+    // The facade contract holds for every fiddle nobody touched.
+    expect(await fiddleInstanceCount(page)).toBe(1);
+    await expect(fiddleFigures(page).nth(1).locator(".cm-editor")).toHaveCount(0);
+  });
+
+  test.describe("reduced motion", () => {
+    test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+    test("nothing animates into or out of fullscreen", async ({ page }) => {
+      await page.goto(DEMO_PATH);
+      const figure = fiddleFigures(page).first();
+      const drawer = figure.locator(".fiddle-drawer");
+      await drawer.locator(".fiddle-drawer__toggle").click();
+      await figure.locator(".fiddle-frame__bar .mc-frame__fullscreen").click();
+      const consoleDivider = figure.locator(".fiddle-console-divider");
+      await expect(consoleDivider).toBeVisible({ timeout: 5000 });
+
+      for (const locator of [
+        figure.locator(".fiddle-frame"),
+        figure.locator(".fiddle-split"),
+        figure.locator(".fiddle-drawer__wrap"),
+        figure.locator(".fiddle-drawer__body"),
+        consoleDivider,
+        figure.locator(".fiddle-divider"),
+      ]) {
+        const motion = await locator.evaluate((el) => {
+          const s = getComputedStyle(el);
+          const after = getComputedStyle(el, "::after");
+          return [s.transitionDuration, s.animationDuration, after.transitionDuration];
+        });
+        for (const duration of motion) {
+          expect(duration.split(",").every((d) => parseFloat(d) === 0)).toBe(true);
+        }
+      }
+    });
+  });
+
+  test("the console divider only resizes the console in workspace fullscreen", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    const drawer = figure.locator(".fiddle-drawer");
+    const divider = figure.locator(".fiddle-console-divider");
+    const body = figure.locator(".fiddle-drawer__body");
+
+    await expect(divider).toHaveAttribute("role", "separator");
+    await expect(divider).toHaveAttribute("aria-orientation", "horizontal");
+    // The flow layout's console is a fixed strip — nothing to trade against.
+    await drawer.locator(".fiddle-drawer__toggle").click();
+    await expect(drawer).toHaveAttribute("data-open", "true");
+    await expect(divider).toBeHidden();
+
+    await figure.locator(".fiddle-frame__bar .mc-frame__fullscreen").click();
+    await expect(divider).toBeVisible({ timeout: 5000 });
+
+    const before = await body.boundingBox();
+    expect(before).not.toBeNull();
+    await divider.focus();
+    // ArrowUp grows the console (the divider sits above it).
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    const grown = await body.boundingBox();
+    expect(grown).not.toBeNull();
+    expect(grown!.height).toBeGreaterThan(before!.height);
+
+    await page.keyboard.press("Home");
+    await expect(divider).toHaveAttribute("aria-valuenow", "80");
+    await divider.dblclick();
+    await expect(divider).toHaveAttribute("aria-valuenow", "180");
   });
 });

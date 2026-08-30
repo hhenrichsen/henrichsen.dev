@@ -413,11 +413,81 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
 
   // Toggles fullscreen on a `.mc-frame__fullscreen` chip's target — the
   // standalone player's `.mc-frame`, or (via `data-fullscreen-target`) the
-  // fiddle's `.fiddle-pane-animation`. State lives on the button itself so
-  // it works pre-activation, without waiting on the lazy runtime chunks.
+  // fiddle's `.fiddle-frame`. State lives on the button itself so it works
+  // pre-activation, without waiting on the lazy runtime chunks.
+  //
+  // Fullscreen is a detour, not an edit: the reader's flow-layout state is
+  // captured on the way in and put back on the way out, so a pane dragged
+  // or a console opened while fullscreen doesn't follow them back down the
+  // page. Restoring from `fullscreenchange` (not from the chip's own click)
+  // is what makes Esc and the chip behave identically. Only one element can
+  // be fullscreen at a time, so one snapshot suffices.
+  let fullscreenRestore: FiddleFrameState | null = null;
+
+  interface ResizerState {
+    resizer: HTMLElement;
+    owner: HTMLElement;
+    property: string;
+    value: string;
+    valueNow: string;
+  }
+
+  interface FiddleFrameState {
+    split: HTMLElement | null;
+    collapsed: string;
+    drawer: HTMLElement | null;
+    drawerOpen: boolean;
+    resizers: ResizerState[];
+  }
+
   function fullscreenTargetOf(button: HTMLElement): HTMLElement | null {
     const selector = button.dataset.fullscreenTarget || ".mc-frame";
     return button.closest<HTMLElement>(selector);
+  }
+
+  function captureFiddleFrame(frame: HTMLElement): FiddleFrameState | null {
+    if (!frame.matches(".fiddle-frame")) return null;
+    const split = frame.querySelector<HTMLElement>(".fiddle-split");
+    const drawer = frame.querySelector<HTMLElement>(".fiddle-drawer");
+    const resizers = [...frame.querySelectorAll<HTMLElement>(".fiddle-resizer")].flatMap(
+      (resizer) => {
+        const spec = resizerSpec(resizer);
+        if (!spec) return [];
+        return [
+          {
+            resizer,
+            owner: spec.owner,
+            property: spec.property,
+            value: spec.owner.style.getPropertyValue(spec.property),
+            valueNow: resizer.getAttribute("aria-valuenow") ?? String(spec.fallback),
+          },
+        ];
+      },
+    );
+    return {
+      split,
+      collapsed: split?.dataset.collapsed || "none",
+      drawer,
+      drawerOpen: drawer?.dataset.open === "true",
+      resizers,
+    };
+  }
+
+  function restoreFiddleFrame(): void {
+    const state = fullscreenRestore;
+    fullscreenRestore = null;
+    if (!state) return;
+    if (state.split) setFiddleCollapsed(state.split, state.collapsed);
+    for (const { resizer, owner, property, value, valueNow } of state.resizers) {
+      if (value) owner.style.setProperty(property, value);
+      else owner.style.removeProperty(property);
+      resizer.setAttribute("aria-valuenow", valueNow);
+    }
+    // Re-click the drawer's own toggle rather than reproduce its state
+    // machine here — CodeFold.astro owns data-open, the label and inert.
+    if (state.drawer && (state.drawer.dataset.open === "true") !== state.drawerOpen) {
+      state.drawer.querySelector<HTMLElement>(".fiddle-drawer__toggle")?.click();
+    }
   }
 
   function toggleFrameFullscreen(button: HTMLElement): void {
@@ -425,152 +495,235 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
     if (!target) return;
     if (document.fullscreenElement === target) {
       void document.exitFullscreen();
-    } else {
-      void target.requestFullscreen();
+      return;
     }
+    fullscreenRestore = captureFiddleFrame(target);
+    target.requestFullscreen().catch(restoreFiddleFrame);
+    // Asking for fullscreen is intent to use the thing, so a cold fiddle
+    // activates — after the request, which must keep the click's gesture.
+    const container = target.closest<HTMLElement>("[data-fiddle]");
+    if (container) void activateFiddle(container);
   }
 
   function initFrameFullscreen(): void {
     document.addEventListener("fullscreenchange", () => {
       const activeElement = document.fullscreenElement;
+      if (!activeElement) restoreFiddleFrame();
       document
         .querySelectorAll<HTMLElement>(".mc-frame__fullscreen")
         .forEach((button) => {
-          const isActive = fullscreenTargetOf(button) === activeElement;
-          const label = isActive ? "Exit fullscreen" : "Fullscreen";
+          const isActive = activeElement !== null && fullscreenTargetOf(button) === activeElement;
           button.setAttribute("aria-pressed", String(isActive));
-          button.setAttribute("aria-label", label);
+          button.setAttribute("aria-label", isActive ? "Exit fullscreen" : "Fullscreen");
           // The player's control-bar form is a glyph button whose square
           // sizing the label would break; the fiddle's chip IS its label.
-          if (!button.classList.contains("mc-ctrl-btn")) button.textContent = label;
+          if (!button.classList.contains("mc-ctrl-btn")) {
+            button.textContent = isActive ? "Exit fullscreen" : "Fullscreen";
+          }
         });
     });
   }
 
-  // Resizable divider between a fiddle's code and animation panes: pointer
-  // drag + keyboard nudge, both writing `--fiddle-anim-width` onto the
-  // closest `.fiddle-split`. Session-only (no persistence). Bounds mirror
-  // remark-motion-canvas.ts's FIDDLE_ANIM_MIN_WIDTH/MAX_WIDTH/DEFAULT_WIDTH
-  // — no shared constants module, keep both in sync if either changes.
-  const FIDDLE_ANIM_MIN = 180;
-  const FIDDLE_ANIM_MAX = 480;
-  const FIDDLE_ANIM_DEFAULT = 296;
-  const FIDDLE_ANIM_STEP = 16;
+  // Fiddle resizers: the code|preview splitter, and the console divider
+  // that trades height with the split in workspace fullscreen. Pointer drag
+  // plus keyboard nudge, session-only (no persistence). Each resizer's
+  // floor, custom property, owner element, measured element and shared
+  // space ride on the node itself (remark-motion-canvas.ts writes them), so
+  // this delegate holds no per-resizer numbers and works on either axis.
+  const FIDDLE_RESIZE_STEP = 16;
 
-  function fiddleAnimWidth(split: HTMLElement): number {
-    const pane = split.querySelector<HTMLElement>(".fiddle-pane-animation");
-    return pane?.getBoundingClientRect().width ?? FIDDLE_ANIM_DEFAULT;
+  interface ResizerSpec {
+    owner: HTMLElement;
+    property: string;
+    measured: HTMLElement | null;
+    // A horizontal separator resizes along Y; a vertical one along X.
+    horizontal: boolean;
+    min: number;
+    max: number;
+    fallback: number;
   }
 
-  function setFiddleAnimWidth(split: HTMLElement, px: number): void {
-    const clamped = Math.min(FIDDLE_ANIM_MAX, Math.max(FIDDLE_ANIM_MIN, px));
-    split.style.setProperty("--fiddle-anim-width", `${clamped}px`);
-    split
-      .querySelector<HTMLElement>(".fiddle-divider")
-      ?.setAttribute("aria-valuenow", String(Math.round(clamped)));
+  // The ceiling is measured, not fixed: whatever the shared space affords
+  // once the other side keeps the floor its `data-resize-reserve` custom
+  // property declares and the resizer keeps its own track. Fullscreen and a
+  // wider viewport therefore raise it on their own.
+  function resizerBound(resizer: HTMLElement, horizontal: boolean): number {
+    const spaceSelector = resizer.dataset.resizeSpace;
+    const reserveProperty = resizer.dataset.resizeReserve;
+    const space = spaceSelector ? resizer.closest<HTMLElement>(spaceSelector) : null;
+    if (!space || !reserveProperty) return Number(resizer.dataset.resizeDefault);
+    const reserve = Number.parseFloat(
+      getComputedStyle(space).getPropertyValue(reserveProperty),
+    );
+    const rect = resizer.getBoundingClientRect();
+    const total = horizontal ? space.clientHeight : space.clientWidth;
+    const track = horizontal ? rect.height : rect.width;
+    return Math.round(total - (Number.isFinite(reserve) ? reserve : 0) - track);
   }
 
-  function resetFiddleAnimWidth(split: HTMLElement): void {
-    split.style.removeProperty("--fiddle-anim-width");
-    split
-      .querySelector<HTMLElement>(".fiddle-divider")
-      ?.setAttribute("aria-valuenow", String(FIDDLE_ANIM_DEFAULT));
+  function resizerSpec(resizer: HTMLElement): ResizerSpec | null {
+    const ownerSelector = resizer.dataset.resizeOwner;
+    const property = resizer.dataset.resizeVar;
+    const owner = ownerSelector ? resizer.closest<HTMLElement>(ownerSelector) : null;
+    if (!owner || !property) return null;
+    const measureSelector = resizer.dataset.resizeMeasure;
+    const horizontal = resizer.getAttribute("aria-orientation") === "horizontal";
+    const min = Number(resizer.dataset.resizeMin);
+    return {
+      owner,
+      property,
+      measured: measureSelector ? owner.querySelector<HTMLElement>(measureSelector) : null,
+      horizontal,
+      min,
+      max: Math.max(min, resizerBound(resizer, horizontal)),
+      fallback: Number(resizer.dataset.resizeDefault),
+    };
   }
 
-  interface DividerDrag {
-    split: HTMLElement;
+  // The static markup ships the un-scripted triple (min = max = now = the
+  // rendered default). Publishing the measured range keeps aria-valuemax
+  // honest; a resizer that isn't rendered (mobile stack, collapsed pane,
+  // the console outside fullscreen) has no range to publish and keeps it.
+  function syncResizerBounds(): void {
+    document.querySelectorAll<HTMLElement>(".fiddle-resizer").forEach((resizer) => {
+      if (!resizer.checkVisibility()) return;
+      const spec = resizerSpec(resizer);
+      if (!spec) return;
+      resizer.setAttribute("aria-valuemin", String(spec.min));
+      resizer.setAttribute("aria-valuemax", String(spec.max));
+    });
+  }
+
+  function resizerSize(spec: ResizerSpec): number {
+    const rect = spec.measured?.getBoundingClientRect();
+    if (!rect) return spec.fallback;
+    return spec.horizontal ? rect.height : rect.width;
+  }
+
+  function setResizerSize(resizer: HTMLElement, spec: ResizerSpec, px: number): void {
+    const clamped = Math.min(spec.max, Math.max(spec.min, px));
+    spec.owner.style.setProperty(spec.property, `${clamped}px`);
+    resizer.setAttribute("aria-valuenow", String(Math.round(clamped)));
+  }
+
+  function resetResizerSize(resizer: HTMLElement, spec: ResizerSpec): void {
+    spec.owner.style.removeProperty(spec.property);
+    resizer.setAttribute("aria-valuenow", String(spec.fallback));
+  }
+
+  interface ResizerDrag {
+    resizer: HTMLElement;
     pointerId: number;
-    startX: number;
-    startWidth: number;
+    start: number;
+    startSize: number;
   }
-  let dividerDrag: DividerDrag | null = null;
+  let resizerDrag: ResizerDrag | null = null;
 
-  function initFiddleDivider(): void {
+  function initFiddleResizers(): void {
     document.addEventListener("pointerdown", (e) => {
       if (!(e.target instanceof Element)) return;
-      const divider = e.target.closest<HTMLElement>(".fiddle-divider");
-      const split = divider?.closest<HTMLElement>(".fiddle-split");
-      if (!divider || !split) return;
-      divider.setPointerCapture(e.pointerId);
-      dividerDrag = {
-        split,
+      const resizer = e.target.closest<HTMLElement>(".fiddle-resizer");
+      const spec = resizer && resizerSpec(resizer);
+      if (!resizer || !spec) return;
+      resizer.setPointerCapture(e.pointerId);
+      resizerDrag = {
+        resizer,
         pointerId: e.pointerId,
-        startX: e.clientX,
-        startWidth: fiddleAnimWidth(split),
+        start: spec.horizontal ? e.clientY : e.clientX,
+        startSize: resizerSize(spec),
       };
     });
 
     document.addEventListener("pointermove", (e) => {
-      if (!dividerDrag || e.pointerId !== dividerDrag.pointerId) return;
-      // The divider sits to the left of the animation pane — dragging left
-      // (negative clientX delta) grows it, dragging right shrinks it.
-      const delta = dividerDrag.startX - e.clientX;
-      setFiddleAnimWidth(dividerDrag.split, dividerDrag.startWidth + delta);
+      if (!resizerDrag || e.pointerId !== resizerDrag.pointerId) return;
+      const spec = resizerSpec(resizerDrag.resizer);
+      if (!spec) return;
+      // Each resizer sits before the element it sizes — the splitter left
+      // of the preview pane, the console divider above the console — so
+      // dragging back along the axis grows it and forward shrinks it.
+      const position = spec.horizontal ? e.clientY : e.clientX;
+      setResizerSize(resizerDrag.resizer, spec, resizerDrag.startSize + resizerDrag.start - position);
     });
 
     const endDrag = (e: PointerEvent) => {
-      if (dividerDrag && e.pointerId === dividerDrag.pointerId) dividerDrag = null;
+      if (resizerDrag && e.pointerId === resizerDrag.pointerId) resizerDrag = null;
     };
     document.addEventListener("pointerup", endDrag);
     document.addEventListener("pointercancel", endDrag);
 
     document.addEventListener("dblclick", (e) => {
       if (!(e.target instanceof Element)) return;
-      const divider = e.target.closest<HTMLElement>(".fiddle-divider");
-      const split = divider?.closest<HTMLElement>(".fiddle-split");
-      if (!divider || !split) return;
-      resetFiddleAnimWidth(split);
+      const resizer = e.target.closest<HTMLElement>(".fiddle-resizer");
+      const spec = resizer && resizerSpec(resizer);
+      if (!resizer || !spec) return;
+      resetResizerSize(resizer, spec);
     });
 
     document.addEventListener("keydown", (e) => {
-      if (!(e.target instanceof HTMLElement) || !e.target.classList.contains("fiddle-divider"))
+      if (!(e.target instanceof HTMLElement) || !e.target.classList.contains("fiddle-resizer"))
         return;
-      const split = e.target.closest<HTMLElement>(".fiddle-split");
-      if (!split) return;
-      const current = fiddleAnimWidth(split);
-      switch (e.key) {
-        case "ArrowLeft":
-          e.preventDefault();
-          setFiddleAnimWidth(split, current + FIDDLE_ANIM_STEP);
-          break;
-        case "ArrowRight":
-          e.preventDefault();
-          setFiddleAnimWidth(split, current - FIDDLE_ANIM_STEP);
-          break;
-        case "Home":
-          e.preventDefault();
-          setFiddleAnimWidth(split, FIDDLE_ANIM_MIN);
-          break;
-        case "End":
-          e.preventDefault();
-          setFiddleAnimWidth(split, FIDDLE_ANIM_MAX);
-          break;
+      const spec = resizerSpec(e.target);
+      if (!spec) return;
+      const grow = spec.horizontal ? "ArrowUp" : "ArrowLeft";
+      const shrink = spec.horizontal ? "ArrowDown" : "ArrowRight";
+      const current = resizerSize(spec);
+      if (e.key === grow) {
+        e.preventDefault();
+        setResizerSize(e.target, spec, current + FIDDLE_RESIZE_STEP);
+      } else if (e.key === shrink) {
+        e.preventDefault();
+        setResizerSize(e.target, spec, current - FIDDLE_RESIZE_STEP);
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        setResizerSize(e.target, spec, spec.min);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        setResizerSize(e.target, spec, spec.max);
       }
     });
+
+    // The measured ceiling moves with the viewport, with fullscreen, and
+    // with whichever fiddles the current page carries.
+    let boundsFrame = 0;
+    window.addEventListener("resize", () => {
+      cancelAnimationFrame(boundsFrame);
+      boundsFrame = requestAnimationFrame(syncResizerBounds);
+    });
+    document.addEventListener("fullscreenchange", syncResizerBounds);
+    document.addEventListener("astro:page-load", syncResizerBounds);
+    syncResizerBounds();
   }
 
   // Only one pane can be collapsed at a time, so collapsing the other pane
   // implicitly restores whichever was collapsed before. `display:none` on
   // the hidden pane keeps CodeMirror/the iframe mounted rather than
-  // tearing them down.
+  // tearing them down. The chips are visibility toggles: pressed is the
+  // pane that is on screen.
+  function setFiddleCollapsed(split: HTMLElement, next: string): void {
+    split.dataset.collapsed = next;
+    split
+      .closest<HTMLElement>(".fiddle-frame")
+      ?.querySelectorAll<HTMLElement>(".fiddle-collapse")
+      .forEach((chip) => {
+        chip.setAttribute("aria-pressed", String(chip.dataset.collapseTarget !== next));
+      });
+  }
+
   function toggleFiddleCollapse(chip: HTMLElement): void {
     const target = chip.dataset.collapseTarget;
     if (target !== "code" && target !== "animation") return;
-    const frame = chip.closest<HTMLElement>(".fiddle-frame");
-    const split = frame?.querySelector<HTMLElement>(".fiddle-split");
-    if (!frame || !split) return;
-    const next = split.dataset.collapsed === target ? "none" : target;
-    split.dataset.collapsed = next;
-    frame.querySelectorAll<HTMLElement>(".fiddle-collapse").forEach((otherChip) => {
-      otherChip.setAttribute("aria-pressed", String(otherChip.dataset.collapseTarget === next));
-    });
+    const split = chip
+      .closest<HTMLElement>(".fiddle-frame")
+      ?.querySelector<HTMLElement>(".fiddle-split");
+    if (!split) return;
+    setFiddleCollapsed(split, split.dataset.collapsed === target ? "none" : target);
   }
 
   function initMotionCanvasActivator() {
     if (bound) return;
     bound = true;
     initFrameFullscreen();
-    initFiddleDivider();
+    initFiddleResizers();
     document.addEventListener("click", (e) => {
       if (!(e.target instanceof Element)) return;
       const fullscreenButton = e.target.closest<HTMLElement>(".mc-frame__fullscreen");
