@@ -1,0 +1,85 @@
+---
+title: "13 - Retrospective"
+date: 2025-12-10T16:00:00-07:00
+type: "lecture"
+---
+
+# 13 - Retrospective<!-- .element: class="title" -->
+
+_by Hunter Henrichsen_
+
+<!-- slide -->
+
+## Pre-Lecture
+
+<!-- vslide -->
+
+### Links
+
+- [Feedback Form](https://docs.google.com/forms/d/e/1FAIpQLSdcu-u0LD5kB9rhOcA7E1ZCw6w05RlejzrFrRALEz7krkLjVQ/viewform?usp=sf_link)
+- [Q&A Form](https://docs.google.com/forms/d/e/1FAIpQLSd4c3JqKFSybays7xUNk3EeiUaDak7XvRqRyosng0ATCZf2bQ/viewform?usp=sf_link)
+- [Office Hours](https://calendly.com/hhenrichsen)
+
+<!-- vslide -->
+
+### News
+
+- Django 6<!-- .element: class="fragment fade-in-then-semi-out"-->
+- TanStack AI Alpha<!-- .element: class="fragment fade-in-then-semi-out"-->
+
+<!-- vslide -->
+
+### Reminders
+
+- Check-ins are due next Wednesday. For one-person groups, shoot for 3-7
+  minutes, though longer is
+  fine.<!-- .element: class="fragment fade-in-then-semi-out"-->
+- Assignments can be made up late for half
+  credit.<!-- .element: class="fragment fade-in-then-semi-out"-->
+- Let me know if you disagree with your participation or
+  attendance.<!-- .element: class="fragment fade-in-then-semi-out"-->
+- HackThisSite and Deployed App require a link submission, not a video or
+  image.<!-- .element: class="fragment fade-in-then-semi-out"-->
+
+<!-- vslide -->
+
+### Attendance
+
+- You get two free
+  absences.<!-- .element: class="fragment fade-in-then-semi-out" -->
+- Absences can be made up by watching the recording and going through the notes,
+  then slacking me your thoughts on the subject along with what you
+  learned.<!-- .element: class="fragment fade-in-then-semi-out"-->
+
+<!-- slide -->
+
+## Retrospective
+
+<!-- notes -->
+
+Let's talk about what has gone well and what has not gone well so far this
+semester.
+
+Our goal from this is to learn from each other, not to place the blame on
+people:
+
+<!-- vslide -->
+
+> **Regardless of what we discover, we understand and truly believe that
+> everyone did the best job they could, given what they knew at the time, their
+> skills and abilities, the resources available, and the situation at hand**
+
+– Norm Kerth, Project Retrospectives: A Handbook for Team Review, quoted in
+[the Retrospective Wiki](https://retrospectivewiki.org/index.php?title=The_Prime_Directive).<!-- .element: class="attribution" -->
+
+<!-- vslide -->
+
+### What Went Well?
+
+<!-- vslide -->
+
+### What Didn't Go Well?
+
+<!-- vslide -->
+
+### What Did You Learn?

@@ -22,7 +22,7 @@ const FAMILIES: Record<string, CourseFamily> = {
 };
 
 const COURSES: Record<string, CourseOverride> = {
-  SB04: { active: true },
+  SB06: { active: true },
 };
 
 export interface CourseInfo {
