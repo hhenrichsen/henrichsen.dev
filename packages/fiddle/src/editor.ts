@@ -2,7 +2,7 @@ import { EditorState } from "@codemirror/state";
 import { EditorView, highlightActiveLine, keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { javascript, javascriptLanguage } from "@codemirror/lang-javascript";
+import { javascript } from "@codemirror/lang-javascript";
 import { linter, lintGutter, setDiagnostics as dispatchDiagnostics } from "@codemirror/lint";
 import type { Diagnostic } from "@codemirror/lint";
 import { autocompletion, closeBrackets } from "@codemirror/autocomplete";
@@ -91,6 +91,16 @@ const fiddleEditorTheme = EditorView.theme(
     ".cm-activeLineGutter": { backgroundColor: "rgb(var(--text-rgb) / 0.05)" },
     ".cm-lintRange-error": { textDecorationColor: "var(--red)" },
     ".cm-lintRange-warning": { textDecorationColor: "var(--yellow)" },
+    ".cm-tooltip-autocomplete completion-section": {
+      color: "var(--frame-mut)",
+      borderBottomColor: "var(--frame-mut)",
+      fontFamily: "var(--frame-font)",
+    },
+    // The worker emits at most two sections, the contextual matches then the
+    // remainder — so everything from the second heading down is the tail.
+    ".cm-tooltip-autocomplete ul completion-section:nth-of-type(2) ~ li": {
+      opacity: "0.55",
+    },
   },
   { dark: true },
 );
@@ -163,7 +173,23 @@ export function createFiddleEditor(options: FiddleEditorOptions): FiddleEditor {
     syntaxHighlighting(fiddleHighlightStyle, { fallback: true }),
     javascript({ typescript: true, jsx: true }),
     closeBrackets(),
-    autocompletion(),
+    // `override` when the language service is up: it makes the ts-worker the
+    // only completion source. CodeMirror's own JS source returns keyword and
+    // snippet options carrying no section, and a sectionless option sorts
+    // above every sectioned one — the contextual group would never lead.
+    // Without the worker its keywords are all the editor has, so they stay.
+    tsClient && options.tsDocId
+      ? autocompletion({
+          override: [
+            tsCompletionSource({
+              client: tsClient,
+              docId: options.tsDocId,
+              fileName,
+              getDocVersion: () => tsDocVersion,
+            }),
+          ],
+        })
+      : autocompletion(),
     lintGutter(),
     // `linter(null)` registers the lint state field with no source, so
     // CM's own idle-delay re-lint never fires and clobbers a manually
@@ -181,19 +207,6 @@ export function createFiddleEditor(options: FiddleEditorOptions): FiddleEditor {
       }
     }),
   ];
-
-  if (tsClient && options.tsDocId) {
-    extensions.push(
-      javascriptLanguage.data.of({
-        autocomplete: tsCompletionSource({
-          client: tsClient,
-          docId: options.tsDocId,
-          fileName,
-          getDocVersion: () => tsDocVersion,
-        }),
-      }),
-    );
-  }
 
   const view = new EditorView({
     parent: options.parent,

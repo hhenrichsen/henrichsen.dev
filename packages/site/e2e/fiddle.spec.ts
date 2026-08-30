@@ -650,9 +650,9 @@ test.describe("autocomplete", () => {
 
     const tooltip = page.locator(".cm-tooltip-autocomplete");
     await expect(tooltip).toContainText("Rect", { timeout: 10000 });
-    // Click the exact "Rect" option rather than pressing Enter — the
-    // completion ranking rough edge (known, out of scope here) can put a
-    // same-prefix DOM/lib global ahead of it in the highlighted slot.
+    // Click the exact "Rect" option rather than pressing Enter: a JSX tag
+    // name has no contextual type, so this position is ordered by the general
+    // ranking alone, which does not separate two same-tier `Re…` candidates.
     await tooltip.locator(".cm-completionLabel", { hasText: /^Rect$/ }).click();
 
     await expect.poll(async () => editorValue(page), { timeout: 10000 }).toContain("<Rect");
@@ -686,6 +686,64 @@ test.describe("autocomplete", () => {
     await expect.poll(async () => editorValue(page), { timeout: 10000 }).toContain("@colorSignal");
     const after = await editorValue(page);
     expect(after).toMatch(/import \{[^}]*\bcolorSignal\b[^}]*\} from "@canvas-commons\/2d";/);
+  });
+});
+
+// The visible order, not just membership: entries whose type is assignable to
+// the expected type at the cursor lead the dropdown under a heading naming
+// that type, and everything else follows under "other".
+test.describe("autocomplete — contextual ranking", () => {
+  async function labelsInOrder(page: Page): Promise<string[]> {
+    return page.locator(".cm-tooltip-autocomplete .cm-completionLabel").allTextContents();
+  }
+
+  test("a numeric decorator argument leads with the number, not the same-prefix string", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await activateFiddle(figure);
+
+    const content = figure.locator(".cm-content");
+    await expect(content).toContainText("Pulse", { timeout: 10000 });
+    await content.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("\nconst scaled = (factor: number) => (_t: unknown, _k: string) => {};");
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("\nconst spin = 3;");
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type('\nconst spinner = "x";');
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("\nclass Blip {");
+    await page.keyboard.type("\n@scaled(sp");
+
+    const tooltip = page.locator(".cm-tooltip-autocomplete");
+    await expect(tooltip).toContainText("spin", { timeout: 10000 });
+    await expect(tooltip.locator("completion-section").first()).toHaveText("number");
+
+    const labels = await labelsInOrder(page);
+    expect(labels[0]).toBe("spin");
+    expect(labels.indexOf("spin")).toBeLessThan(labels.indexOf("spinner"));
+  });
+
+  test("a Layout-typed parameter leads with the unimported subclass, not the lib globals", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = fiddleFigures(page).first();
+    await activateFiddle(figure);
+
+    const content = figure.locator(".cm-content");
+    await expect(content).toContainText("Pulse", { timeout: 10000 });
+    await content.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type('\nconst stage = (node: import("@canvas-commons/2d").Layout) => node;');
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("\nstage(Re");
+
+    const tooltip = page.locator(".cm-tooltip-autocomplete");
+    await expect(tooltip).toContainText("Rect", { timeout: 10000 });
+    await expect(tooltip.locator("completion-section").first()).toHaveText("Layout");
+
+    const labels = await labelsInOrder(page);
+    expect(labels[0]).toBe("Rect");
+    expect(labels.indexOf("Rect")).toBeLessThan(labels.indexOf("ReadableStream"));
   });
 });
 

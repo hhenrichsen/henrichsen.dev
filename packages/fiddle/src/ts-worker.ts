@@ -15,6 +15,7 @@ import type {
   TsWorkerResponse,
 } from "./ts-protocol";
 import { isAllowlistedSpecifier } from "./ts-protocol";
+import { rankCompletionEntries, type ContextualScope } from "./ts-ranking";
 
 interface FetchedTypePack {
   tsVersion: string;
@@ -132,7 +133,8 @@ function handleCompletions(
   triggerCharacter: string | undefined,
   insideModuleSpecifier: boolean,
 ): TsCompletionEntry[] {
-  const service = requireEnv().languageService;
+  const current = requireEnv();
+  const service = current.languageService;
   const fileName = docFileName(docId);
   const info = service.getCompletionsAtPosition(fileName, pos, {
     includeCompletionsForModuleExports: true,
@@ -141,8 +143,23 @@ function handleCompletions(
     triggerCharacter: triggerCharacter as ts.CompletionsTriggerCharacter | undefined,
   });
   if (!info) return [];
-  const filtered = filterCompletionEntries(info.entries, insideModuleSpecifier);
-  return filtered.map(mapCompletionEntry);
+  const filtered = filterCompletionEntries(info.entries, insideModuleSpecifier).map(mapCompletionEntry);
+  // Module-specifier completions are package names, not values — there is no
+  // contextual type to rank them against.
+  const scope = insideModuleSpecifier ? null : contextualScope(service, current.sys, fileName, pos);
+  return rankCompletionEntries(filtered, scope);
+}
+
+function contextualScope(
+  service: ts.LanguageService,
+  moduleResolutionHost: ts.ModuleResolutionHost,
+  fileName: string,
+  pos: number,
+): ContextualScope | null {
+  const program = service.getProgram();
+  const sourceFile = program?.getSourceFile(fileName);
+  if (!program || !sourceFile) return null;
+  return { program, checker: program.getTypeChecker(), moduleResolutionHost, sourceFile, pos };
 }
 
 export function mapCodeAction(action: ts.CodeAction, activeFileName: string): TsCodeAction | null {

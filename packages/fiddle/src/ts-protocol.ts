@@ -4,6 +4,13 @@
 // docVersion no longer matches what it holds for that doc, or whose
 // requestId it no longer recognizes (a disposed doc, a superseded request).
 
+// CodeMirror's own CompletionSection shape: a heading in the dropdown, and
+// a rank that orders sections ahead of any per-option score.
+export interface TsCompletionSection {
+  name: string;
+  rank: number;
+}
+
 export interface TsCompletionEntry {
   name: string;
   kind: string;
@@ -16,6 +23,10 @@ export interface TsCompletionEntry {
   sourceDisplay?: string;
   hasAction?: boolean;
   data?: unknown;
+  // Ranking, computed in the worker where the checker lives. `section` is
+  // set only when the cursor has a contextual type and something matched it.
+  boost?: number;
+  section?: TsCompletionSection;
 }
 
 export interface TsCompletionDetails {

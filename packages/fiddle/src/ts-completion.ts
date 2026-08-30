@@ -126,7 +126,10 @@ export function tsCompletionSource(options: TsCompletionOptions) {
       label: entry.name,
       type: toCmType(entry.kind),
       detail: entry.sourceDisplay,
-      boost: -Number(entry.sortText) || 0,
+      // Ranking is the worker's call — it has the checker, so it is the only
+      // side that can tell a Layout from a keyword.
+      boost: entry.boost ?? 0,
+      section: entry.section,
       apply: (view: EditorView, _completion: Completion, applyFrom: number, applyTo: number) => {
         void (async () => {
           const currentVersion = options.getDocVersion();
