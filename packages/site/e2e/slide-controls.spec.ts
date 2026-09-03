@@ -53,7 +53,7 @@ test("clicking a non-adjacent segment seeks and resumes directly onto it; next()
 
   // prev() from End -> Fill is likewise non-adjacent (index 1 vs current+1
   // index 3), so it also seeks and resumes directly.
-  const prevBtn = controls.locator(".mc-ctrl-btn").first();
+  const prevBtn = controls.locator('.mc-ctrl-btn[aria-label="Previous slide"]');
   await prevBtn.click();
   await expect(segments.nth(1)).toHaveClass(/mc-segment-active/, { timeout: 10000 });
 
@@ -69,7 +69,7 @@ test("clicking a non-adjacent segment seeks and resumes directly onto it; next()
   // (see runtime.ts's pendingAdvance handling) — the active class stays on
   // Fill in the interim. That intermediate waiting-at-gate state is expected
   // behavior, not asserted here; only the eventual settle onto End is.
-  const nextBtn = controls.locator(".mc-ctrl-btn").last();
+  const nextBtn = controls.locator('.mc-ctrl-btn[aria-label="Next slide"]');
   await nextBtn.click();
   await expect(segments.nth(2)).toHaveClass(/mc-segment-active/, { timeout: 15000 });
 });

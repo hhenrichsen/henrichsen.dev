@@ -134,6 +134,23 @@ describe("createPlayerNode", () => {
     expect(time.children[0]).toEqual({ type: "text", value: "0:00 / 0:00" });
   });
 
+  it("closes both control rows with restart and speed, which the overlay reveals", () => {
+    for (const block of [makeBlock(), makeBlock({ hasSlides: true })]) {
+      const controls = findByClass(createPlayerNode(block), "mc-controls")!;
+      const extras = controls.children.slice(-2).map((child) => {
+        const el = asJsx(child);
+        return [
+          el.attributes.find((a) => a.name === "class")?.value,
+          el.attributes.find((a) => a.name === "aria-label")?.value,
+        ];
+      });
+      expect(extras).toEqual([
+        ["mc-ctrl-btn mc-ctrl-extra mc-restart-btn", "Restart"],
+        ["mc-ctrl-btn mc-ctrl-extra mc-speed-btn", "Playback speed"],
+      ]);
+    }
+  });
+
   it("emits no .mc-activate overlay button", () => {
     const node = createPlayerNode(makeBlock());
     const hasActivate = findByClass(node, "mc-activate");

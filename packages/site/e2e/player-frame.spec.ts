@@ -37,6 +37,49 @@ test.describe("persistent frame — no visual change on activation", () => {
   });
 });
 
+// The screenshot above cannot carry this on its own: two 22px buttons are
+// under its 1% relayout tolerance, so they can appear in the row without
+// failing the diff. The inline row is named here instead.
+test.describe("inline player controls", () => {
+  const PLAYER_FIGURE = "#anim-03";
+
+  /** The controls a reader can actually see, by what each one is for. */
+  async function shownControls(page: import("@playwright/test").Page): Promise<string[]> {
+    return page.locator(`${PLAYER_FIGURE} .mc-controls`).evaluate((el) =>
+      [...el.children]
+        .filter((child) => getComputedStyle(child).display !== "none")
+        .map((child) =>
+          child.getAttribute("aria-label") ??
+          child.querySelector("[aria-label]")?.getAttribute("aria-label") ??
+          child.className,
+        ),
+    );
+  }
+
+  test("the row reads play, seek, time — the deck's extras ship with it, hidden", async ({
+    page,
+  }) => {
+    await page.goto(DEMO_PATH);
+    const extras = page.locator(`${PLAYER_FIGURE} .mc-controls .mc-ctrl-extra`);
+    await expect(extras).toHaveCount(2);
+    expect(await shownControls(page)).toEqual(["Play", "Seek", "mc-time"]);
+  });
+
+  test("activation keeps that row, extras and all, still hidden", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    const figure = page.locator(PLAYER_FIGURE);
+    await figure.locator(".mc-canvas-box").click();
+    await expect(figure.locator("canvas")).toBeVisible({ timeout: 10000 });
+    await expect(figure.locator(".mc-controls .mc-ctrl-extra")).toHaveCount(2);
+    // The first control is the play toggle, whatever state the scene is in.
+    expect(await shownControls(page)).toEqual([
+      expect.stringMatching(/^(Play|Pause)$/),
+      "Seek",
+      "mc-time",
+    ]);
+  });
+});
+
 test.describe("headerless frame", () => {
   test("the frame is media plus a control bar — no header, and the fullscreen control rides the bar", async ({
     page,

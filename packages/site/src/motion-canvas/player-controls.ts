@@ -6,10 +6,14 @@ import {
   controlMarkup,
 } from "@henrichsen.dev/plugins/mc-controls";
 import { MC_ICONS } from "../icons/controls";
+import { createExtraControls, type ExtraControls } from "./extra-controls";
 
 export interface PlayerControlsCallbacks {
   onToggle: (playing: boolean) => void;
   onSeek: (frame: number) => void;
+  onRestart?: () => void;
+  /** Omitted where the player cannot change speed (the fiddle harness). */
+  onSpeed?: (speed: number) => void;
 }
 
 function clamp01(value: number): number {
@@ -21,6 +25,7 @@ export class McPlayerControls extends HTMLElement {
   private track!: HTMLDivElement;
   private fill!: HTMLDivElement;
   private timeLabel!: HTMLSpanElement;
+  private extras: ExtraControls | null = null;
 
   private callbacks: PlayerControlsCallbacks | null = null;
   private fps = 30;
@@ -116,6 +121,8 @@ export class McPlayerControls extends HTMLElement {
     this.appendChild(playBtn);
     this.appendChild(wrapper);
     this.appendChild(timeLabel);
+    this.extras = createExtraControls();
+    this.append(...this.extras.nodes);
 
     this.playBtn = playBtn;
     this.track = track;
@@ -138,6 +145,7 @@ export class McPlayerControls extends HTMLElement {
   configure(fps: number, callbacks: PlayerControlsCallbacks): void {
     this.fps = fps;
     this.callbacks = callbacks;
+    this.extras?.configure(callbacks.onRestart ?? null, callbacks.onSpeed ?? null);
   }
 
   setPlaying(playing: boolean): void {

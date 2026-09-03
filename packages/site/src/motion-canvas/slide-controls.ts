@@ -8,6 +8,12 @@ import {
   controlMarkup,
 } from "@henrichsen.dev/plugins/mc-controls";
 import { MC_ICONS } from "../icons/controls";
+import { createExtraControls, type ExtraControls } from "./extra-controls";
+
+export interface SlideExtraCallbacks {
+  onRestart: () => void;
+  onSpeed: (speed: number) => void;
+}
 
 export interface SegmentInfo {
   slideName: string | null;
@@ -31,6 +37,7 @@ export class McSlideControls extends HTMLElement {
   private activeIndex = 0;
   private waitingIndex = -1;
   private labelRow: HTMLDivElement | null = null;
+  private extras: ExtraControls | null = null;
   private fps = 30;
   private isDragging = false;
   private activePointerId: number | null = null;
@@ -83,6 +90,8 @@ export class McSlideControls extends HTMLElement {
     this.appendChild(progressWrapper);
     this.appendChild(next);
     this.appendChild(timeLabel);
+    this.extras = createExtraControls();
+    this.append(...this.extras.nodes);
 
     this.prevBtn = prev;
     this.nextBtn = next;
@@ -120,9 +129,11 @@ export class McSlideControls extends HTMLElement {
     fps: number,
     onNavigate: (targetIndex: number, currentIndex: number) => void,
     onScrub: (frame: number) => void,
+    extras: SlideExtraCallbacks,
   ): void {
     this.onNavigateCallback = onNavigate;
     this.onScrubCallback = onScrub;
+    this.extras?.configure(extras.onRestart, extras.onSpeed);
     this.segments = segments;
     this.fps = fps;
     this.segmentElements = [];

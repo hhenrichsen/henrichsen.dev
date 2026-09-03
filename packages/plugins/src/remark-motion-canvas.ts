@@ -292,6 +292,26 @@ function controlButton(
   };
 }
 
+// Restart and speed close every control row. They are hidden wherever the
+// player is inline (global.css) and revealed only by the deck's fullscreen
+// animation overlay, so both renderings share one control implementation.
+function createExtraControls(icons: McIcons | undefined): MdxJsxFlowElement[] {
+  const extra = `${MC_CLASS.button} ${MC_CLASS.extra}`;
+  return [
+    controlButton(`${extra} ${MC_CLASS.restart}`, "restart", icons),
+    {
+      type: "mdxJsxFlowElement",
+      name: "button",
+      attributes: [
+        { type: "mdxJsxAttribute", name: "class", value: `${extra} ${MC_CLASS.speed}` },
+        { type: "mdxJsxAttribute", name: "type", value: "button" },
+        { type: "mdxJsxAttribute", name: "aria-label", value: MC_CONTROL.speed.label },
+      ],
+      children: [{ type: "text", value: MC_CONTROL.speed.glyph }],
+    },
+  ];
+}
+
 // Static, pre-hydration player chrome for a non-slide scene. Mirrors the
 // structure McPlayerControls builds at runtime (mc-ctrl-btn play button,
 // mc-scrub-wrapper > mc-scrub-track > mc-scrub-fill, mc-time label) so
@@ -367,6 +387,7 @@ function createStaticPlayerControls(
         attributes: [{ type: "mdxJsxAttribute", name: "class", value: MC_CLASS.time }],
         children: [{ type: "text", value: timeReadout(0, durationFrames, fps) }],
       },
+      ...createExtraControls(icons),
     ],
   };
 }
@@ -495,6 +516,7 @@ function createStaticSlideControls(
         attributes: [{ type: "mdxJsxAttribute", name: "class", value: MC_CLASS.time }],
         children: [{ type: "text", value: timeReadout(0, durationFrames, fps) }],
       },
+      ...createExtraControls(icons),
     ],
   };
 }
