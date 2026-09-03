@@ -2058,6 +2058,7 @@ tbody tr:last-child {
    pinned to their Mocha values here, same as .ctp-mocha-override.
    ============================================================ */
 .code-shell,
+.code-tour,
 .terminal,
 .stepwise,
 .code-result,
@@ -2501,6 +2502,160 @@ tbody tr:last-child {
 }
 @media (prefers-reduced-motion: reduce) {
   .terminal__cursor { animation: none; }
+}
+
+/* ---- code-tour (remark-tour) — one plate walked in steps ----
+   The body reuses code-shell's line vocabulary, so the highlight bar, the
+   ± diff gutter and the fold band are the same treatment they are in a
+   plain plate. Only the header badge and the footer row are new. */
+.code-tour {
+  position: relative;
+  margin: 1.8em 0;
+  border: 1px solid var(--frame-line);
+  background: var(--crust);
+  font-family: var(--frame-font);
+  overflow: hidden;
+}
+.code-tour__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 13px;
+  border-bottom: 1px solid var(--lang-color, var(--frame-line));
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgb(0 0 0 / 0.26) 0 1px,
+    transparent 1px 3px
+  );
+  color: var(--frame-mut);
+  font-size: 0.7rem;
+}
+.code-tour__bar::before {
+  content: "";
+  width: 7px;
+  height: 9px;
+  background: var(--lang-color, var(--peach));
+  box-shadow: 0 0 7px var(--lang-color, var(--peach));
+  flex: none;
+}
+.code-tour__tag {
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--lang-color, var(--peach));
+}
+.code-tour__title {
+  color: var(--subtext);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.code-tour__rule { flex: 1; }
+.code-tour__count {
+  flex: none;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--yellow);
+}
+
+.code-tour__foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 9px 13px;
+  border-top: 1px solid var(--frame-line);
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgb(0 0 0 / 0.26) 0 1px,
+    transparent 1px 3px
+  );
+}
+.code-tour__dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.code-tour__dot {
+  display: block;
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: 0;
+  background: var(--frame-line);
+  cursor: pointer;
+}
+.code-tour__dot[data-zone="behind"] {
+  background: var(--rosewater);
+  opacity: 0.55;
+}
+.code-tour__dot[data-zone="current"] {
+  background: var(--yellow);
+  box-shadow: 0 0 6px var(--yellow);
+}
+.code-tour__dot:hover,
+.code-tour__dot:focus-visible {
+  background: var(--peach);
+}
+.code-tour__caption {
+  flex: 1 1 24ch;
+  margin: 0;
+  font-family: var(--prose-heading-font);
+  font-style: italic;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  color: var(--subtext);
+}
+.code-tour__nav {
+  display: flex;
+  gap: 8px;
+  flex: none;
+  margin-left: auto;
+}
+/* Two arrows in the deck's own control register: a hairline box, an icon,
+   and nothing else to read. */
+.code-tour__prev,
+.code-tour__next {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--frame-line-dim);
+  padding: 4px 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.8rem;
+  cursor: pointer;
+  user-select: none;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+.code-tour__prev:hover:not(:disabled),
+.code-tour__prev:focus-visible:not(:disabled),
+.code-tour__next:hover:not(:disabled),
+.code-tour__next:focus-visible:not(:disabled) {
+  color: var(--green);
+  border-color: var(--green);
+}
+.code-tour__prev:disabled,
+.code-tour__next:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* The captions are the no-script representation of the walk; once the plate
+   is live the footer row carries the current one instead. */
+.code-tour__list {
+  display: none;
+  margin: 0;
+  padding: 0.8em 1.4em 0.9em 3.2em;
+  border-top: 1px solid var(--frame-line);
+  color: var(--subtext);
+  font-family: var(--prose-heading-font);
+  font-size: 0.92rem;
+  line-height: 1.5;
 }
 
 /* ---- stepwise (remark-stepwise) — two-pane state + execution frame ---- */

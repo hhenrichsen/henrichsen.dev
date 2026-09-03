@@ -29,6 +29,23 @@ describe("scanFile", () => {
     expect(scenes).toHaveLength(0);
   });
 
+  // The site runs remarkTour ahead of remarkMotionCanvas, so a tour owns
+  // every fence it wraps and the scan has to agree.
+  it("does not collect a motion-canvas fence consumed by a :::tour directive", async () => {
+    const text = [
+      ":::tour",
+      "```tsx motion-canvas",
+      SCENE_CODE,
+      "```",
+      "",
+      "1. `{1}` the only step",
+      ":::",
+      "",
+    ].join("\n");
+    const scenes = await scanFile("test.mdx", text);
+    expect(scenes).toHaveLength(0);
+  });
+
   it("still collects a motion-canvas fence outside any directive", async () => {
     const text = [
       ":::stepwise",

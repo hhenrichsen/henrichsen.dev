@@ -154,6 +154,14 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
         .fiddle-drawer__toggle {
           display: none !important;
         }
+        /* No JS: a code tour cannot be walked, so the plate stays on its
+           final state and the captions read as the numbered list. */
+        .code-tour__foot {
+          display: none !important;
+        }
+        .code-tour__list {
+          display: block !important;
+        }
       </style>
     </noscript>
     <CodeFold />
@@ -911,6 +919,29 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
 
   document.addEventListener("astro:before-swap", () => {
     if (footnoteModule) void footnoteModule.then((mod) => mod.disposeFootnoteCards());
+  });
+
+  // Code tours. Gated on the page carrying one: without the chunk — or
+  // without JS — the plate is its final state and every caption is in the
+  // numbered list beneath it.
+  let tourModule: Promise<typeof import("../../tour/steps")> | null = null;
+
+  function initTours(): void {
+    if (!document.querySelector("[data-tour]")) return;
+    tourModule ??= import("../../tour/steps");
+    void tourModule
+      .then((mod) => mod.initTours())
+      .catch((error: unknown) => {
+        console.error("[tour] Failed to load the code-tour chunk:", error);
+        tourModule = null;
+      });
+  }
+
+  document.addEventListener("astro:page-load", initTours);
+  initTours();
+
+  document.addEventListener("astro:before-swap", () => {
+    if (tourModule) void tourModule.then((mod) => mod.disposeTours());
   });
 
   // Garden hover cards. The card chunk is the whole cost until a reader

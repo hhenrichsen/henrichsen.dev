@@ -36,6 +36,7 @@ import {
   remarkStepwise,
   remarkResult,
   remarkTerminal,
+  remarkTour,
   remarkCodeShell,
 } from "@henrichsen.dev/code-shell";
 
@@ -174,6 +175,9 @@ export default defineConfig({
       remarkDirective,
       remarkStepwise,
       remarkResult,
+      // Before remarkCodeShell: a tour owns the fence it wraps, and
+      // code-shell would otherwise render it as an ordinary plate.
+      remarkTour,
       remarkTerminal,
       remarkMarginFootnotes,
       remarkAdmonition,

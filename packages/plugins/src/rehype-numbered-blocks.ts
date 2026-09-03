@@ -65,6 +65,7 @@ const KINDS: FigureKind[] = [
   // Ahead of `code-shell`: a result frame's code pane and its output pane
   // are one referenceable unit, and a caption line between them would split
   // a joined plate in half.
+  { match: "code-tour", label: "CODE", prefix: "code", placement: "wrap" },
   { match: "code-result", label: "CODE", prefix: "code", placement: "wrap" },
   { match: "code-shell", label: "CODE", prefix: "code", placement: "wrap" },
   { match: "terminal", label: "TERM", prefix: "term", placement: "wrap" },

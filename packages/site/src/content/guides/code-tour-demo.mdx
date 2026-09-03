@@ -1,0 +1,40 @@
+---
+title: "Code Tour Demo"
+date: 2026-08-30T00:00:00-07:00
+type: "guide"
+heat: "molten"
+facet: "reference"
+draft: true
+tags: ["code"]
+subtitle: "Testbed for the stepped walkthrough plate: folds, diff ops, and captions on one artifact."
+---
+
+A `:::tour` is one code artifact walked in steps. The directive holds a single
+fence — every line the artifact ever holds — and an ordered list of steps. Each
+step's leading inline-code run is fence meta in code-shell's own grammar, and
+the rest of the item is its caption.
+
+:::tour
+```ts title="src/game/join.ts"
+import { lobbies } from "./lobbies";
+import { LobbyFull } from "./errors";
+import { audit } from "../telemetry";
+
+export async function join(game: Game, player: Player) {
+  const lobby = await lobbies.get(game.id);
+  if (lobby.players.length >= game.capacity) throw new LobbyFull();
+  const seat = await lobby.reserveSeat(player.id);
+  if (!seat) throw new LobbyFull();
+  audit("join", { game: game.id, player: player.id });
+  return lobby.commit(seat);
+}
+```
+
+1. `collapse={1-4} {5-6}` The join path opens by reading the lobby the game names.
+2. `focus={6-9} del={7} ins={8-9}` Reserve the seat atomically — the old length check raced under concurrent joins.
+3. `collapse={1-4} {10-11}` With the seat held, the commit is the only write left.
+:::
+
+Without a script the plate stays on its last step and every caption reads as
+the numbered list beneath it, so nothing the tour says is hidden behind a
+button.
