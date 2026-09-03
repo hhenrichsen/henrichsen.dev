@@ -1,0 +1,22 @@
+// The deployed config (wrangler.jsonc) with the site build swapped for the
+// fixture tree, so the suite needs no site build.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "henrichsen-dev-test",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-10-11",
+  "assets": {
+    "directory": "./tests/fixtures/assets",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "DRAFT_KEYS",
+      "id": "draft-keys-test"
+    }
+  ]
+  // The vars live in vitest.config.ts, where they outrank a local .dev.vars.
+}

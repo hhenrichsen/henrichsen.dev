@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "drafts": {
+    "/blog/2026/code-frames-demo": {
+      "assets": [
+        "/og/blog/2026/code-frames-demo.png",
+        "/guide/garden-demo"
+      ]
+    },
+    "/guide/garden-demo": {
+      "assets": [
+        "/og/guide/garden-demo.png",
+        "/garden/guide/garden-demo-be03e40dce6697b6.json"
+      ]
+    },
+    "/lecture/demo/deck": {
+      "assets": [
+        "/lecture/demo/deck/slides",
+        "/og/lecture/demo/deck.png"
+      ]
+    }
+  }
+}

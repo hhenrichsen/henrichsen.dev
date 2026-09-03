@@ -1,0 +1,6 @@
+# Copy to .dev.vars (gitignored) and fill in for `wrangler dev`.
+# In production these are `wrangler secret put`, never a file.
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+SESSION_SECRET=
+OWNER_SUBS=

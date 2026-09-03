@@ -1,0 +1,41 @@
+// Staging only. The production domain stays on Pages until D4.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "henrichsen-dev-drafts",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-10-11",
+  "workers_dev": true,
+
+  // The gate must see every request, or the assets pipeline serves a draft
+  // before the Worker runs.
+  "assets": {
+    "directory": "../site/dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+
+  // `wrangler kv namespace create draft-keys` fills the id in; the preview id
+  // is for `wrangler dev --remote`.
+  "kv_namespaces": [
+    {
+      "binding": "DRAFT_KEYS",
+      "id": "REPLACE_WITH_KV_NAMESPACE_ID",
+      "preview_id": "REPLACE_WITH_PREVIEW_KV_NAMESPACE_ID"
+    }
+  ],
+
+  // Public values only. GITHUB_CLIENT_SECRET and SESSION_SECRET are
+  // `wrangler secret put`, and `.dev.vars` locally — never a file in git.
+  "vars": {
+    "GITHUB_CLIENT_ID": "REPLACE_WITH_GITHUB_OAUTH_CLIENT_ID",
+    "OWNER_SUBS": "github:REPLACE_WITH_GITHUB_USER_ID"
+  },
+
+  // A staging hostname goes here when the owner has one. Leaving it out keeps
+  // the Worker on its workers.dev subdomain and off every custom domain.
+  // "routes": [{ "pattern": "drafts.henrichsen.dev", "custom_domain": true }],
+
+  "observability": { "enabled": true }
+}

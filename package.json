@@ -7,8 +7,10 @@
     "build:draft-serve": "bun run --cwd packages/site build:draft-serve",
     "dev": "bun run --cwd packages/site dev",
     "garden-fetch": "bun run --cwd packages/site garden-fetch",
-    "test": "bun run --cwd packages/plugins test && bun run --cwd packages/code-shell test && bun run --cwd packages/fiddle test && bun run --cwd packages/fiddle test:vendor && bun run --cwd packages/site test",
-    "test:e2e": "bun run --cwd packages/plugins test:e2e && bun run --cwd packages/site test:e2e"
+    "test": "bun run --cwd packages/plugins test && bun run --cwd packages/code-shell test && bun run --cwd packages/fiddle test && bun run --cwd packages/fiddle test:vendor && bun run --cwd packages/site test && bun run --cwd packages/worker test",
+    "test:e2e": "bun run --cwd packages/plugins test:e2e && bun run --cwd packages/site test:e2e",
+    "worker:dev": "bun run build:draft-serve && bun run --cwd packages/worker dev",
+    "worker:test": "bun run --cwd packages/worker test"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

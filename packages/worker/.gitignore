@@ -1,0 +1,3 @@
+tests/fixtures/assets/_headers
+.wrangler/
+.dev.vars
