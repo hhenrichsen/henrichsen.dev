@@ -151,9 +151,9 @@ describe("transclusion plates in the numbering system", () => {
   it("numbers both kinds as REF, in document order, with anchors and caption lines", async () => {
     const html = await render(`![[garden-demo#Grafting]]\n\n${EXTERNAL}`);
     expect(html).toContain('id="ref-01"');
-    expect(html).toContain('<a class="figure-number frame-number" href="#ref-01">REF 01</a>');
+    expect(html).toContain('<a class="figure-number frame-number" href="#ref-01" data-pagefind-ignore>REF 01</a>');
     expect(html).toContain('id="ref-02"');
-    expect(html).toContain('<a class="figure-number frame-number" href="#ref-02">REF 02</a>');
+    expect(html).toContain('<a class="figure-number frame-number" href="#ref-02" data-pagefind-ignore>REF 02</a>');
     expect(html).toContain(
       '<span class="transclude__caption figure-number-line__caption">Excerpt and provenance.</span>',
     );

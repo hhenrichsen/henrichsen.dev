@@ -177,14 +177,16 @@ function findByClass(node: GenericNode, className: string): GenericNode | undefi
 
 /**
  * The number chip: a self-link to its own figure, so clicking it puts the
- * anchor in the URL bar the way the heading anchors do.
+ * anchor in the URL bar the way the heading anchors do. The ordinal is
+ * chrome, so it stays out of the search index; an authored caption beside
+ * it is prose and stays in.
  */
 function chip(text: string, href: string, extraClass?: string): GenericNode {
   const className = extraClass ? ["figure-number", extraClass] : ["figure-number"];
   return {
     type: "element",
     tagName: "a",
-    properties: { className, href },
+    properties: { className, href, dataPagefindIgnore: true },
     children: [{ type: "text", value: text }],
   };
 }

@@ -47,7 +47,7 @@ const mathDisplay = () => `<span class="katex-display"><span class="katex">x</sp
 
 // The caption line every kind gets: number, optional caption, hairline.
 const line = (id: string, text: string, caption = "") =>
-  `<div class="figure-number-line"><a class="figure-number frame-number" href="#${id}">${text}</a>` +
+  `<div class="figure-number-line"><a class="figure-number frame-number" href="#${id}" data-pagefind-ignore>${text}</a>` +
   caption +
   `<span class="figure-number-line__rule" aria-hidden="true"></span></div>`;
 
@@ -87,7 +87,7 @@ describe("rehypeNumberedBlocks — kind detection and per-kind ordinals", () => 
   it("numbers a terminal with its own TERM label, not the code counter", () => {
     const html = transform(codeShell("a.ts") + terminal());
     expect(html).toContain('id="code-01"');
-    expect(html).toContain('href="#term-01">TERM 01</a>');
+    expect(html).toContain('href="#term-01" data-pagefind-ignore>TERM 01</a>');
   });
 
   it("increments each kind's counter independently in document order", () => {
