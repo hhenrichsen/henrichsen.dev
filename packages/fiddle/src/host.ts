@@ -1,4 +1,4 @@
-import { GenerationTracker } from "./protocol";
+import { DEFAULT_RENDER_SIZE, GenerationTracker } from "./protocol";
 import type { ConsoleLevel, ErrorKind, HarnessToHostMessage, HostToHarnessMessage } from "./protocol";
 import type { FiddleVendorManifest } from "./manifest";
 import type { WorkerCompileRequest, WorkerCompileResponse } from "./worker";
@@ -22,6 +22,9 @@ export interface FiddleHostOptions {
    *  keeps its aspect ratio instead of stretching to its box. */
   width?: number;
   height?: number;
+  /** Backing-store multiplier for the render size — see
+   *  packages/site/src/motion-canvas/render-scale.ts. Defaults to 1. */
+  resolutionScale?: number;
   debounceMs?: number;
   handshakeTimeoutMs?: number;
   onDiagnostics?: (diagnostics: FiddleDiagnostic[]) => void;
@@ -37,6 +40,7 @@ export interface FiddleHostOptions {
 
 export interface FiddleHost {
   setSource(code: string): void;
+  setResolutionScale(scale: number): void;
   recompile(code: string): void;
   play(): void;
   pause(): void;
@@ -206,12 +210,23 @@ export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
 
   window.addEventListener("message", handleReadyMessage);
 
+  const renderWidth = options.width || DEFAULT_RENDER_SIZE.width;
+  const renderHeight = options.height || DEFAULT_RENDER_SIZE.height;
+  let resolutionScale = options.resolutionScale ?? 1;
+
+  function sendConfigure(): void {
+    sendToHarness({
+      type: "configure",
+      width: renderWidth,
+      height: renderHeight,
+      resolutionScale,
+    });
+  }
+
   // Queued before any run (setSource comes later, and the outbound queue
   // preserves order across the port handshake), so the harness knows its
   // render size before it ever mounts a player.
-  if (options.width && options.height) {
-    sendToHarness({ type: "configure", width: options.width, height: options.height });
-  }
+  sendConfigure();
 
   return {
     setSource(code: string): void {
@@ -229,6 +244,11 @@ export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
       pendingSource = code;
       pendingGeneration = compileGenerations.next();
       flushCompile();
+    },
+    setResolutionScale(scale: number): void {
+      if (scale === resolutionScale) return;
+      resolutionScale = scale;
+      sendConfigure();
     },
     play(): void {
       sendToHarness({ type: "play", generation: harnessGenerations.current });

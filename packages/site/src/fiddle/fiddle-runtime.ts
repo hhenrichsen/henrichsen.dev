@@ -3,6 +3,11 @@ import type { FiddleHost } from "@henrichsen.dev/fiddle/host";
 import { createFiddleEditor } from "@henrichsen.dev/fiddle/editor";
 import type { FiddleEditor } from "@henrichsen.dev/fiddle/editor";
 import type { FiddleVendorManifest } from "@henrichsen.dev/fiddle/manifest";
+import { DEFAULT_RENDER_SIZE } from "@henrichsen.dev/fiddle/protocol";
+import {
+  boxResolutionScale,
+  watchBoxResolutionScale,
+} from "../motion-canvas/render-scale";
 // Side-effect import registers <mc-player-controls>; harmless if the page's
 // motion-canvas runtime chunk already did it (customElements.define runs
 // once per tag per window, and both chunks resolve to the same module).
@@ -41,6 +46,7 @@ interface FiddleInstance {
   container: HTMLElement;
   host: FiddleHost;
   editor: FiddleEditor;
+  stopScaleWatch: () => void;
 }
 
 const instances: FiddleInstance[] = [];
@@ -78,6 +84,7 @@ function ensureSetup(): void {
 function disposeAll(): void {
   swapEpoch += 1;
   for (const instance of instances) {
+    instance.stopScaleWatch();
     instance.host.dispose();
     instance.editor.destroy();
     delete instance.container.dataset.fiddleInitialized;
@@ -257,6 +264,11 @@ async function doActivateFiddle(
   let host: FiddleHost | undefined;
   let editor: FiddleEditor | undefined;
 
+  const sceneSize = {
+    width: Number(container.dataset.width) || DEFAULT_RENDER_SIZE.width,
+    height: Number(container.dataset.height) || DEFAULT_RENDER_SIZE.height,
+  };
+
   try {
     let autoPlayed = false;
     host = createFiddleHost({
@@ -264,6 +276,7 @@ async function doActivateFiddle(
       manifest,
       width: Number(container.dataset.width) || undefined,
       height: Number(container.dataset.height) || undefined,
+      resolutionScale: boxResolutionScale(canvasMedia, sceneSize),
       onDiagnostics: (diagnostics) => {
         editor?.setDiagnostics(diagnostics);
         for (const diagnostic of diagnostics) {
@@ -320,6 +333,7 @@ async function doActivateFiddle(
   controls.configure(HARNESS_FPS, {
     onToggle: (playing) => (playing ? host.play() : host.pause()),
     onSeek: (frame) => host.seek(frame),
+    onRestart: () => host.seek(0),
   });
 
   runButton.addEventListener("click", () => host.recompile(editor.getValue()));
@@ -341,7 +355,11 @@ async function doActivateFiddle(
 
   host.setSource(source);
 
-  instances.push({ container, host, editor });
+  const stopScaleWatch = watchBoxResolutionScale(canvasMedia, sceneSize, (scale) =>
+    host.setResolutionScale(scale),
+  );
+
+  instances.push({ container, host, editor, stopScaleWatch });
   container.dataset.fiddleInitialized = "true";
   return true;
 }

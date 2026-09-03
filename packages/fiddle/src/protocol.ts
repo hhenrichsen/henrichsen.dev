@@ -4,13 +4,22 @@
 // MessagePort into the iframe; every later message flows over that port.
 // `run`/`play`/`pause`/`seek` carry the current generation, echoed back on
 // replies, so either side can drop a stale message. `configure` carries no
-// generation — it's sent once before the first `run`.
+// generation — it's sent before the first `run`, and again whenever the
+// host's device-pixel scale changes.
 
 export type ConsoleLevel = "log" | "info" | "warn" | "error" | "debug";
 export type ErrorKind = "compile" | "runtime";
 
+// The render size a fence gets when it declares none.
+export const DEFAULT_RENDER_SIZE = { width: 1920, height: 1080 };
+
 export type HostToHarnessMessage =
-  | { type: "configure"; width: number; height: number }
+  | {
+      type: "configure";
+      width: number;
+      height: number;
+      resolutionScale: number;
+    }
   | { type: "run"; generation: number; code: string }
   | { type: "play"; generation: number }
   | { type: "pause"; generation: number }

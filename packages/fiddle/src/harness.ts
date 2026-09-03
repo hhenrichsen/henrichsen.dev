@@ -17,7 +17,7 @@ import type {
   Versions,
 } from "@canvas-commons/core";
 import { ENGINE_VERSION } from "./engine-version";
-import { GenerationTracker } from "./protocol";
+import { DEFAULT_RENDER_SIZE, GenerationTracker } from "./protocol";
 import type {
   ConsoleLevel,
   ErrorKind,
@@ -26,7 +26,11 @@ import type {
 } from "./protocol";
 
 const SCENE_NAME = "fiddle";
-const DEFAULT_SIZE = new Vector2(1920, 1080);
+const FPS = 30;
+const DEFAULT_SIZE = new Vector2(
+  DEFAULT_RENDER_SIZE.width,
+  DEFAULT_RENDER_SIZE.height,
+);
 // Generous: a first activation pays for Babel + vendor + iframe boot all at
 // once (dev servers especially), and a premature timeout posts a scary error
 // line for a scene that mounts fine moments later.
@@ -98,10 +102,12 @@ class FiddleHarness {
   private sceneOnReplaced: ValueDispatcher<FullSceneDescription> | null = null;
   private generations = new GenerationTracker();
   private port: MessagePort | null = null;
-  // The host's `configure` message (the fence's declared render size) always
-  // precedes the first `run` over the port, so this is set before mount —
-  // scenes without one render at the 16:9 default.
+  // The host's `configure` message (the fence's declared render size and the
+  // preview box's device-pixel scale) always precedes the first `run` over
+  // the port, so both are set before mount — scenes without one render at the
+  // 16:9 default, unscaled.
   private size = DEFAULT_SIZE;
+  private resolutionScale = 1;
 
   constructor() {
     this.canvas = document.createElement("canvas");
@@ -146,6 +152,8 @@ class FiddleHarness {
     switch (message.type) {
       case "configure":
         this.size = new Vector2(message.width, message.height);
+        this.resolutionScale = message.resolutionScale;
+        this.applyRenderSize();
         break;
       case "run":
         void this.handleRun(message.generation, message.code);
@@ -211,7 +219,11 @@ class FiddleHarness {
     const { project, onReplaced } = buildProject({ ...description, meta }, this.logger, {});
     this.sceneOnReplaced = onReplaced;
 
-    const player = new Player(project, { size: this.size, fps: 30 });
+    const player = new Player(project, {
+      size: this.size,
+      fps: FPS,
+      resolutionScale: this.resolutionScale,
+    });
     player.toggleLoop(true);
     player.onRender.subscribe(() => this.render());
     // Subscriptions outlive the mounting run: stamp each message with the
@@ -275,11 +287,32 @@ class FiddleHarness {
     });
   }
 
+  private applyRenderSize(): void {
+    this.stage?.configure({
+      size: this.size,
+      resolutionScale: this.resolutionScale,
+    });
+    this.player
+      ?.configure({
+        range: [0, Infinity],
+        fps: FPS,
+        size: this.size,
+        audioOffset: 0,
+        resolutionScale: this.resolutionScale,
+      })
+      .catch((error: unknown) => {
+        this.postError(this.generations.current, "runtime", error);
+      });
+  }
+
   private async render(): Promise<void> {
     if (!this.player) return;
     if (!this.stage) {
       this.stage = new Stage();
-      this.stage.configure({ size: this.size });
+      this.stage.configure({
+        size: this.size,
+        resolutionScale: this.resolutionScale,
+      });
     }
     try {
       await this.stage.render(this.player.playback.currentScene, this.player.playback.previousScene);
