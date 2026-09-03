@@ -1,0 +1,94 @@
+---
+title: "Shana Banana Cake"
+date: 2026-09-02T00:00:00-07:00
+type: "recipe"
+tags: ["baking"]
+yield: "9×13 pan"
+image: "shana-banana-cake.jpg"
+serves: 16
+ingredients:
+  - id: cakemix
+    name: "Supermoist Yellow Cake Mix"
+    count: 1
+    unit: "box"
+  - id: eggs
+    name: ""
+    count: 4
+    unit: "egg"
+  - id: butter
+    name: "Butter"
+    count: 0.5
+    unit: "stick"
+  - id: almondextract
+    name: "Almond Extract"
+    customary: "1 tsp"
+  - id: milk
+    name: "Milk"
+    customary: "1 cup"
+  - id: heavywhippingcream
+    name: "Heavy Whipping Cream"
+    count: 1.5
+    unit: "cup"
+  - id: bananapudding
+    name: "Banana Pudding"
+    count: 2
+    unit: "box"
+  - id: condensedmilk
+    name: "Condensed Milk"
+    count: 1
+    unit: "can"
+  - id: evaporatedmilk
+    name: "Evaporated Milk"
+    count: 1
+    unit: "can"
+  - id: bananas
+    name: "Bananas"
+    count: 1
+    unit: "bunch"
+  - id: coolwhip
+    name: "Cool Whip"
+    count: 1
+    unit: "tub"
+  - id: nillawafer
+    name: "Nilla Wafer"
+    count: 1
+    unit: "box"
+    divided: true
+steps:
+  - id: cake
+    title: "Mixed Cake Mix"
+    do: "Mix the ingredients (using an extra egg, butter instead of oil, milk instead of water, and almond extract) and bake the cake according to the box. Let cool for 10-30 minutes."
+    time: "40-60 min"
+    uses: [cakemix, eggs, butter, almondextract, milk]
+  - id: crushed
+    title: "Crushed Nilla Wafers"
+    do: "Crush some of the Nilla Wafers."
+    uses: [{ id: nillawafer, count: 0.5 }]
+    time: "2 min"
+  - id: poke
+    title: "Baked Cake"
+    do: "Poke 40-50 holes in the top of the cake with a spoon handle."
+    time: "2 min"
+    uses: [cake]
+  - id: filling
+    title: "Filling"
+    do: "Mix the heavy whipping cream, banana pudding, condensed milk, and evaporated milk together with a hand mixer once the cake is cool."
+    uses: [heavywhippingcream, bananapudding, condensedmilk, evaporatedmilk]
+    time: "2 min"
+    start: late
+  - id: pour
+    title: "Filled Cake"
+    do: "Pour the filling over the cake. Use a spatula to spread it out and help it soak into the holes."
+    uses: [poke, filling]
+    time: "2 min"
+  - id: chill
+    title: "Chilled Cake"
+    do: "Chill the cake for at least 1 hour."
+    uses: [pour]
+    time: "1 hr"
+  - id: garnish
+    title: "Garnish and Serve"
+    do: "Garnish the cake with sliced bananas, crushed Nilla Wafers, Cool Whip, and a single full Nilla Wafer."
+    uses: [chill, crushed, coolwhip, { id: nillawafer, count: 0.5 }, bananas]
+    time: "5 min"
+---
