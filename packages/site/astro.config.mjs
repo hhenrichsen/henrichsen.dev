@@ -35,7 +35,8 @@ import {
   sectionResolver,
   wikilinkResolver,
 } from "./src/util/contentIndex.ts";
-import { gatesDrafts } from "./src/util/draftMode.ts";
+import { gatesDrafts, listsDrafts } from "./src/util/draftMode.ts";
+import { CACHE_DIR, CONTENT_DIR, OUT_DIR } from "./src/util/contentRoot.ts";
 import { assertNoReservedRoutes } from "./src/draft/reservedRoutes.ts";
 import { buildVocabulary } from "./src/search/vocabulary.ts";
 import { caretRight, chevronLeft, chevronRight } from "./src/icons/index.ts";
@@ -86,7 +87,7 @@ const SEARCH_VOCABULARY_MODULE = `\0${SEARCH_VOCABULARY_ID}`;
 // page or fetched at runtime.
 /** @returns {import('vite').Plugin} */
 function searchVocabularyPlugin() {
-  let includeDrafts = process.env.INCLUDE_DRAFTS === "1";
+  let includeDrafts = listsDrafts();
   return {
     name: "search-vocabulary",
     configResolved(config) {
@@ -129,6 +130,10 @@ function draftManifestIntegration() {
 // https://astro.build/config
 export default defineConfig({
   site: "https://henrichsen.dev",
+  // A fixture build lands in its own directory, so `dist` — the only thing
+  // deploys publish — never holds fixture content.
+  outDir: `./${OUT_DIR}`,
+  cacheDir: CACHE_DIR,
   build: {
     format: "file",
   },
@@ -146,8 +151,10 @@ export default defineConfig({
   vite: {
     plugins: [
       viteMotionCanvasPlugin({
+        // This corpus only: the registry becomes a client chunk, so seeding
+        // the other root would ship scenes no page can reach.
         seedBlocks: () =>
-          scanRegistryBlocks(fileURLToPath(new URL("./src/content", import.meta.url))),
+          scanRegistryBlocks(fileURLToPath(new URL(`./${CONTENT_DIR}`, import.meta.url))),
       }),
       searchVocabularyPlugin(),
     ],

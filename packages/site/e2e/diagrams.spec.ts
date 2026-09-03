@@ -3,8 +3,7 @@ import { test, expect } from "@playwright/test";
 // A ```mermaid fence is rendered to SVG by a pre-Astro build stage
 // (packages/plugins/scripts/render-diagrams.ts) and inlined into the page, so
 // the diagram is present with no script and follows the theme toggle live.
-// The demo page is draft-only and only reachable because
-// playwright.config.ts builds with INCLUDE_DRAFTS=1.
+// The demo page lives in the fixture corpus this suite builds.
 const DIAGRAM_PATH = "/blog/2026/code-frames-demo";
 
 test.describe("diagrams", () => {

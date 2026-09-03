@@ -22,7 +22,7 @@ test("the footnote card chunk loads only on pages that carry markers", async ({ 
 // The "Prose furniture" section on the code-frames demo post exercises every
 // component from packages/plugins/src/remark-margin-footnotes.ts, remark-admonition.ts,
 // remark-quote-attribution.ts, remark-figure.ts, and remark-table-wrap.ts in
-// one page (see packages/site/src/content/blog/2026/code-frames-demo.mdx).
+// one page (see packages/site/src/fixtures/content/blog/2026/code-frames-demo.mdx).
 
 test.describe("footnotes — marker, margin note, tap card, collected section", () => {
   test("with JS disabled the marker is a plain anchor into the collected section, and back again", async ({

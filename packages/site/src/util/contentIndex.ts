@@ -12,6 +12,7 @@ import type {
 } from "@henrichsen.dev/plugins/remark-garden";
 import { displayTitle } from "./DisplayTitle";
 import { visibilityOf, type Visibility } from "./draftMode";
+import { CONTENT_DIR } from "./contentRoot";
 
 // The wikilink and transclusion resolvers the markdown pipeline runs on.
 // They resolve while a page is being compiled, well before `astro:content`
@@ -19,7 +20,7 @@ import { visibilityOf, type Visibility } from "./draftMode";
 // going through getCollection(). Content that reaches a READER still comes
 // from Astro; this index only answers "what does this slug point at".
 
-const CONTENT_ROOT = fileURLToPath(new URL("../content/", import.meta.url));
+const CONTENT_ROOT = fileURLToPath(new URL(`../../${CONTENT_DIR}/`, import.meta.url));
 
 /** Content directory → the route prefix its entries are published under. */
 const ROUTE_PREFIXES: Record<string, string> = {

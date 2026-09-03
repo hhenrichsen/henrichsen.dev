@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, statSync } from "fs";
-import { join } from "path";
+import { join, resolve } from "path";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkDirective from "remark-directive";
@@ -49,12 +49,28 @@ function findFiles(dir: string, extensions: string[]): string[] {
   return results;
 }
 
+// The site's two corpora (see packages/site/src/util/contentRoot.ts). Every
+// render stage walks BOTH, whichever one the build reads: the artifact stores
+// are content-addressed and pruned against the scan, so a scan that saw only
+// one root would prune the other's artifacts on every alternating build.
+export const CONTENT_ROOT_SUBPATHS = ["src/content", "src/fixtures/content"] as const;
+
+/** Every corpus root under a site package, in scan order. */
+export function contentRoots(siteRoot: string): string[] {
+  return CONTENT_ROOT_SUBPATHS.map((subpath) => resolve(siteRoot, subpath)).filter((dir) =>
+    existsSync(dir),
+  );
+}
+
 // Parity target: every file Astro's content layer loads, drafts included. The
 // remark pipeline runs over all of them, and every fence it sees needs its
 // artifact.
-export function findContentFiles(contentRoot: string): string[] {
-  return CONTENT_COLLECTIONS.flatMap((collection) =>
-    findFiles(join(contentRoot, collection.base), collection.extensions),
+export function findContentFiles(contentRoot: string | readonly string[]): string[] {
+  const roots = typeof contentRoot === "string" ? [contentRoot] : contentRoot;
+  return roots.flatMap((root) =>
+    CONTENT_COLLECTIONS.flatMap((collection) =>
+      findFiles(join(root, collection.base), collection.extensions),
+    ),
   );
 }
 

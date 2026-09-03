@@ -10,7 +10,7 @@ import ts from "typescript";
 import { compileFiddle } from "../src/compiler";
 import { buildTestEnv, FIDDLE_ROOT, type TestTsEnv } from "./helpers/ts-env";
 
-const DEMO_MDX_PATH = resolve(FIDDLE_ROOT, "../site/src/content/blog/2026/code-frames-demo.mdx");
+const DEMO_MDX_PATH = resolve(FIDDLE_ROOT, "../site/src/fixtures/content/blog/2026/code-frames-demo.mdx");
 
 function extractFiddleFences(mdx: string): string[] {
   const fences: string[] = [];

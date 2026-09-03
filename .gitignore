@@ -5,6 +5,7 @@ package-lock.json
 # output
 out
 dist
+dist-fixtures
 *.tgz
 
 # code coverage

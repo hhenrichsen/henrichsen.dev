@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { LIGHTBOX_CHUNK_PATTERN } from "./helpers";
 
-// This suite builds with INCLUDE_DRAFTS=1, so both placeholder pieces are on
-// the grid; e2e-draft asserts what a public reader sees instead.
+// The fixture gallery carries two published pieces and one draft;
+// e2e-draft asserts what a public reader sees instead.
 
 const ABOUT = "/about";
 
@@ -11,7 +11,7 @@ test.describe("/about — the page", () => {
     await page.goto(ABOUT);
     await expect(page.locator("h1")).toHaveText("About");
     await expect(page.locator(".e-content p").first()).not.toBeEmpty();
-    expect(await page.locator(".gallery__item").count()).toBeGreaterThan(0);
+    await expect(page.locator(".gallery__item")).toHaveCount(2);
   });
 
   test("carries the site's h-card", async ({ page }) => {

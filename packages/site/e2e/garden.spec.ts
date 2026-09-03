@@ -9,8 +9,8 @@ import {
 // The "Connections" section on the code-frames demo post exercises the whole
 // garden run — wikilinks, both transclusion plates, and the edge that puts a
 // "Linked from" row on the other testbed (see
-// packages/site/src/content/blog/2026/code-frames-demo.mdx and
-// packages/site/src/content/guides/garden-demo.mdx).
+// packages/site/src/fixtures/content/blog/2026/code-frames-demo.mdx and
+// packages/site/src/fixtures/content/guides/garden-demo.mdx).
 
 const GARDEN_PATH = "/guide/garden-demo";
 

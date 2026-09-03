@@ -15,6 +15,7 @@ import {
 import { compileScene, SITE_COLORS } from "../src/vite-motion-canvas";
 import { createMotionCanvasRegistry } from "../src/registry";
 import { scanContent } from "../src/posters/scanner";
+import { contentRoots } from "../src/content-scan";
 import { writeManifestAtomic, resolveManifestWrite } from "../src/posters/manifest";
 import type { MotionCanvasBlock, PosterManifestEntry } from "../src/types";
 import type { PosterSpec } from "../src/posters/harness-entry";
@@ -277,13 +278,13 @@ interface RenderFailure {
 
 async function main(): Promise<void> {
   const siteRoot = resolveSiteRoot();
-  const contentRoot = resolve(siteRoot, "src/content");
+  const scanRoots = contentRoots(siteRoot);
   const outputDir = resolve(siteRoot, "public/posters");
   const manifestPath = join(outputDir, "manifest.json");
 
   const rendererFingerprint = computeRendererFingerprint();
 
-  const scenes = await scanContent(contentRoot);
+  const scenes = await scanContent(scanRoots);
   console.log(`[render-posters] Found ${scenes.length} motion-canvas scene variant(s).`);
 
   mkdirSync(outputDir, { recursive: true });

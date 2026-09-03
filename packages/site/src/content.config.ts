@@ -20,10 +20,11 @@ import {
   FACET_VALUES,
 } from "./util/contentVocabulary";
 import { listsDrafts, rendersDrafts } from "./util/draftMode";
+import { CONTENT_DIR } from "./util/contentRoot";
 import { resolveRecipe, type RawRecipe } from "./recipes/model";
 // Define a `loader` and `schema` for each collection
 const blog = defineCollection({
-  loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/blog" }),
+  loader: glob({ pattern: "**/[^_]*.mdx", base: `./${CONTENT_DIR}/blog` }),
   schema: z.object({
     title: z.string(),
     date: z.date(),
@@ -41,7 +42,7 @@ const blog = defineCollection({
 });
 
 const guides = defineCollection({
-  loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/guides" }),
+  loader: glob({ pattern: "**/[^_]*.mdx", base: `./${CONTENT_DIR}/guides` }),
   schema: z.object({
     title: z.string(),
     date: z.date(),
@@ -61,7 +62,7 @@ const guides = defineCollection({
 });
 
 const lectures = defineCollection({
-  loader: glob({ pattern: "**/[^_]*.md", base: "./src/content/lecture" }),
+  loader: glob({ pattern: "**/[^_]*.md", base: `./${CONTENT_DIR}/lecture` }),
   schema: z.object({
     title: z.string(),
     date: z.date(),
@@ -78,7 +79,7 @@ const lectures = defineCollection({
 });
 
 const snippets = defineCollection({
-  loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/snippets" }),
+  loader: glob({ pattern: "**/[^_]*.mdx", base: `./${CONTENT_DIR}/snippets` }),
   schema: z.object({
     title: z.optional(z.string()),
     date: z.date(),
@@ -97,7 +98,7 @@ const snippets = defineCollection({
 });
 
 const enchiridion = defineCollection({
-  loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/enchiridion" }),
+  loader: glob({ pattern: "**/[^_]*.mdx", base: `./${CONTENT_DIR}/enchiridion` }),
   schema: z.object({
     title: z.string(),
     date: z.date(),
@@ -151,7 +152,7 @@ const step = z.object({
 });
 
 const recipes = defineCollection({
-  loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/recipes" }),
+  loader: glob({ pattern: "**/[^_]*.mdx", base: `./${CONTENT_DIR}/recipes` }),
   schema: z
     .object({
       title: z.string(),
@@ -189,7 +190,7 @@ const recipes = defineCollection({
 // The bio /about renders. One file, so the prose runs through the same
 // markdown pipeline as every entry — wikilinks and typeset included.
 const about = defineCollection({
-  loader: glob({ pattern: "about.md", base: "./src/content" }),
+  loader: glob({ pattern: "about.md", base: `./${CONTENT_DIR}` }),
   schema: z.object({
     title: z.string(),
     description: z.string(),
@@ -200,7 +201,7 @@ const about = defineCollection({
 // The art on /about. Data only: a piece has no page of its own, so it needs
 // no `type` and never reaches the routes, the feed, or the OG cards.
 const gallery = defineCollection({
-  loader: glob({ pattern: "**/[^_]*.yaml", base: "./src/content/gallery" }),
+  loader: glob({ pattern: "**/[^_]*.yaml", base: `./${CONTENT_DIR}/gallery` }),
   schema: ({ image }) =>
     z.object({
       title: z.string(),

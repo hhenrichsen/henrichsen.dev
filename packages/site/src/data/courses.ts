@@ -7,23 +7,31 @@
  * shown verbatim and inactive.
  */
 
-interface CourseFamily {
+import { usesFixtureContent } from "../util/contentRoot";
+import { FIXTURE_COURSES, FIXTURE_FAMILIES } from "../fixtures/data/courses";
+
+export interface CourseFamily {
   name: string;
 }
 
-interface CourseOverride {
+export interface CourseOverride {
   name?: string;
   active?: boolean;
 }
 
-const FAMILIES: Record<string, CourseFamily> = {
+const SITE_FAMILIES: Record<string, CourseFamily> = {
   SB: { name: "Sandbox" },
   WD: { name: "Web Development" },
 };
 
-const COURSES: Record<string, CourseOverride> = {
+const SITE_COURSES: Record<string, CourseOverride> = {
   SB06: { active: true },
 };
+
+// The roster travels with the corpus: a fixture build reads the fixture
+// lectures, so it reads the fixture roster too.
+const FAMILIES = usesFixtureContent() ? FIXTURE_FAMILIES : SITE_FAMILIES;
+const COURSES = usesFixtureContent() ? FIXTURE_COURSES : SITE_COURSES;
 
 export interface CourseInfo {
   code: string;

@@ -5,17 +5,19 @@ import fixtureMetadata from "../../data/external/link-metadata.fixture.json";
 import type { ExternalMetadata, LinkMetadataFile } from "./linkMetadata";
 import type { MentionFile, MentionTargets } from "./webmentions";
 import { rendersDrafts } from "../draftMode";
+import { usesFixtureContent } from "../contentRoot";
 
 // The build's side of the fetch stage: it reads the committed JSON under
 // src/data/external/ and never reaches the network. Refresh both files with
 // `bun run garden-fetch` (see scripts/garden-fetch.ts).
 //
-// The demo posts are draft-only, so the data that makes their footers and
-// cards real is too: the fixture files load exactly where drafts do and
-// never on a production build.
+// The testbed pages live in the fixture corpus, so the data that makes their
+// footers and cards real travels with it. The fixture files load for a
+// fixture build, in dev, and wherever drafts render — never on a production
+// build.
 
 function withFixtures(): boolean {
-  return import.meta.env.DEV || rendersDrafts();
+  return import.meta.env.DEV || usesFixtureContent() || rendersDrafts();
 }
 
 let mentions: MentionTargets | undefined;

@@ -2,8 +2,8 @@ import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { expect, type Locator, type Page } from "@playwright/test";
 
-// The demo post is draft-only (see content.config.ts) and only reachable
-// because playwright.config.ts builds with INCLUDE_DRAFTS=1.
+// The demo post lives in the fixture corpus this suite builds
+// (src/fixtures/content, see src/util/contentRoot.ts).
 export const DEMO_PATH = "/blog/2026/code-frames-demo";
 
 // Read from source instead of hardcoding: this must match whatever

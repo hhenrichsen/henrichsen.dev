@@ -14,7 +14,7 @@ import {
 } from "../remark-motion-canvas";
 import type { MotionCanvasBlock } from "../types";
 
-export { CONTENT_COLLECTIONS, findContentFiles } from "../content-scan";
+export { CONTENT_COLLECTIONS, findContentFiles, contentRoots } from "../content-scan";
 
 export interface ScannedScene {
   block: MotionCanvasBlock;
@@ -64,7 +64,7 @@ export async function scanFile(
  * share a poster still need a scene entry each.
  */
 export async function scanRegistryBlocks(
-  contentRoot: string,
+  contentRoot: string | readonly string[],
 ): Promise<MotionCanvasBlock[]> {
   const byKey = new Map<string, MotionCanvasBlock>();
   for (const file of findContentFiles(contentRoot)) {
@@ -78,7 +78,9 @@ export async function scanRegistryBlocks(
 // Dedups by render-variant identity (scene hash + width/height/poster
 // selector), not by source hash alone — the same scene code rendered at two
 // dimensions or two poster frames is two distinct entries, both needed.
-export async function scanContent(contentRoot: string): Promise<ScannedScene[]> {
+export async function scanContent(
+  contentRoot: string | readonly string[],
+): Promise<ScannedScene[]> {
   const files = findContentFiles(contentRoot);
   const byVariant = new Map<string, ScannedScene>();
   for (const file of files) {

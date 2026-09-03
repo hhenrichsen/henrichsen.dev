@@ -8,7 +8,7 @@ import type { GardenShard } from "../src/garden/shard";
 // resolves against everything. The two directions are the whole gate: a
 // public page that could name a draft has already leaked it.
 
-const DRAFT_SLUG = "garden-demo";
+const DRAFT_SLUG = "held-back-guide";
 const PUBLIC_SLUG = "motion-canvas-monorepo";
 
 function entry(overrides: Partial<GraphEntry> & Pick<GraphEntry, "href" | "body">): GraphEntry {
@@ -41,8 +41,8 @@ function shardOf(pages: GardenPage[], entries: GraphEntry[]): GardenShard | unde
 describe("content index visibility", () => {
   it("resolves a draft slug for a draft page and not for a public one", () => {
     expect(resolveWikilink(DRAFT_SLUG, "all")).toEqual({
-      href: "/guide/garden-demo",
-      title: "Garden Demo",
+      href: "/guide/held-back-guide",
+      title: "Held Back Guide",
     });
     expect(resolveWikilink(DRAFT_SLUG, "public")).toBeUndefined();
   });
@@ -57,8 +57,8 @@ describe("content index visibility", () => {
   });
 
   it("pulls a draft's section into a draft page and nothing into a public one", () => {
-    expect(resolveSection(DRAFT_SLUG, "Pruning", "all")).toBeDefined();
-    expect(resolveSection(DRAFT_SLUG, "Pruning", "public")).toBeUndefined();
+    expect(resolveSection(DRAFT_SLUG, "Held Back Section", "all")).toBeDefined();
+    expect(resolveSection(DRAFT_SLUG, "Held Back Section", "public")).toBeUndefined();
   });
 });
 

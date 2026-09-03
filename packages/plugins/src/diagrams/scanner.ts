@@ -25,7 +25,9 @@ export async function scanFile(
 
 // Dedups by content address: one artifact serves every occurrence of the same
 // diagram source, whatever its fence meta says.
-export async function scanContent(contentRoot: string): Promise<ScannedDiagram[]> {
+export async function scanContent(
+  contentRoot: string | readonly string[],
+): Promise<ScannedDiagram[]> {
   const byHash = new Map<string, ScannedDiagram>();
   for (const file of findContentFiles(contentRoot)) {
     for (const diagram of await scanFile(file)) {

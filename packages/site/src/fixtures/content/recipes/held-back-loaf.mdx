@@ -1,0 +1,32 @@
+---
+title: "Held Back Loaf"
+date: 2026-08-30T00:00:00-07:00
+type: "recipe"
+tags: ["baking"]
+draft: true
+yield: "1 loaf"
+serves: 4
+ingredients:
+  - id: flour
+    name: "Bread flour"
+    grams: 500
+  - id: water
+    name: "Water"
+    grams: 350
+  - id: salt
+    name: "Table salt"
+    grams: 10
+steps:
+  - id: dough
+    do: "Mix the flour, water, and salt, then knead until smooth."
+    time: "10 min"
+    uses: [flour, water, salt]
+  - id: loaf
+    do: "Shape the dough and bake it."
+    time: "40 min"
+    temp: "220C"
+    uses: [dough]
+---
+
+The recipe corpus's draft. It renders its table whole at its own URL and
+never reaches the public grid.

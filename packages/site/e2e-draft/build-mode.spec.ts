@@ -4,10 +4,20 @@ import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { expect, test } from "@playwright/test";
 
-// DRAFT_SERVE=1: drafts render at their real URLs, and nothing a public
-// reader can fetch says so.
+// DRAFT_SERVE=1 over the fixture corpus: drafts render at their real URLs,
+// and nothing a public reader can fetch says so. The corpus carries exactly
+// one draft per draftable collection, so these counts are exact.
 
-const DIST = fileURLToPath(new URL("../dist/", import.meta.url));
+const DIST = fileURLToPath(new URL("../dist-fixtures/", import.meta.url));
+
+const DRAFT_PAGES = [
+  "/blog/2026/held-back-post",
+  "/enchiridion/held-back-note",
+  "/guide/held-back-guide",
+  "/lecture/sb04/99-held-back-lecture",
+  "/recipes/held-back-loaf",
+  "/snippets/held-back-snippet",
+];
 
 interface DraftManifest {
   version: number;
@@ -47,14 +57,15 @@ function titleOf(draft: string): string {
     .trim() ?? "";
 }
 
-// A one-word title ("placeholder") is ordinary English and shows up in
-// unrelated markup; the multi-word ones are what a leak would read as.
-const draftTitles = draftPaths.map(titleOf).filter((title) => title.includes(" "));
+const draftTitles = draftPaths.map(titleOf);
 
 test.describe("draft-serve build", () => {
+  test("every draftable collection contributes exactly one gated page", () => {
+    expect(draftPaths.sort()).toEqual(DRAFT_PAGES);
+  });
+
   test("no public page names a draft", () => {
-    expect(publicHtml.length).toBeGreaterThan(50);
-    expect(draftTitles.length).toBeGreaterThan(3);
+    expect(publicHtml).toHaveLength(34);
     for (const file of publicHtml) {
       const html = readFileSync(file, "utf8");
       for (const draft of draftPaths) {
@@ -103,51 +114,50 @@ test.describe("draft-serve build", () => {
         expect(() => statSync(path.join(DIST, file)), `${asset} is built`).not.toThrow();
       }
     }
-    // The transclusion fixture the corpus already carries: this draft embeds
-    // a section of another draft, so that draft's page travels with it.
-    expect(manifest.drafts["/blog/2026/code-frames-demo"].assets).toContain("/guide/garden-demo");
+    // The transclusion fixture: this draft embeds a section of another draft,
+    // so that draft's page travels with it.
+    expect(manifest.drafts["/blog/2026/held-back-post"].assets).toContain("/guide/held-back-guide");
   });
 
   test("a draft page renders whole, with its garden features", async ({ page }) => {
-    await page.goto("/guide/garden-demo");
-    await expect(page.locator("h1.post-plate__title")).toHaveText("Garden Demo");
+    await page.goto("/guide/held-back-guide");
+    await expect(page.locator("h1.post-plate__title")).toHaveText("Held Back Guide");
     await expect(page.locator("body[data-garden]")).toHaveCount(1);
     // The draft that links this one is a draft too, and it is on the row.
     await expect(page.locator("#linked-from")).toBeVisible();
     await expect(
-      page.locator('.backlinks a.backlinks__title[href="/blog/2026/code-frames-demo"]'),
+      page.locator('.backlinks a.backlinks__title[href="/blog/2026/held-back-post"]'),
     ).toBeVisible();
   });
 
-  test("the enchiridion listing ships in every mode and holds back its draft", async ({
+  test("the enchiridion listing ships its published notes and holds back its draft", async ({
     page,
   }) => {
-    const assets = manifest.drafts["/enchiridion/fixture-note"].assets;
-    expect(assets).toContain("/og/enchiridion/fixture-note.png");
-    expect(assets).toContainEqual(
-      expect.stringMatching(/^\/garden\/enchiridion\/fixture-note-[0-9a-f]+\.json$/),
-    );
+    const assets = manifest.drafts["/enchiridion/held-back-note"].assets;
+    expect(assets).toContain("/og/enchiridion/held-back-note.png");
     const sitemap = readFileSync(path.join(DIST, "sitemap-0.xml"), "utf8");
     expect(sitemap).toContain("/enchiridion</loc>");
 
     await page.goto("/enchiridion");
-    await expect(page.locator(".index-list .index-row")).toHaveCount(0);
-    await expect(page.locator(".index-empty")).toBeVisible();
+    await expect(page.locator(".index-list .index-row")).toHaveCount(1);
+    await expect(
+      page.locator('.index-list .index-row[href="/enchiridion/held-back-note"]'),
+    ).toHaveCount(0);
   });
 
-  test("the recipes listing ships in every mode and holds back its draft", async ({ page }) => {
-    const assets = manifest.drafts["/recipes/sticky-milk-buns"].assets;
-    expect(assets).toContain("/og/recipes/sticky-milk-buns.png");
+  test("the recipes listing ships its published recipes and holds back its draft", async ({
+    page,
+  }) => {
+    const assets = manifest.drafts["/recipes/held-back-loaf"].assets;
+    expect(assets).toContain("/og/recipes/held-back-loaf.png");
     const sitemap = readFileSync(path.join(DIST, "sitemap-0.xml"), "utf8");
     expect(sitemap).toContain("/recipes</loc>");
 
-    // Published recipes list; the draft ones never reach the public grid,
-    // however many of either the collection holds.
     await page.goto("/recipes");
-    for (const draft of draftPaths.filter((path) => path.startsWith("/recipes/"))) {
-      await expect(page.locator(`.index-list .index-row[href="${draft}"]`)).toHaveCount(0);
-    }
-    expect(draftPaths.filter((path) => path.startsWith("/recipes/")).length).toBeGreaterThan(0);
+    await expect(page.locator(".index-list .index-row")).toHaveCount(2);
+    await expect(
+      page.locator('.index-list .index-row[href="/recipes/held-back-loaf"]'),
+    ).toHaveCount(0);
   });
 
   test("the gallery lists every published piece and no draft one", async ({ page }) => {
@@ -156,7 +166,7 @@ test.describe("draft-serve build", () => {
     const sitemap = readFileSync(path.join(DIST, "sitemap-0.xml"), "utf8");
     expect(sitemap).toContain("/about</loc>");
 
-    const dir = fileURLToPath(new URL("../src/content/gallery/", import.meta.url));
+    const dir = fileURLToPath(new URL("../src/fixtures/content/gallery/", import.meta.url));
     const pieces = readdirSync(dir)
       .filter((name) => name.endsWith(".yaml"))
       .map((name) => parseYaml(readFileSync(path.join(dir, name), "utf8")) as {
@@ -164,6 +174,7 @@ test.describe("draft-serve build", () => {
         draft?: boolean;
       });
     const published = pieces.filter((piece) => piece.draft !== true);
+    expect(published).toHaveLength(2);
 
     await page.goto("/about");
     await expect(page.locator(".gallery__item")).toHaveCount(published.length);
@@ -174,14 +185,14 @@ test.describe("draft-serve build", () => {
   });
 
   test("a draft recipe still renders its table whole", async ({ page }) => {
-    await page.goto("/recipes/sticky-milk-buns");
-    await expect(page.locator("h1.post-plate__title")).toHaveText("Sticky Milk Buns");
-    await expect(page.locator(".recipe-table tbody tr")).toHaveCount(8);
+    await page.goto("/recipes/held-back-loaf");
+    await expect(page.locator("h1.post-plate__title")).toHaveText("Held Back Loaf");
+    await expect(page.locator(".recipe-table tbody tr")).toHaveCount(3);
   });
 
   test("a draft resolves its links and embeds into another draft", async ({ page }) => {
-    await page.goto("/blog/2026/code-frames-demo");
+    await page.goto("/blog/2026/held-back-post");
     await expect(page.locator(".transclude--internal").first()).toBeVisible();
-    await expect(page.locator('a.garden-link[href^="/guide/garden-demo"]').first()).toBeVisible();
+    await expect(page.locator('a.garden-link[href^="/guide/held-back-guide"]').first()).toBeVisible();
   });
 });

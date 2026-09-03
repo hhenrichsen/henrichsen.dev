@@ -4,11 +4,12 @@ import { Image } from "astro:assets";
 import BaseLayout from "../components/core/BaseLayout.astro";
 import { getPublishedCollection } from "../content.config";
 import { formatDotDate } from "../util/formatDate";
+import { CONTENT_DIR } from "../util/contentRoot";
 
 const ABOUT_PATH = "/about";
 
 const bio = await getEntry("about", "about");
-if (!bio) throw new Error("src/content/about.md is missing; /about has no prose to render.");
+if (!bio) throw new Error(`${CONTENT_DIR}/about.md is missing; /about has no prose to render.`);
 const { Content } = await render(bio);
 
 // Undated pieces sort last, so a piece can be added without inventing a date.

@@ -2,7 +2,6 @@
 title: "00 - Slides Kitchen Sink"
 date: 2026-08-30T09:00:00-06:00
 type: "lecture"
-draft: true
 ---
 
 # 00 - Slides Kitchen Sink <!-- .element: class="title" -->

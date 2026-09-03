@@ -6,6 +6,7 @@ import { tmpdir } from "os";
 import { dirname, join, relative, resolve } from "path";
 import { fileURLToPath } from "url";
 import { scanContent } from "../src/diagrams/scanner";
+import { contentRoots } from "../src/content-scan";
 import { processDiagramSvg, withHotClass, MERMAID_CONFIG, DIAGRAM_FONT_STACK } from "../src/diagrams/theme";
 import { DIAGRAM_MANIFEST_VERSION } from "../src/diagrams/block";
 import type { DiagramManifestEntry } from "../src/diagrams/block";
@@ -177,12 +178,12 @@ function pruneStore(storeDir: string, entries: Record<string, DiagramManifestEnt
 
 async function main(): Promise<void> {
   const siteRoot = resolveSiteRoot();
-  const contentRoot = resolve(siteRoot, "src/content");
+  const scanRoots = contentRoots(siteRoot);
   const storeDir = resolve(siteRoot, DIAGRAM_STORE_SUBPATH);
   const manifestPath = join(storeDir, "manifest.json");
 
   const fingerprint = computeRendererFingerprint();
-  const diagrams = await scanContent(contentRoot);
+  const diagrams = await scanContent(scanRoots);
   console.log(`[render-diagrams] Found ${diagrams.length} mermaid diagram(s).`);
 
   mkdirSync(storeDir, { recursive: true });

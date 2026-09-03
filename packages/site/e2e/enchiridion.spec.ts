@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-// The enchiridion fixture note is draft-only, so this suite sees it because
-// playwright.config.ts builds with INCLUDE_DRAFTS=1. The DRAFT_SERVE suite
-// (e2e-draft) asserts the other direction: none of this reaches a public page.
+// The fixture corpus publishes one note and holds one back. The DRAFT_SERVE
+// suite (e2e-draft) asserts the other direction: the held-back one reaches no
+// public page.
 
 const NOTE_PATH = "/enchiridion/fixture-note";
 const LINKED_PUBLIC_PAGE = "/guide/mini-posts-parse-env-rust";

@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:smoke": "playwright test --config playwright.smoke.config.ts",
     "test:e2e:draft": "playwright test --config playwright.draft.config.ts"
   },
   "dependencies": {

@@ -1,10 +1,15 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// The suite runs against the BUILT site (astro preview), not the dev server:
-// dev has cache-fragility failure modes this suite exists to catch. The build
-// includes the draft-only demo post via INCLUDE_DRAFTS=1 (see
-// content.config.ts's getPublishedCollection) so its motion-canvas scenes are
-// reachable; a normal `bun run build` (no env var) still excludes it.
+// Both the preview server and the test process itself read the fixture
+// corpus: several specs derive their expectation from the same source the
+// build does (search vocabulary, the gallery yaml).
+process.env.SITE_CONTENT_ROOT = "fixtures";
+
+// The suite runs against a BUILT site (astro preview), not the dev server:
+// dev has cache-fragility failure modes this suite exists to catch. It builds
+// the FIXTURE corpus (src/fixtures/content, see src/util/contentRoot.ts) into
+// its own dist-fixtures, so every count here is exact and authoring in
+// src/content cannot move it. e2e-smoke covers the real site.
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -20,7 +25,7 @@ export default defineConfig({
     url: "http://localhost:4322",
     reuseExistingServer: !process.env.CI,
     timeout: 180000,
-    env: { INCLUDE_DRAFTS: "1" },
+    env: { SITE_CONTENT_ROOT: "fixtures" },
   },
   use: {
     baseURL: "http://localhost:4322",

@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // A `:::tour` renders every step's view at build time and ships them all, so
-// the plate is complete before any script runs. The demo guide is draft-only
-// and only reachable because playwright.config.ts builds with INCLUDE_DRAFTS=1.
+// the plate is complete before any script runs. The demo guide lives in the
+// fixture corpus this suite builds.
 const TOUR_PATH = "/guide/code-tour-demo";
 
 const plate = ".code-tour[data-tour]";

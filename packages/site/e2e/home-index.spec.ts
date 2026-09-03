@@ -23,12 +23,10 @@ test.describe("home — doors", () => {
     // Snippets and Lecture never do, so their full entry/course count is
     // just the line/card list.
     const blogEntries = doors.nth(0).locator(".door__hero, .door__list > li:not(.door__empty)");
-    expect(await blogEntries.count()).toBeGreaterThan(0);
-    expect(await blogEntries.count()).toBeLessThanOrEqual(3);
+    await expect(blogEntries).toHaveCount(2);
 
     const guideEntries = doors.nth(1).locator(".door__hero, .door__list > li:not(.door__empty)");
-    expect(await guideEntries.count()).toBeGreaterThan(0);
-    expect(await guideEntries.count()).toBeLessThanOrEqual(3);
+    await expect(guideEntries).toHaveCount(3);
 
     const blogDoor = doors.nth(0);
     const firstEntryHref = await blogDoor
@@ -64,7 +62,7 @@ test.describe("home — doors", () => {
     await expect(activeCards.locator(".door__course-active")).toHaveText("ACTIVE");
 
     const archivedRows = lectureDoor.locator(".door__course-row");
-    expect(await archivedRows.count()).toBeGreaterThanOrEqual(1);
+    await expect(archivedRows).toHaveCount(3);
     await expect(archivedRows.first().locator(".door__course-archived")).toHaveText("ARCHIVED");
   });
 
@@ -91,10 +89,8 @@ test.describe("home — doors", () => {
   });
 });
 
-// Counts are build-time truths, and the preview build these tests run against
-// serves drafts, so every assertion here reads the tile's own count chip
-// rather than a fixed number: the same tile has to be right whether the mode
-// leaves a collection empty or fills it.
+// Counts are build-time truths, so the tile's own count chip has to agree
+// with the rows it draws.
 test.describe("home — half-door tiles", () => {
   test("renders three tiles continuing the door numbering, each linking to its index", async ({
     page,
@@ -162,17 +158,10 @@ test.describe("home — half-door tiles", () => {
     await page.goto("/");
     const tile = page.locator(".tile").nth(2);
     const count = Number(await tile.locator(".tile__count").innerText());
+    expect(count).toBe(1);
     const lines = tile.locator(".tile__tree li");
-
-    if (count === 0) {
-      await expect(lines).toHaveCount(0);
-      await expect(tile.locator(".tile__empty")).toHaveText("Nothing published yet.");
-      return;
-    }
-
     const total = await lines.count();
-    expect(total).toBeGreaterThan(0);
-    expect(total).toBeLessThanOrEqual(3);
+    expect(total).toBe(count);
 
     const branches = (await tile.locator(".tile__tree-branch").allTextContents()).map((line) =>
       line.trim(),
@@ -231,7 +220,8 @@ test.describe("guides index — filters", () => {
     await page.goto("/guide");
     const total = await page.locator("[data-index-row]").count();
     const castTotal = await page.locator('[data-index-row][data-heat="cast"]').count();
-    expect(total).toBeGreaterThan(0);
+    expect(total).toBe(6);
+    expect(castTotal).toBe(1);
 
     const castChip = page.locator('[data-heat-filter="cast"]');
     await castChip.click();
@@ -247,9 +237,7 @@ test.describe("guides index — filters", () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
     await page.goto("/guide");
-    const total = await page.locator("[data-index-row]").count();
-    expect(total).toBeGreaterThan(0);
-    await expect(page.locator("[data-index-row]:visible")).toHaveCount(total);
+    await expect(page.locator("[data-index-row]:visible")).toHaveCount(6);
     await context.close();
   });
 });
@@ -259,9 +247,7 @@ test.describe("lecture index — course grouping", () => {
     page,
   }) => {
     await page.goto("/lecture");
-    const courses = page.locator(".course");
-    const count = await courses.count();
-    expect(count).toBeGreaterThanOrEqual(2);
+    await expect(page.locator(".course")).toHaveCount(4);
 
     const metas = await page.locator(".stripe-banner__meta").allTextContents();
     expect(metas.some((m) => m.includes("ARCHIVED"))).toBe(true);
