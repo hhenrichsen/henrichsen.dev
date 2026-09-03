@@ -7,12 +7,14 @@ export const BLOG_TYPES = ["blog"] as const;
 export const GUIDE_TYPES = ["guide", "cookbook"] as const;
 export const LECTURE_TYPES = ["lecture"] as const;
 export const SNIPPET_TYPES = ["snippet"] as const;
+export const ENCHIRIDION_TYPES = ["note"] as const;
 
 export const TYPE_VALUES = [
   ...BLOG_TYPES,
   ...GUIDE_TYPES,
   ...LECTURE_TYPES,
   ...SNIPPET_TYPES,
+  ...ENCHIRIDION_TYPES,
 ];
 
 /** Coolest last: how far a guide has settled. */

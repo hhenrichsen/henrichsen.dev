@@ -7,6 +7,7 @@ import {
   GUIDE_TYPES,
   LECTURE_TYPES,
   SNIPPET_TYPES,
+  ENCHIRIDION_TYPES,
   HEAT_VALUES,
   FACET_VALUES,
 } from "./util/contentVocabulary";
@@ -86,8 +87,21 @@ const snippets = defineCollection({
   }),
 });
 
+const enchiridion = defineCollection({
+  loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/enchiridion" }),
+  schema: z.object({
+    title: z.string(),
+    date: z.date(),
+    updated: z.date().optional(),
+    tags: z.array(z.string()).default([]),
+    type: z.enum(ENCHIRIDION_TYPES),
+    draft: z.boolean().optional().default(false),
+    static: z.optional(z.string()),
+  }),
+});
+
 // Export a single `collections` object to register your collection(s)
-export const collections = { blog, guides, lectures, snippets };
+export const collections = { blog, guides, lectures, snippets, enchiridion };
 
 export type CollectionKey = keyof typeof collections;
 
@@ -101,6 +115,7 @@ const canonicalPrefixes = {
   guides: "/guide",
   lectures: "/lecture",
   snippets: "/snippets",
+  enchiridion: "/enchiridion",
 } as const;
 
 export type EntryCollection = keyof typeof canonicalPrefixes;

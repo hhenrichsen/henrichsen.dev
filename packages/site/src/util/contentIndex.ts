@@ -27,6 +27,7 @@ const ROUTE_PREFIXES: Record<string, string> = {
   guides: "/guide",
   lecture: "/lecture",
   snippets: "/snippets",
+  enchiridion: "/enchiridion",
 };
 
 interface IndexedEntry {

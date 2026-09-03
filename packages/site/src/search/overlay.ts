@@ -77,6 +77,7 @@ const TYPE_URL_PREFIXES: [string, string][] = [
   ["/snippets/", "snippet"],
   ["/lecture/", "lecture"],
   ["/blog/", "blog"],
+  ["/enchiridion/", "note"],
 ];
 
 // Fallback only: Post.astro always stamps a `type:<value>` pagefind filter,

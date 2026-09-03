@@ -1,0 +1,134 @@
+---
+import BaseLayout from "../components/core/BaseLayout.astro";
+import IndexHeader from "../components/post/IndexHeader.astro";
+import { getPublishedCollection, canonicalPath } from "../content.config";
+import { displayTitle } from "../util/DisplayTitle";
+import { formatDotDate } from "../util/formatDate";
+import { getReadingTime } from "../util/ReadingTime";
+
+const posts = (await getPublishedCollection("enchiridion")).sort(
+  (a, b) => b.data.date.getTime() - a.data.date.getTime()
+);
+---
+
+<BaseLayout title="Enchiridion" command="ls enchiridion/">
+  <div class="index">
+    <IndexHeader
+      kicker="05 · enchiridion"
+      title="Enchiridion"
+      description="Learning notes. Linked to each other, revised in place, and not finished."
+    />
+
+    <ul class="index-list">
+      {
+        posts.map((post) => (
+          <li>
+            <a class="index-row" href={canonicalPath(post)}>
+              <div class="index-row__main">
+                {post.data.tags.length > 0 && (
+                  <div class="index-row__tags">{post.data.tags.join(" · ")}</div>
+                )}
+                <span
+                  class="index-row__title"
+                  transition:name={`title-${post.collection}-${post.id}`}
+                >
+                  {displayTitle(post.data, post.id)}
+                </span>
+              </div>
+              <div
+                class="index-row__aside"
+                transition:name={`meta-${post.collection}-${post.id}`}
+              >
+                <span class="index-row__date">{formatDotDate(post.data.date)}</span>
+                <span class="index-row__reading">{getReadingTime(post.body ?? "")}</span>
+              </div>
+            </a>
+          </li>
+        ))
+      }
+      {posts.length === 0 && <li class="index-empty">Nothing published yet.</li>}
+    </ul>
+  </div>
+</BaseLayout>
+
+<style>
+  .index {
+    width: 100%;
+    padding: 44px 40px 60px;
+    box-sizing: border-box;
+  }
+
+  .index-list {
+    list-style: none;
+    margin: 30px 0 0;
+    padding: 0;
+    border-top: 1px solid var(--surface);
+  }
+
+  .index-row {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+    padding: 22px 0;
+    border-bottom: 1px solid var(--surface);
+    color: inherit;
+  }
+
+  .index-row:hover .index-row__title {
+    color: var(--yellow-text);
+  }
+
+  .index-row__main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .index-row__tags {
+    font: 400 9.5px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.1em;
+    color: var(--subtext);
+    text-transform: uppercase;
+  }
+
+  .index-row__title {
+    display: block;
+    margin-top: 9px;
+    font: 400 20px/1.35 "Addington CF", Georgia, serif;
+    color: var(--text);
+    transition: color 150ms ease;
+  }
+
+  .index-row__aside {
+    width: 150px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    font: 400 10.5px/1.5 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .index-empty {
+    padding: 24px 0;
+    font: 400 13px/1.6 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  @media (max-width: 720px) {
+    .index {
+      padding: 26px 18px 30px;
+    }
+    .index-row {
+      flex-direction: column;
+      gap: 12px;
+    }
+    .index-row__aside {
+      width: auto;
+      flex-direction: row-reverse;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+  }
+</style>
