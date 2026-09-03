@@ -92,10 +92,16 @@ function asString(value: unknown): string | undefined {
 
 function readEntry(directory: string, file: string): IndexedEntry | undefined {
   const base = path.join(CONTENT_ROOT, directory);
+  // Astro's glob loader slugs each path segment to build an entry's id, and
+  // the routes are minted from that. A file named "01 - Intro.md" publishes
+  // at `01---intro`, so an index that kept the raw name would gate and link
+  // a route the build never emits.
   const id = path
     .relative(base, file)
     .replace(/\.mdx?$/, "")
-    .replaceAll(path.sep, "/");
+    .split(path.sep)
+    .map(headingSlug)
+    .join("/");
   const { data, body } = splitFrontmatter(readFileSync(file, "utf8"));
   const type = asString(data.type);
   if (!type) return undefined;
