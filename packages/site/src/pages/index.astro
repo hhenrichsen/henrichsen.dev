@@ -1,7 +1,9 @@
 ---
 import type { CollectionEntry } from "astro:content";
+import { getEntry } from "astro:content";
 import BaseLayout from "../components/core/BaseLayout.astro";
 import HeatFill from "../components/post/HeatFill.astro";
+import IndexThumb from "../components/post/IndexThumb.astro";
 import { getPublishedCollection, canonicalPath, collectionIndexPath } from "../content.config";
 import { displayTitle } from "../util/DisplayTitle";
 import { formatDotDate } from "../util/formatDate";
@@ -12,12 +14,33 @@ function sortDesc<T extends { data: { date: Date } }>(list: T[]): T[] {
   return [...list].sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
 }
 
-const [blogPosts, guidePosts, lecturePosts, snippetPosts] = await Promise.all([
-  getPublishedCollection("blog").then(sortDesc),
-  getPublishedCollection("guides").then(sortDesc),
-  getPublishedCollection("lectures").then(sortDesc),
-  getPublishedCollection("snippets").then(sortDesc),
-]);
+const [blogPosts, guidePosts, lecturePosts, snippetPosts, recipePosts, enchiridionPosts] =
+  await Promise.all([
+    getPublishedCollection("blog").then(sortDesc),
+    getPublishedCollection("guides").then(sortDesc),
+    getPublishedCollection("lectures").then(sortDesc),
+    getPublishedCollection("snippets").then(sortDesc),
+    getPublishedCollection("recipes").then(sortDesc),
+    getPublishedCollection("enchiridion").then(sortDesc),
+  ]);
+
+const bio = await getEntry("about", "about");
+const latestRecipe = recipePosts[0] ?? null;
+
+const TILE_TAG_CAP = 3;
+
+const enchiridionTagCounts = new Map<string, number>();
+for (const post of enchiridionPosts) {
+  for (const tag of post.data.tags) {
+    enchiridionTagCounts.set(tag, (enchiridionTagCounts.get(tag) ?? 0) + 1);
+  }
+}
+const enchiridionTags = Array.from(enchiridionTagCounts.entries())
+  .sort(([aTag, aCount], [bTag, bCount]) => bCount - aCount || aTag.localeCompare(bTag))
+  .slice(0, TILE_TAG_CAP)
+  .map(([tag]) => tag);
+
+const pad = (count: number) => String(count).padStart(2, "0");
 
 type EntryPost = CollectionEntry<"blog"> | CollectionEntry<"guides"> | CollectionEntry<"snippets">;
 
@@ -265,6 +288,79 @@ const archivedCourses = lectureCourses.filter((course) => !course.active);
       <a class="door__all" href={collectionIndexPath("lectures")}>
         ALL COURSES →
       </a>
+    </section>
+  </div>
+
+  <div class="tiles">
+    <section class="tile">
+      <div class="tile__head">
+        <span class="tile__num">05</span>
+        <h2 class="tile__title">About</h2>
+      </div>
+      {bio && <p class="tile__hint">{bio.data.description}</p>}
+      <a class="tile__all" href="/about">READ →</a>
+    </section>
+
+    <section class="tile">
+      <div class="tile__head">
+        <span class="tile__num">06</span>
+        <h2 class="tile__title">Recipes</h2>
+        <span class="tile__count">{pad(recipePosts.length)}</span>
+      </div>
+      {
+        latestRecipe ? (
+          <a class="tile__latest" href={canonicalPath(latestRecipe)}>
+            <IndexThumb hero={latestRecipe.data.image} size="sm" />
+            <span class="tile__latest-text">
+              <span
+                class="tile__latest-date"
+                transition:name={`meta-${latestRecipe.collection}-${latestRecipe.id}`}
+              >
+                {formatDotDate(latestRecipe.data.date)}
+              </span>
+              <span
+                class="tile__latest-title"
+                transition:name={`title-${latestRecipe.collection}-${latestRecipe.id}`}
+              >
+                {displayTitle(latestRecipe.data, latestRecipe.id)}
+              </span>
+            </span>
+          </a>
+        ) : (
+          <div class="tile__latest">
+            <IndexThumb size="sm" />
+            <span class="tile__empty">Nothing published yet.</span>
+          </div>
+        )
+      }
+      <a class="tile__all" href={collectionIndexPath("recipes")}>
+        ALL {recipePosts.length} →
+      </a>
+    </section>
+
+    <section class="tile">
+      <div class="tile__head">
+        <span class="tile__num">07</span>
+        <h2 class="tile__title">Enchiridion</h2>
+        <span class="tile__count">{pad(enchiridionPosts.length)}</span>
+      </div>
+      {
+        enchiridionTags.length > 0 ? (
+          <ul class="tile__tree">
+            {enchiridionTags.map((tag, index) => (
+              <li>
+                <span class="tile__tree-branch" aria-hidden="true">
+                  {index === enchiridionTags.length - 1 ? "└─" : "├─"}
+                </span>
+                <span class="tile__tree-tag">{tag}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="tile__empty">Nothing published yet.</p>
+        )
+      }
+      <a class="tile__all" href={collectionIndexPath("enchiridion")}>BROWSE →</a>
     </section>
   </div>
 </BaseLayout>
@@ -578,14 +674,147 @@ const archivedCourses = lectureCourses.filter((course) => !course.active);
     color: var(--subtext);
   }
 
+  /* Half register of the door grammar: same grid, ground and hairlines, one
+     hint apiece instead of a list. */
+  .tiles {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--surface);
+    border-top: 1px solid var(--surface);
+  }
+
+  .tile {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    background: var(--mantle);
+    padding: 20px 26px 22px;
+  }
+
+  .tile__head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .tile__num {
+    font: 500 10px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.16em;
+    color: var(--subtext);
+  }
+
+  .tile__title {
+    font: 400 17px/1.2 "Addington CF", Georgia, serif;
+    color: var(--text);
+  }
+
+  .tile__count {
+    margin-left: auto;
+    font: 400 10px/1 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .tile__hint {
+    max-width: 40ch;
+    font: 400 12.5px/1.6 "Addington CF", Georgia, serif;
+    color: var(--subtext);
+    text-wrap: pretty;
+  }
+
+  .tile__latest {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    color: inherit;
+  }
+
+  .tile__latest :global(.index-thumb img) {
+    filter: saturate(0.7) brightness(0.85);
+  }
+
+  .tile__latest-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .tile__latest-date {
+    font: 400 10px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.1em;
+    color: var(--subtext);
+  }
+
+  .tile__latest-title {
+    font: 400 14px/1.3 "Addington CF", Georgia, serif;
+    color: var(--text);
+    transition: color 150ms ease;
+  }
+
+  .tile__latest:hover .tile__latest-title {
+    color: var(--yellow-text);
+  }
+
+  .tile__tree {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font: 400 12px/1.4 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .tile__tree li {
+    display: flex;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .tile__tree-branch {
+    flex: none;
+    color: color-mix(in oklab, var(--subtext) 55%, var(--mantle));
+  }
+
+  .tile__tree-tag {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tile__empty {
+    font: 400 12px/1.6 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .tile__all {
+    margin-top: auto;
+    padding-top: 8px;
+    font: 500 10px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.14em;
+    color: var(--subtext);
+  }
+
+  .tile__all:hover,
+  .tile__all:focus-visible {
+    color: var(--text);
+  }
+
   @media (max-width: 720px) {
     .hero {
       padding: 26px 18px 22px;
     }
-    .doors {
+    .doors,
+    .tiles {
       grid-template-columns: 1fr;
     }
-    .door {
+    .door,
+    .tile {
       padding: 16px 14px;
     }
   }

@@ -5,11 +5,13 @@
 // carry the CRT, same as every other framed slot on the site.
 interface Props {
   hero?: string;
+  /** `sm` is the homepage tile register; `md` is the listing row. */
+  size?: "md" | "sm";
 }
-const { hero } = Astro.props;
+const { hero, size = "md" } = Astro.props;
 ---
 
-<div class="index-thumb">
+<div class:list={["index-thumb", size === "sm" && "index-thumb--sm"]}>
   {hero ? (
     <img src={`/img/${hero}`} alt="" loading="lazy" />
   ) : (
@@ -37,6 +39,11 @@ const { hero } = Astro.props;
     object-fit: cover;
   }
 
+  .index-thumb--sm {
+    width: 72px;
+    height: 54px;
+  }
+
   .index-thumb__scan {
     position: absolute;
     inset: 0;
@@ -49,7 +56,7 @@ const { hero } = Astro.props;
   }
 
   @media (max-width: 720px) {
-    .index-thumb {
+    .index-thumb:not(.index-thumb--sm) {
       width: 100%;
       height: 140px;
     }
