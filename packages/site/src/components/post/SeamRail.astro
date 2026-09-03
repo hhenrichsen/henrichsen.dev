@@ -287,6 +287,13 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
       const article = document.querySelector<HTMLElement>(".e-content");
       if (!article) return;
 
+      // The strip sticks inside its column; a column no taller than the
+      // strip's own viewport-height box never moves it. Measured here, at
+      // every geometry pass, rather than guessed from a media query.
+      const inset =
+        parseFloat(getComputedStyle(rail).getPropertyValue("--edge-inset")) || 0;
+      rail.classList.toggle("is-flat", rail.offsetHeight <= window.innerHeight - inset * 2);
+
       const tops = items.filter((i) => i.isTop);
       const wordsBySlug = new Map<string, number>();
       let totalWords = 0;
@@ -618,6 +625,9 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
 <style is:global>
   .seam-rail {
     display: block;
+    /* The edge strip's inset from the top and bottom of the viewport. Read
+       back in JS to decide whether the column has any sticky travel. */
+    --edge-inset: 16px;
     font-family: "Ellograph CF", ui-monospace, monospace;
   }
 
@@ -904,14 +914,27 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
     .seam-rail.is-enhanced .seam-rail__panel {
       display: none;
     }
+    /* `height: 0` keeps the strip's viewport-tall button out of the grid
+       row's intrinsic size — otherwise a short article's row is stretched to
+       the button's own height, the column and the button end up the same
+       height, and sticky has no travel left to engage in. `min-height`
+       restores the real height once the content column has sized the row. */
     .seam-rail.is-enhanced {
-      height: 100%;
+      height: 0;
+      min-height: 100%;
     }
     .seam-rail.is-enhanced .seam-rail__edge {
       display: block;
       height: 100%;
       border-right: 1px solid var(--surface);
       box-sizing: border-box;
+    }
+    /* An article shorter than the viewport gives the strip no travel to
+       track and nothing to navigate, so it goes. The 34px column stays,
+       which is what keeps the content column's flanks even with the plate
+       above it. */
+    .seam-rail.is-enhanced.is-flat .seam-rail__edge {
+      display: none;
     }
 
     /* The enhanced article layout: a real 34px edge column beside the
@@ -957,12 +980,15 @@ const listHtml = `<ol class="seam-rail__list">${tree.map(renderSection).join("")
      fixed overlay. The whole strip is one tap target. */
   .seam-rail__edge-btn {
     position: sticky;
-    top: 16px;
+    top: var(--edge-inset);
     display: flex;
     flex-direction: column;
     align-items: center;
     width: 100%;
-    height: calc(100dvh - 32px);
+    height: calc(100dvh - var(--edge-inset) * 2);
+    /* Never taller than the column it sticks inside — a short article gets a
+       strip that ends with the article, not one hanging into the footer. */
+    max-height: 100%;
     margin: 0;
     padding: 4px 0 8px;
     border: none;

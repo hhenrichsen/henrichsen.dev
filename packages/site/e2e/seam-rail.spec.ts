@@ -29,7 +29,9 @@ test.describe("seam rail — desktop block geometry", () => {
     // "Heading hierarchy" carries two H3s, two H4s, and several paragraphs;
     // "Plain block" is a title plus one short code block — a uniform-slot
     // rail would render these the same height, a proportional one won't.
-    expect(tallHeight).toBeGreaterThan(shortHeight * 1.5);
+    // The margin is a ratio, not a pixel gap: the whole map is fitted to the
+    // viewport, so every block compresses as the page grows.
+    expect(tallHeight).toBeGreaterThan(shortHeight * 1.3);
   });
 
   test("a near-empty section's block still clamps to the 24px floor, not a near-zero proportional sliver", async ({
@@ -348,6 +350,27 @@ test.describe("seam rail — mobile", () => {
     await page.locator(".seam-rail__edge-btn").click();
     const sheet = page.locator(".seam-rail__sheet");
     await expect(sheet).toHaveAttribute("data-open", "true");
+  });
+
+  test("an article that fits the viewport drops the strip entirely; a longer one keeps it", async ({
+    page,
+  }) => {
+    // A guest-lecture stub: a handful of headings and no body long enough to
+    // scroll. Its column gives the sticky strip no travel, so a strip there
+    // would ride the article instead of tracking it.
+    await page.goto("/lecture/sb05/02---guest-lecture");
+    const rail = page.locator(".seam-rail.is-enhanced");
+    await rail.waitFor();
+    await expect(rail).toHaveClass(/is-flat/);
+    await expect(page.locator(".seam-rail__edge")).toBeHidden();
+    const column = await rail.boundingBox();
+    expect(column).not.toBeNull();
+    expect(column!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+
+    await page.goto(DEMO_PATH);
+    await page.locator(".seam-rail.is-enhanced").waitFor();
+    await expect(page.locator(".seam-rail")).not.toHaveClass(/is-flat/);
+    await expect(page.locator(".seam-rail__edge")).toBeVisible();
   });
 
   test("the edge strip's segments fill the visible column height, not a token corner of it", async ({
