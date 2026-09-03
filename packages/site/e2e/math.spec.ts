@@ -1,5 +1,21 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { DEMO_PATH } from "./helpers";
+
+// How many of the matched formulas came apart across lines. KaTeX splits an
+// expression into one `.base` run per relation and binary operator, so a
+// formula that broke is a `.katex-html` taller than its tallest run.
+async function wrappedFormulas(formulas: Locator): Promise<number> {
+  return formulas.evaluateAll(
+    (nodes) =>
+      nodes.filter((node) => {
+        const html = node.querySelector(".katex-html");
+        if (!html) return false;
+        const runs = Array.from(html.querySelectorAll(":scope > .base"));
+        const tallest = Math.max(...runs.map((run) => run.getBoundingClientRect().height));
+        return html.getBoundingClientRect().height > tallest + 2;
+      }).length,
+  );
+}
 
 // remark-math + rehype-katex render at build time only — this suite proves
 // no runtime JS ships for any of it, and that the CSS RemarkMathFlag.ts
@@ -332,6 +348,85 @@ test.describe("math — KaTeX build-time output", () => {
       () => document.body.scrollWidth === document.body.clientWidth,
     );
     expect(bodyNeverScrolls).toBe(true);
+  });
+
+  // A phone-width column is narrower than most real derivations. Math is
+  // wide content: it keeps its natural width and pans inside its own band,
+  // the way code frames and tables do. What it must never do is break an
+  // expression across lines — KaTeX splits every relation and binary
+  // operator into its own `.base` run, so a formula left to wrap comes apart
+  // at the `=`.
+  test.describe("at a phone width", () => {
+    test.use({ viewport: { width: 375, height: 800 } });
+
+    test("a wide display block pans inside its band with the expression intact", async ({
+      page,
+    }) => {
+      await page.goto(DEMO_PATH);
+      const display = page
+        .locator(".katex-display")
+        .filter({ has: page.locator("annotation", { hasText: "a_{16} x_{16}" }) });
+      await expect(display).toHaveCount(1);
+
+      const box = await display.evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        overflowX: getComputedStyle(el).overflowX,
+      }));
+      expect(box.scrollWidth).toBeGreaterThan(box.clientWidth);
+      expect(box.overflowX).toBe("auto");
+      expect(await wrappedFormulas(display.locator(".katex"))).toBe(0);
+
+      const bodyNeverScrolls = await page.evaluate(
+        () => document.scrollingElement!.scrollWidth === document.documentElement.clientWidth,
+      );
+      expect(bodyNeverScrolls).toBe(true);
+    });
+
+    test("a derivation's grid pans as one unit, cells whole", async ({ page }) => {
+      await page.goto(DEMO_PATH);
+      const rows = page.locator("#derivation-exp .derivation__rows");
+
+      const geometry = await rows.evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        overflowX: getComputedStyle(el).overflowX,
+        rowWidths: Array.from(el.querySelectorAll(".derivation__row")).map(
+          (row) => (row as HTMLElement).offsetWidth,
+        ),
+      }));
+      expect(geometry.scrollWidth).toBeGreaterThan(geometry.clientWidth);
+      expect(geometry.overflowX).toBe("auto");
+      // Every row spans the grid's full track set, so the rows travel
+      // together and the alignment columns hold at any scroll offset.
+      for (const width of geometry.rowWidths) {
+        expect(width).toBeCloseTo(geometry.scrollWidth, 0);
+      }
+
+      expect(
+        await wrappedFormulas(page.locator("#derivation-exp .derivation__cell .katex")),
+      ).toBe(0);
+
+      const bodyNeverScrolls = await page.evaluate(
+        () => document.scrollingElement!.scrollWidth === document.documentElement.clientWidth,
+      );
+      expect(bodyNeverScrolls).toBe(true);
+    });
+
+    test("the stacked view of a slide deck's math gets the same scroll", async ({ page }) => {
+      await page.goto("/lecture/demo/slides-kitchen-sink");
+      const rows = page.locator("#derivation-00-02 .derivation__rows");
+      const geometry = await rows.evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        overflowX: getComputedStyle(el).overflowX,
+      }));
+      expect(geometry.scrollWidth).toBeGreaterThan(geometry.clientWidth);
+      expect(geometry.overflowX).toBe("auto");
+      expect(
+        await wrappedFormulas(page.locator("#derivation-00-02 .derivation__cell .katex")),
+      ).toBe(0);
+    });
   });
 
   test("a mathless page ships no KaTeX CSS at all", async ({ page }) => {

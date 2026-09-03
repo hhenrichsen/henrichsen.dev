@@ -1083,6 +1083,16 @@ tbody tr:last-child {
   grid-template-columns: auto repeat(var(--derivation-columns, 2), auto) 1fr auto;
   overflow-x: auto;
 }
+/* KaTeX splits an expression into `.base` runs at every relation and binary
+   operator so inline math can break across lines. A derivation cell is one
+   step of an alignment: broken in half it stops reading as one step, and its
+   min-content width drops below its real width, letting the auto tracks
+   squeeze the whole grid narrower than its content. nowrap holds both — the
+   tracks size to content and the grid pans as one unit inside its scroll
+   region. Error cells keep their pre-wrap source. */
+.derivation__cell .katex {
+  white-space: nowrap;
+}
 .derivation__row {
   display: grid;
   grid-column: 1 / -1;
