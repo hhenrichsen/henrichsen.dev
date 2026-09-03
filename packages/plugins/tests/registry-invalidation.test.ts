@@ -5,6 +5,7 @@ import {
   generateRegistryModule,
   viteMotionCanvasPlugin,
 } from "../src/vite-motion-canvas";
+import { blockKey, createMotionCanvasRegistry } from "../src/registry";
 import { makeBlock } from "./helpers";
 import type { Plugin, ViteDevServer, ModuleNode } from "vite";
 
@@ -67,6 +68,27 @@ describe("registry invalidation", () => {
         makeBlock({ hash: "hash_safe", title: "No Server" }),
       ]);
     }).not.toThrow();
+  });
+
+  it("keeps a shared key alive until its last source drops it", () => {
+    const registry = createMotionCanvasRegistry();
+    const shared = { hash: "hash_shared", id: "hash_shared-v1" };
+    const key = blockKey(makeBlock(shared));
+
+    for (const order of [
+      ["a.mdx", "b.mdx"],
+      ["b.mdx", "a.mdx"],
+    ]) {
+      registry.clear();
+      registry.replaceBlocksForSource(order[0]!, [makeBlock({ ...shared, sourceFile: order[0] })]);
+      registry.replaceBlocksForSource(order[1]!, [makeBlock({ ...shared, sourceFile: order[1] })]);
+
+      registry.replaceBlocksForSource(order[1]!, []);
+      expect(registry.getBlock(key)?.sourceFile).toBe(order[0]);
+
+      registry.replaceBlocksForSource(order[0]!, []);
+      expect(registry.getBlock(key)).toBeUndefined();
+    }
   });
 
   it("does not error when registry module is not yet in module graph", () => {

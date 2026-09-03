@@ -10,6 +10,7 @@
     "./mc-controls": "./src/mc-controls.ts",
     "./wikilink": "./src/wikilink.ts",
     "./markdown-scan": "./src/markdown-scan.ts",
+    "./content-scan": "./src/posters/scanner.ts",
     "./vite": "./src/vite-motion-canvas.ts",
     "./rehype": "./src/rehype-typeset.ts",
     "./rehype-numbered-blocks": "./src/rehype-numbered-blocks.ts",

@@ -1,4 +1,5 @@
 import type { Root, Code } from "mdast";
+import type { Node } from "unist";
 import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
 import { createHash } from "crypto";
@@ -23,10 +24,11 @@ import {
 import type { McGlyphControl, McIcons } from "./mc-controls";
 import type { MotionCanvasRegistry } from "./registry";
 import { blockKey } from "./registry";
+import { shape, textLeaf } from "./hast-shape";
 import {
   registerMotionCanvasBlocks,
   replaceMotionCanvasBlocksForSource,
-} from "./vite-motion-canvas";
+} from "./registry";
 
 interface MdxJsxAttribute {
   type: "mdxJsxAttribute";
@@ -610,6 +612,39 @@ function createPlayerCanvasBox(
   };
 }
 
+/**
+ * The player figure as shaped mdast, for a plain-markdown source. Astro's
+ * `.md` pipeline carries no handler for JSX nodes; raw HTML would survive
+ * it, but only as an opaque blob until rehype-raw runs — which Astro does
+ * after the site's own rehype plugins, so the numbering pass would never
+ * see the figure or its caption. Shaped nodes reach rehype as elements.
+ */
+export function playerShape(
+  node: MdxJsxFlowElement | MdxJsxTextNode | MdxJsxHtmlNode,
+): Node {
+  if (node.type === "text") return textLeaf(node.value);
+  // An injected icon is already markup; `.md` carries it through as raw
+  // HTML rather than shaping it, so the SVG reaches the page as authored.
+  if (node.type === "html") return node as unknown as Node;
+  const properties: Record<string, unknown> = {};
+  for (const attribute of node.attributes) {
+    if (attribute.value === null) {
+      properties[attribute.name] = true;
+    } else if (attribute.name === "class") {
+      properties.className = attribute.value.split(/\s+/).filter(Boolean);
+    } else {
+      properties[attribute.name] = attribute.value;
+    }
+  }
+  const children = node.children
+    .filter(
+      (child): child is MdxJsxFlowElement | MdxJsxTextNode | MdxJsxHtmlNode =>
+        child.type !== "code",
+    )
+    .map(playerShape);
+  return shape(node.name, properties, children);
+}
+
 export function createPlayerNode(
   block: MotionCanvasBlock,
   poster?: PosterManifestEntry | null,
@@ -659,6 +694,16 @@ export function createPlayerNode(
       type: "mdxJsxAttribute",
       name: "data-autoplay",
       value: "true",
+    });
+  }
+
+  // One step per beginSlide(), read off the poster manifest so a deck can
+  // size its within-slide steps before the engine chunk loads.
+  if (block.hasSlides && posterEntry && posterEntry.slides.length > 0) {
+    attributes.push({
+      type: "mdxJsxAttribute",
+      name: "data-mc-steps",
+      value: String(posterEntry.slides.length),
     });
   }
 
@@ -1300,7 +1345,11 @@ export const remarkMotionCanvas: Plugin<[MotionCanvasOptions?], Root> = (
         };
         parent.children[index] = createFiddleNode(block, codeNode, posterEntry, options.icons, options.foldIcon);
       } else {
-        parent.children[index] = createPlayerNode(block, posterEntry, options.icons);
+        const player = createPlayerNode(block, posterEntry, options.icons);
+        parent.children[index] =
+          file.path && !file.path.endsWith(".mdx")
+            ? (playerShape(player) as typeof player)
+            : player;
       }
     }
 

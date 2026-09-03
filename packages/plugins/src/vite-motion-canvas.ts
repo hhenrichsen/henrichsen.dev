@@ -1,7 +1,7 @@
 import type { Plugin, ResolvedConfig } from "vite";
 import { transformWithEsbuild } from "vite";
 import type { MotionCanvasBlock } from "./types";
-import { blockKey, defaultRegistry } from "./registry";
+import { blockKey, defaultRegistry, getRegisteredBlocks } from "./registry";
 import type { MotionCanvasRegistry } from "./registry";
 
 const VIRTUAL_REGISTRY_ID = "virtual:motion-canvas-registry";
@@ -13,20 +13,14 @@ const RESOLVED_COLOR_CONFIG_ID = "\0" + VIRTUAL_COLOR_CONFIG_ID;
 const VIRTUAL_FIDDLE_SOURCE_PREFIX = "virtual:fiddle-source/";
 const RESOLVED_FIDDLE_SOURCE_PREFIX = "\0" + VIRTUAL_FIDDLE_SOURCE_PREFIX;
 
-export function registerMotionCanvasBlocks(blocks: MotionCanvasBlock[]): void {
-  defaultRegistry.registerBlocks(blocks);
-}
-
-export function replaceMotionCanvasBlocksForSource(
-  sourceFile: string,
-  blocks: MotionCanvasBlock[],
-): void {
-  defaultRegistry.replaceBlocksForSource(sourceFile, blocks);
-}
-
-export function getRegisteredBlocks(): MotionCanvasBlock[] {
-  return defaultRegistry.getBlocks();
-}
+// Re-exported here because every caller reaches the registry through the
+// Vite plugin; they live in registry.ts so the remark plugin can register
+// blocks without importing this module.
+export {
+  registerMotionCanvasBlocks,
+  replaceMotionCanvasBlocksForSource,
+  getRegisteredBlocks,
+} from "./registry";
 
 export function clearRegistry(): void {
   defaultRegistry.clear();
@@ -291,9 +285,21 @@ export async function compileScene(
   return compiled;
 }
 
+
 export interface ViteMotionCanvasOptions {
   verbose?: boolean;
   registry?: MotionCanvasRegistry;
+  /**
+   * Blocks to register before the client bundle asks for the registry module.
+   *
+   * MDX reaches remark through Vite, so an `.mdx` fence registers itself in
+   * time. Plain markdown is rendered by Astro after the bundle is written, so
+   * a `.md` fence would otherwise never become a scene chunk and its player
+   * could only ever show its poster. The site hands the poster renderer's own
+   * scan to this, so both stages see one set of blocks; the later remark pass
+   * replaces each file's entry with an identical one.
+   */
+  seedBlocks?: () => Promise<MotionCanvasBlock[]>;
 }
 
 export function viteMotionCanvasPlugin(
@@ -380,6 +386,9 @@ export function viteMotionCanvasPlugin(
     },
 
     async buildStart() {
+      for (const block of (await options.seedBlocks?.()) ?? []) {
+        if (!registry.getBlock(blockKey(block))) registry.registerBlocks([block]);
+      }
       const blocks = registry.getBlocks();
       if (blocks.length > 0) {
         if (verbose) {

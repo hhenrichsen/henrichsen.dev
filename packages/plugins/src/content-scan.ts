@@ -1,0 +1,77 @@
+import { existsSync, readdirSync, statSync } from "fs";
+import { join } from "path";
+import { unified } from "unified";
+import remarkParse from "remark-parse";
+import remarkDirective from "remark-directive";
+import type { Root } from "mdast";
+import { VFile } from "vfile";
+import {
+  remarkStepwise,
+  remarkResult,
+  remarkTerminal,
+  remarkTour,
+} from "@henrichsen.dev/code-shell";
+
+// What a pre-Astro render stage has to walk to match what the content layer
+// loads. Shared by every stage that renders fences ahead of the build.
+
+interface ContentCollection {
+  base: string;
+  extensions: string[];
+}
+
+// The collection roots and extensions of the loader globs in
+// packages/site/src/content.config.ts (`**/[^_]*.mdx` for blog/guides/
+// snippets, `**/[^_]*.md` for lecture). Kept in sync by hand — the site
+// package can't be imported from here.
+export const CONTENT_COLLECTIONS: ContentCollection[] = [
+  { base: "blog", extensions: [".mdx"] },
+  { base: "guides", extensions: [".mdx"] },
+  { base: "snippets", extensions: [".mdx"] },
+  { base: "lecture", extensions: [".md"] },
+];
+
+// The loader globs constrain only the FILENAME's first character — `**/`
+// traverses underscore-prefixed directories like any other, so a post
+// under `_drafts/` is published and needs its artifacts.
+function findFiles(dir: string, extensions: string[]): string[] {
+  if (!existsSync(dir)) return [];
+  const results: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    const stat = statSync(full);
+    if (stat.isDirectory()) {
+      results.push(...findFiles(full, extensions));
+    } else if (!entry.startsWith("_") && extensions.some((ext) => entry.endsWith(ext))) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+// Parity target: every file Astro's content layer loads, drafts included. The
+// remark pipeline runs over all of them, and every fence it sees needs its
+// artifact.
+export function findContentFiles(contentRoot: string): string[] {
+  return CONTENT_COLLECTIONS.flatMap((collection) =>
+    findFiles(join(contentRoot, collection.base), collection.extensions),
+  );
+}
+
+// Runs every remark plugin the site build runs ahead of the fence-owning
+// ones (see packages/site/astro.config.mjs), so a fence a container has
+// already consumed — each replaces its directive with a raw html node — is
+// not scanned again as a standalone block. The site reports a malformed
+// container once, on its own pass.
+export async function preprocessTree(text: string, filePath: string): Promise<Root> {
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkDirective)
+    .use(remarkStepwise)
+    .use(remarkResult)
+    .use(remarkTour, { onWarning: () => undefined })
+    .use(remarkTerminal);
+  const file = new VFile({ path: filePath, value: text });
+  const tree = processor.parse(file) as Root;
+  return (await processor.run(tree, file)) as Root;
+}

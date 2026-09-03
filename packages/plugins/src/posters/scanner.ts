@@ -1,85 +1,24 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "fs";
-import { join } from "path";
-import { unified } from "unified";
-import remarkParse from "remark-parse";
-import remarkDirective from "remark-directive";
+import { readFileSync } from "fs";
 import { visit } from "unist-util-visit";
-import type { Root, Code } from "mdast";
-import { VFile } from "vfile";
-import { remarkStepwise, remarkResult, remarkTerminal } from "@henrichsen.dev/code-shell";
+import type { Code } from "mdast";
+import { findContentFiles, preprocessTree } from "../content-scan";
 import {
   isMotionCanvasBlock,
   isFiddleBlock,
   parseMeta,
   blockHash,
+  blockId,
   getBlockLanguage,
   detectSlideUsage,
   posterVariantId,
 } from "../remark-motion-canvas";
 import type { MotionCanvasBlock } from "../types";
 
+export { CONTENT_COLLECTIONS, findContentFiles } from "../content-scan";
+
 export interface ScannedScene {
   block: MotionCanvasBlock;
   sourceFile: string;
-}
-
-interface ContentCollection {
-  base: string;
-  extensions: string[];
-}
-
-// The collection roots and extensions of the loader globs in
-// packages/site/src/content.config.ts (`**/[^_]*.mdx` for blog/guides/
-// snippets, `**/[^_]*.md` for lecture). Kept in sync by hand — the site
-// package can't be imported from here.
-export const CONTENT_COLLECTIONS: ContentCollection[] = [
-  { base: "blog", extensions: [".mdx"] },
-  { base: "guides", extensions: [".mdx"] },
-  { base: "snippets", extensions: [".mdx"] },
-  { base: "lecture", extensions: [".md"] },
-];
-
-// The loader globs constrain only the FILENAME's first character — `**/`
-// traverses underscore-prefixed directories like any other, so a post
-// under `_drafts/` is published and needs a poster.
-function findFiles(dir: string, extensions: string[]): string[] {
-  if (!existsSync(dir)) return [];
-  const results: string[] = [];
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    const stat = statSync(full);
-    if (stat.isDirectory()) {
-      results.push(...findFiles(full, extensions));
-    } else if (!entry.startsWith("_") && extensions.some((ext) => entry.endsWith(ext))) {
-      results.push(full);
-    }
-  }
-  return results;
-}
-
-// Parity target: every file Astro's content layer loads, drafts included. The
-// remark pipeline runs over all of them, and every scene it sees needs a poster.
-export function findContentFiles(contentRoot: string): string[] {
-  return CONTENT_COLLECTIONS.flatMap((collection) =>
-    findFiles(join(contentRoot, collection.base), collection.extensions),
-  );
-}
-
-// Runs the same pre-motion-canvas remark stack the site build runs
-// (remark-directive -> remarkStepwise -> remarkResult -> remarkTerminal)
-// before collecting fences, so a scene fence consumed by a `:::stepwise`
-// container (which replaces the directive with a raw html node) is not
-// double-counted as a standalone scene.
-async function preprocessTree(text: string, filePath: string): Promise<Root> {
-  const processor = unified()
-    .use(remarkParse)
-    .use(remarkDirective)
-    .use(remarkStepwise)
-    .use(remarkResult)
-    .use(remarkTerminal);
-  const file = new VFile({ path: filePath, value: text });
-  const tree = processor.parse(file) as Root;
-  return (await processor.run(tree, file)) as Root;
 }
 
 export async function scanFile(
@@ -109,10 +48,31 @@ export async function scanFile(
       poster: meta.poster,
       kind: isFiddle ? "fiddle" : "motion-canvas",
     };
+    // Same registry identity the remark plugin gives the fence, so a scanned
+    // block and a rendered one are the same entry.
+    block.id = blockId(block);
     scenes.push({ block, sourceFile: filePath });
   });
 
   return scenes;
+}
+
+/**
+ * Every fence in the content tree, keyed the way the registry keys them —
+ * what `viteMotionCanvasPlugin`'s `seedBlocks` wants. Unlike `scanContent`
+ * this dedups by registry identity, not by poster variant: two fences that
+ * share a poster still need a scene entry each.
+ */
+export async function scanRegistryBlocks(
+  contentRoot: string,
+): Promise<MotionCanvasBlock[]> {
+  const byKey = new Map<string, MotionCanvasBlock>();
+  for (const file of findContentFiles(contentRoot)) {
+    for (const { block } of await scanFile(file)) {
+      if (block.id && !byKey.has(block.id)) byKey.set(block.id, block);
+    }
+  }
+  return Array.from(byKey.values());
 }
 
 // Dedups by render-variant identity (scene hash + width/height/poster

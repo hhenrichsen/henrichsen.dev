@@ -11,12 +11,18 @@ export function blockKey(block: MotionCanvasBlock): string {
 
 export class MotionCanvasRegistry {
   private blockRegistry = new Map<string, MotionCanvasBlock>();
+  private owners = new Map<string, Set<string>>();
   private compiledSceneCache = new Map<string, { code: string; map: string }>();
   private devServer: ViteDevServer | null = null;
 
   registerBlocks(blocks: MotionCanvasBlock[]): void {
     for (const block of blocks) {
-      this.blockRegistry.set(blockKey(block), block);
+      const key = blockKey(block);
+      this.blockRegistry.set(key, block);
+      if (block.sourceFile === undefined) continue;
+      const sources = this.owners.get(key) ?? new Set<string>();
+      sources.add(block.sourceFile);
+      this.owners.set(key, sources);
     }
     if (this.devServer) {
       const mod =
@@ -30,10 +36,22 @@ export class MotionCanvasRegistry {
   // Registration is additive, so without this a dev session accumulates every
   // key a file ever produced: editing a fence's source or meta registers a new
   // key and leaves the old one resolvable, and deleting a fence leaves its key
-  // behind entirely. Re-registering a source replaces its whole set.
+  // behind entirely. Re-registering a source replaces its whole set. Keys are
+  // content-addressed, so two files can share one — a key survives until its
+  // last claimant drops it.
   replaceBlocksForSource(sourceFile: string, blocks: MotionCanvasBlock[]): void {
-    for (const [key, block] of this.blockRegistry) {
-      if (block.sourceFile === sourceFile) this.blockRegistry.delete(key);
+    for (const [key, sources] of this.owners) {
+      if (!sources.delete(sourceFile)) continue;
+      const survivor = sources.values().next().value;
+      if (survivor === undefined) {
+        this.owners.delete(key);
+        this.blockRegistry.delete(key);
+        continue;
+      }
+      const block = this.blockRegistry.get(key);
+      if (block?.sourceFile === sourceFile) {
+        this.blockRegistry.set(key, { ...block, sourceFile: survivor });
+      }
     }
     this.registerBlocks(blocks);
   }
@@ -64,6 +82,7 @@ export class MotionCanvasRegistry {
 
   clear(): void {
     this.blockRegistry.clear();
+    this.owners.clear();
     this.compiledSceneCache.clear();
     this.devServer = null;
   }
@@ -74,3 +93,18 @@ export function createMotionCanvasRegistry(): MotionCanvasRegistry {
 }
 
 export const defaultRegistry = new MotionCanvasRegistry();
+
+export function registerMotionCanvasBlocks(blocks: MotionCanvasBlock[]): void {
+  defaultRegistry.registerBlocks(blocks);
+}
+
+export function replaceMotionCanvasBlocksForSource(
+  sourceFile: string,
+  blocks: MotionCanvasBlock[],
+): void {
+  defaultRegistry.replaceBlocksForSource(sourceFile, blocks);
+}
+
+export function getRegisteredBlocks(): MotionCanvasBlock[] {
+  return defaultRegistry.getBlocks();
+}

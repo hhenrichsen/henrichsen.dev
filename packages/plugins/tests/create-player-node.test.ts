@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { createPlayerNode } from "../src/remark-motion-canvas";
+import { createPlayerNode, playerShape } from "../src/remark-motion-canvas";
 import { makeBlock } from "./helpers";
+
+const CAPTION = 'a "quoted" & <caption>';
 
 interface JsxLike {
   type?: string;
@@ -132,6 +134,35 @@ describe("createPlayerNode", () => {
     const time = asJsx(controls.children[2]);
     expect(time.name).toBe("span");
     expect(time.children[0]).toEqual({ type: "text", value: "0:00 / 0:00" });
+  });
+
+  it("counts a slide scene's beginSlide waits onto the figure from the manifest", () => {
+    const node = createPlayerNode(makeBlock({ hasSlides: true }), {
+      src: "/posters/x.png",
+      width: 100,
+      height: 100,
+      durationFrames: 90,
+      fps: 30,
+      slides: [
+        { name: "Intro", time: 1 },
+        { name: "Outro", time: 2 },
+      ],
+    });
+    expect(node.attributes.find((a) => a.name === "data-mc-steps")?.value).toBe("2");
+  });
+
+  it("leaves data-mc-steps off a scene with no slides and off an unrendered one", () => {
+    const player = createPlayerNode(makeBlock(), {
+      src: "/posters/x.png",
+      width: 100,
+      height: 100,
+      durationFrames: 90,
+      fps: 30,
+      slides: [],
+    });
+    expect(player.attributes.some((a) => a.name === "data-mc-steps")).toBe(false);
+    const unrendered = createPlayerNode(makeBlock({ hasSlides: true }));
+    expect(unrendered.attributes.some((a) => a.name === "data-mc-steps")).toBe(false);
   });
 
   it("closes both control rows with restart and speed, which the overlay reveals", () => {
@@ -335,5 +366,57 @@ describe("createPlayerNode", () => {
     const progressBar = asJsx(progressWrapper.children[0]);
     const first = asJsx(progressBar.children[0]);
     expect(first.attributes.find((a) => a.name === "style")?.value).toBe("flex: 30 1 0");
+  });
+});
+
+describe("playerShape", () => {
+  interface Shaped {
+    type: string;
+    value?: string;
+    data?: { hName: string; hProperties?: Record<string, unknown> };
+    children?: Shaped[];
+  }
+
+  function find(node: Shaped, className: string): Shaped | undefined {
+    const classes = node.data?.hProperties?.className;
+    if (Array.isArray(classes) && classes.includes(className)) return node;
+    for (const child of node.children ?? []) {
+      const found = find(child, className);
+      if (found) return found;
+    }
+    return undefined;
+  }
+
+  const shaped = playerShape(
+    createPlayerNode(makeBlock({ caption: CAPTION }), {
+      src: "/posters/x.webp",
+      width: 1920,
+      height: 1080,
+      durationFrames: 90,
+      fps: 30,
+      slides: [],
+    }),
+  ) as Shaped;
+
+  // The `.md` figure has to reach rehype as elements, not as a raw blob:
+  // Astro runs rehype-raw after the site's own rehype plugins, so a
+  // serialized figure is invisible to the numbering pass that builds the
+  // shared caption line.
+  it("shapes the figure and its caption as elements a rehype pass can walk", () => {
+    expect(shaped.type).toBe("shaped");
+    expect(shaped.data?.hName).toBe("figure");
+    expect(shaped.data?.hProperties?.className).toEqual(["mc-figure"]);
+    expect(shaped.data?.hProperties?.["data-caption"]).toBe(CAPTION);
+
+    const caption = find(shaped, "mc-caption");
+    expect(caption?.data?.hName).toBe("figcaption");
+    expect(caption?.children?.[0]).toEqual({ type: "text", value: CAPTION });
+  });
+
+  it("keeps the poster and the control chrome", () => {
+    const poster = find(shaped, "mc-poster");
+    expect(poster?.data?.hName).toBe("img");
+    expect(poster?.data?.hProperties?.src).toBe("/posters/x.webp");
+    expect(find(shaped, "mc-play-btn")?.data?.hName).toBe("button");
   });
 });

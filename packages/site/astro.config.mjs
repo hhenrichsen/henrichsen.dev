@@ -12,6 +12,7 @@ import rehypeKatex from "rehype-katex";
 import pagefind from "astro-pagefind";
 import { remarkMotionCanvas } from "@henrichsen.dev/plugins/remark";
 import { viteMotionCanvasPlugin } from "@henrichsen.dev/plugins/vite";
+import { scanRegistryBlocks } from "@henrichsen.dev/plugins/content-scan";
 import { rehypeTypeset } from "@henrichsen.dev/plugins/rehype";
 import { rehypeNumberedBlocks } from "@henrichsen.dev/plugins/rehype-numbered-blocks";
 import {
@@ -115,7 +116,13 @@ export default defineConfig({
     allowedHosts: ["oni"],
   },
   vite: {
-    plugins: [viteMotionCanvasPlugin(), searchVocabularyPlugin()],
+    plugins: [
+      viteMotionCanvasPlugin({
+        seedBlocks: () =>
+          scanRegistryBlocks(fileURLToPath(new URL("./src/content", import.meta.url))),
+      }),
+      searchVocabularyPlugin(),
+    ],
     resolve: {
       // The fiddle's ts-worker needs the runtime typescript@5.9.3 hoisted at
       // the repo root; this package nests typescript@7 (tooling only, no
