@@ -8,6 +8,7 @@ export const GUIDE_TYPES = ["guide", "cookbook"] as const;
 export const LECTURE_TYPES = ["lecture"] as const;
 export const SNIPPET_TYPES = ["snippet"] as const;
 export const ENCHIRIDION_TYPES = ["note"] as const;
+export const RECIPE_TYPES = ["recipe"] as const;
 
 export const TYPE_VALUES = [
   ...BLOG_TYPES,
@@ -15,6 +16,7 @@ export const TYPE_VALUES = [
   ...LECTURE_TYPES,
   ...SNIPPET_TYPES,
   ...ENCHIRIDION_TYPES,
+  ...RECIPE_TYPES,
 ];
 
 /** Coolest last: how far a guide has settled. */

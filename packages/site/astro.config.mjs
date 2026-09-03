@@ -307,7 +307,7 @@ export default defineConfig({
         return (
           path === "/" ||
           path === "/search" ||
-          /^\/(blog|guide|lecture|snippets|enchiridion)(\/|$)/.test(path)
+          /^\/(blog|guide|lecture|snippets|enchiridion|recipes)(\/|$)/.test(path)
         );
       },
     }),

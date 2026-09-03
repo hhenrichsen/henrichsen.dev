@@ -1,0 +1,25 @@
+---
+import { getRenderableCollection } from "../../content.config";
+import Post from "../../components/post/Post.astro";
+import RecipeBlock from "../../components/recipe/RecipeBlock.astro";
+import { resolveRecipe, type RawRecipe } from "../../recipes/model";
+import { layoutRecipe } from "../../recipes/layout";
+
+export async function getStaticPaths() {
+  const posts = await getRenderableCollection("recipes");
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+const recipe = resolveRecipe(post.data as RawRecipe, post.id);
+const layout = layoutRecipe(recipe.steps);
+
+for (const warning of recipe.warnings) console.warn(`[recipes] ${post.id}: ${warning}`);
+---
+
+<Post post={post} heroImage={post.data.image}>
+  <RecipeBlock recipe={recipe} layout={layout} slug={post.id} />
+</Post>

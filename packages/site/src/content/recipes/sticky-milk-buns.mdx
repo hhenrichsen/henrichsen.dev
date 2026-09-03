@@ -1,0 +1,80 @@
+---
+title: "Sticky Milk Buns"
+date: 2026-09-01T00:00:00-07:00
+type: "recipe"
+draft: true
+tags: ["baking"]
+yield: "8 buns"
+serves: 4
+subtitle: "OWNER FILLS THIS — a one-line dek under the title"
+image: "recipe-fixture-buns.png"
+heroCaption: "OWNER FILLS THIS — caption under the finished-dish hero"
+ingredients:
+  - id: flour
+    name: "All-purpose flour"
+    grams: 240
+  - id: sugar
+    name: "Granulated sugar"
+    customary: "4 oz"
+  - id: milk
+    name: "Whole milk"
+    grams: 245
+    density: 1.03
+  - id: butter
+    name: "Unsalted butter"
+    grams: 226
+    prep: "softened"
+    divided: true
+  - id: salt
+    name: "Fine sea salt"
+    customary: "1 tsp"
+    density: 1.2
+  - id: egg
+    name: "Large eggs"
+    count: 2
+    unit: "egg"
+    prep: "beaten"
+  - id: condensed-milk
+    name: "Sweetened condensed milk"
+    count: 1
+    unit: "can"
+    grams: 396
+steps:
+  - id: dough
+    do: "Rub the butter into the flour and salt, then work in the egg and the milk until the dough is smooth."
+    time: "10 min"
+    uses:
+      - flour
+      - salt
+      - { id: butter, grams: 170 }
+      - egg
+      - milk
+  - id: glaze
+    do: "Beat the sugar and the condensed milk into the rest of the butter until it is pale."
+    time: "2 min"
+    uses:
+      - sugar
+      - condensed-milk
+      - { id: butter, grams: 56 }
+  - id: buns
+    title: "Bake"
+    do: "Shape the dough into eight buns, bake until deep gold, and brush with the glaze while hot."
+    time: "22 min"
+    temp: "375°F / 190°C"
+    image: "recipe-fixture-buns-step.png"
+    uses: [dough, glaze]
+---
+
+The first recipe in the collection, kept as a fixture. It carries every
+quantity shape the build has to resolve: flour weighed in grams with the
+customary reading computed, sugar given in ounces with the grams computed,
+milk crossing dimensions on a density, salt doing the same from the volume
+side, and butter divided between two steps.
+
+The butter is the interesting row: divided across two branches of the merge
+tree, so it earns a row in each one and the shopping-list reading carries the
+total. The eggs and the can of condensed milk are counted rather than weighed —
+the can carries its weight as a second reading, the eggs have none to carry.
+The headnote runs through the ordinary prose pipeline, so a wikilink
+out to [[mini-posts-parse-env-rust]] resolves here the way it does anywhere
+else.

@@ -1581,6 +1581,52 @@ tbody tr:last-child {
   }
 }
 
+/* ============================================================
+   RECIPE PLATE BREAKOUT — the controls bar and the table read as one plate,
+   and a recipe table is wider than prose by nature: a column per step. It
+   takes the same modest breakout the fiddle does (2.5rem each side, eating
+   Post.astro's own `.post-body__inner` padding), and where the article has
+   no seam rail it takes the rest of that band too, so the table only scrolls
+   in its own region once even the full band is too narrow. The legend and
+   the method below stay on the prose measure, the way a fiddle's caption
+   does. Scoped to the same ≥721px floor, so a phone never sees it.
+   ============================================================ */
+@media (min-width: 721px) {
+  .recipe-controls,
+  .recipe-table__wrap {
+    width: calc(100% + 5rem);
+    max-width: calc(100% + 5rem);
+    margin-left: -2.5rem;
+    margin-right: -2.5rem;
+  }
+}
+
+/* Rail mode below 1160px leaves only SeamRail.astro's 18px column-gap on the
+   left, so the left breakout is capped to it — same correction the fiddle
+   makes, for the same reason. */
+@media (min-width: 721px) and (max-width: 1159.98px) {
+  .post-body__inner--rail:has(> .seam-rail.is-enhanced) .recipe-controls,
+  .post-body__inner--rail:has(> .seam-rail.is-enhanced) .recipe-table__wrap {
+    width: calc(100% + 18px + 2.5rem);
+    max-width: calc(100% + 18px + 2.5rem);
+    margin-left: -18px;
+  }
+}
+
+/* No rail: `.e-content` is centred in `.post-body__inner`, so beyond that
+   40px of padding there is the slack between the prose measure and
+   `--article-max`. 6.5rem a side reaches the band's outer edge and no
+   further, which is what lets a six-column table fit without scrolling. */
+@media (min-width: 1160px) {
+  .post-body__inner:not(.post-body__inner--rail) .recipe-controls,
+  .post-body__inner:not(.post-body__inner--rail) .recipe-table__wrap {
+    width: calc(100% + 13rem);
+    max-width: calc(100% + 13rem);
+    margin-left: -6.5rem;
+    margin-right: -6.5rem;
+  }
+}
+
 /* `--fiddle-console-reserve` is what the frame's height owes everything
    that is not the console body — the header bar, the drawer's own strip,
    and a workable split — so the resize delegate can measure the console's

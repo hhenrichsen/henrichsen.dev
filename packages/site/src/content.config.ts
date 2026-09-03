@@ -1,3 +1,10 @@
+// Dev-server gotcha, upstream and not ours: Astro persists the content layer
+// by writing `.astro/data-store.json.tmp` and renaming it over the real file.
+// A save that fires the watcher twice — routine on Windows — races those two
+// renames, the second gets ENOENT, and the in-memory store is dropped. Every
+// collection then reads as empty until the next clean sync, so `getStaticPaths`
+// yields no paths and the entry 404s. Save the file again to recover.
+// Recipes feel it worst because all of their content is frontmatter.
 import { glob } from "astro/loaders";
 // Import utilities from `astro:content`
 import { z, defineCollection, getCollection } from "astro:content";
@@ -8,10 +15,12 @@ import {
   LECTURE_TYPES,
   SNIPPET_TYPES,
   ENCHIRIDION_TYPES,
+  RECIPE_TYPES,
   HEAT_VALUES,
   FACET_VALUES,
 } from "./util/contentVocabulary";
 import { listsDrafts, rendersDrafts } from "./util/draftMode";
+import { resolveRecipe, type RawRecipe } from "./recipes/model";
 // Define a `loader` and `schema` for each collection
 const blog = defineCollection({
   loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/blog" }),
@@ -100,8 +109,85 @@ const enchiridion = defineCollection({
   }),
 });
 
+const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "must be a lowercase slug");
+
+const partialRef = z.object({
+  id: slug,
+  grams: z.number().positive().optional(),
+  customary: z.string().optional(),
+  count: z.number().positive().optional(),
+});
+
+const ingredient = z.object({
+  id: slug,
+  name: z.string(),
+  grams: z.number().positive().optional(),
+  customary: z.string().optional(),
+  /** How many of `unit`; `grams` may ride alongside as a second reading. */
+  count: z.number().positive().optional(),
+  unit: z.string().optional(),
+  unitPlural: z.string().optional(),
+  /** Unconvertible authored text: "to taste", "a splash". */
+  amount: z.string().optional(),
+  /** g/ml; falls back to src/recipes/densities.ts by name. */
+  density: z.number().positive().optional(),
+  prep: z.string().optional(),
+  divided: z.boolean().optional().default(false),
+});
+
+const step = z.object({
+  /** Slug naming the step's output; the column reads under this name. */
+  id: slug,
+  title: z.string().optional(),
+  do: z.string(),
+  uses: z.array(z.union([slug, partialRef])).min(1),
+  /** Which end of its feasible window the step takes. */
+  start: z.enum(["early", "late"]).optional(),
+  /** The output is split across later steps, each naming its part. */
+  divided: z.boolean().optional().default(false),
+  time: z.string().optional(),
+  temp: z.string().optional(),
+  image: z.string().optional(),
+});
+
+const recipes = defineCollection({
+  loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/recipes" }),
+  schema: z
+    .object({
+      title: z.string(),
+      date: z.date(),
+      updated: z.date().optional(),
+      tags: z.array(z.string()).default([]),
+      type: z.enum(RECIPE_TYPES),
+      draft: z.boolean().optional().default(false),
+      static: z.optional(z.string()),
+      yield: z.optional(z.string()),
+      /** The scaling basis; scaling is offered only when it is set. */
+      serves: z.optional(z.number().int().positive()),
+      subtitle: z.optional(z.string()),
+      /** The finished dish: page hero, listing thumb. */
+      image: z.optional(z.string()),
+      heroCaption: z.optional(z.string()),
+      ingredients: z.array(ingredient).min(1),
+      steps: z.array(step).min(1),
+    })
+    // Conversion is part of the schema: a recipe whose units cannot be
+    // resolved without guessing is rejected here, drafts included, rather
+    // than reaching a page.
+    .superRefine((data, ctx) => {
+      try {
+        resolveRecipe(data as RawRecipe, data.title);
+      } catch (error) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }),
+});
+
 // Export a single `collections` object to register your collection(s)
-export const collections = { blog, guides, lectures, snippets, enchiridion };
+export const collections = { blog, guides, lectures, snippets, enchiridion, recipes };
 
 export type CollectionKey = keyof typeof collections;
 
@@ -116,6 +202,7 @@ const canonicalPrefixes = {
   lectures: "/lecture",
   snippets: "/snippets",
   enchiridion: "/enchiridion",
+  recipes: "/recipes",
 } as const;
 
 export type EntryCollection = keyof typeof canonicalPrefixes;

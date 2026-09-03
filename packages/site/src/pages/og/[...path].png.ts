@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import type { APIRoute } from "astro";
 import { getRenderableContent, canonicalPath } from "../../content.config";
 import { renderOgCard } from "../../og/card";
@@ -17,6 +18,12 @@ export async function getStaticPaths() {
 export const GET: APIRoute<{ post: OgPost }> = async ({ props }) => {
   const { post } = props;
   const heat = "heat" in post.data ? post.data.heat : undefined;
+  // A recipe's `image` is the finished dish, so it sets the card. Every other
+  // collection's `image` is a social-meta filename and is not art.
+  const photo =
+    post.collection === "recipes" && post.data.image
+      ? fileURLToPath(new URL(`../../../public/img/${post.data.image}`, import.meta.url))
+      : undefined;
 
   const png = await renderOgCard({
     type: post.data.type,
@@ -24,6 +31,7 @@ export const GET: APIRoute<{ post: OgPost }> = async ({ props }) => {
     date: formatDotDate(post.data.date),
     heat,
     path: canonicalPath(post).slice(1),
+    photoFile: photo,
   });
 
   return new Response(new Uint8Array(png), {

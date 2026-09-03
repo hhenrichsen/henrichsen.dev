@@ -168,6 +168,12 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
         .code-tour__list {
           display: block !important;
         }
+        /* No JS: a recipe stays on the shipped view — table, customary
+           leading, metric under it — so the toggles and the scaler are
+           dead controls. The checkboxes still tick; they just don't keep. */
+        .recipe-controls {
+          display: none !important;
+        }
       </style>
     </noscript>
     <CodeFold />
@@ -962,6 +968,25 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
 
   document.addEventListener("astro:page-load", initTours);
   initTours();
+
+  // Recipe toggles, scaling and check persistence. Gated on the page
+  // carrying a recipe: without the chunk the page is still the table in
+  // customary with the metric value under every quantity.
+  let recipeModule: Promise<typeof import("../../recipes/controls")> | null = null;
+
+  function initRecipes(): void {
+    if (!document.querySelector("[data-recipe]")) return;
+    recipeModule ??= import("../../recipes/controls");
+    void recipeModule
+      .then((mod) => mod.initRecipes())
+      .catch((error: unknown) => {
+        console.error("[recipes] Failed to load the recipe chunk:", error);
+        recipeModule = null;
+      });
+  }
+
+  document.addEventListener("astro:page-load", initRecipes);
+  initRecipes();
 
   document.addEventListener("astro:before-swap", () => {
     if (tourModule) void tourModule.then((mod) => mod.disposeTours());

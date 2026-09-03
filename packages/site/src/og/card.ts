@@ -31,6 +31,7 @@ const TYPE_COLOR: Record<string, string> = {
   snippet: MOCHA.mauve,
   lecture: MOCHA.blue,
   blog: MOCHA.peach,
+  recipe: MOCHA.yellow,
 };
 
 const HEAT_DASH: Record<"molten" | "cooling" | "cast", [string, string, string]> = {
@@ -40,7 +41,7 @@ const HEAT_DASH: Record<"molten" | "cooling" | "cast", [string, string, string]>
 };
 
 export interface OgCardInput {
-  /** frontmatter.type — "blog" | "guide" | "cookbook" | "lecture" | "snippet" */
+  /** frontmatter.type — "blog" | "guide" | "cookbook" | "lecture" | "snippet" | "note" | "recipe" */
   type: string;
   title: string;
   /** Pre-formatted, e.g. "2026.08.06" */
@@ -48,7 +49,14 @@ export interface OgCardInput {
   heat?: "molten" | "cooling" | "cast";
   /** Breadcrumb shown bottom-right, e.g. "blog/2026/code-frames-demo" */
   path: string;
+  /** Absolute path of a finished-dish photo to set beside the chrome. */
+  photoFile?: string;
 }
+
+const PHOTO_WIDTH = 498;
+const PHOTO_SEAM = 2;
+const CHROME_WIDTH = WIDTH - PHOTO_WIDTH - PHOTO_SEAM;
+const BAR_HEIGHT = 4;
 
 /**
  * satori's element parameter is typed against React's `ReactNode` even
@@ -60,6 +68,7 @@ interface SatoriElement {
   type: string;
   props: {
     style?: Record<string, string | number>;
+    src?: string;
     children?: SatoriElement | string | (SatoriElement | string)[];
   };
 }
@@ -72,14 +81,19 @@ function el(
   return { type, props: { style, children } };
 }
 
-function titleFontSize(title: string): number {
-  if (title.length > 70) return 44;
-  if (title.length > 44) return 52;
-  return 62;
+function img(src: string, style: Record<string, string | number>): SatoriElement {
+  return { type: "img", props: { style, src } };
 }
 
-function buildTree(input: OgCardInput): SatoriElement {
+function titleFontSize(title: string, narrow: boolean): number {
+  const full = title.length > 70 ? 44 : title.length > 44 ? 52 : 62;
+  return narrow ? Math.round(full * 0.72) : full;
+}
+
+/** The card, with the photo column set beside the chrome when there is one. */
+function buildTree(input: OgCardInput, photo?: string): SatoriElement {
   const accent = TYPE_COLOR[input.type] ?? MOCHA.peach;
+  const columnWidth = photo ? CHROME_WIDTH : WIDTH;
 
   const heatRow = input.heat
     ? el(
@@ -91,32 +105,17 @@ function buildTree(input: OgCardInput): SatoriElement {
       )
     : null;
 
-  return el(
+  const chrome = el(
     "div",
     {
-      width: `${WIDTH}px`,
-      height: `${HEIGHT}px`,
+      width: `${columnWidth}px`,
+      height: `${HEIGHT - BAR_HEIGHT}px`,
       display: "flex",
       flexDirection: "column",
-      backgroundColor: MOCHA.crust,
-      fontFamily: "Spline Sans Mono",
+      justifyContent: "space-between",
+      padding: "56px 64px 48px",
     },
     [
-      el("div", {
-        width: `${WIDTH}px`,
-        height: "4px",
-        backgroundImage: `linear-gradient(90deg, ${MOCHA.rosewater}, ${MOCHA.yellow} 24%, ${accent} 52%, ${MOCHA.crust} 88%)`,
-      }),
-      el(
-        "div",
-        {
-          flex: "1",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          padding: "56px 64px 48px",
-        },
-        [
           el(
             "div",
             { display: "flex", flexDirection: "row", alignItems: "center", gap: "16px" },
@@ -145,7 +144,7 @@ function buildTree(input: OgCardInput): SatoriElement {
           ),
           el(
             "div",
-            { display: "flex", flexDirection: "column", width: "1000px" },
+            { display: "flex", flexDirection: "column", width: `${columnWidth - 128}px` },
             [
               el(
                 "div",
@@ -153,7 +152,7 @@ function buildTree(input: OgCardInput): SatoriElement {
                   display: "flex",
                   fontFamily: "Source Serif 4",
                   fontWeight: 600,
-                  fontSize: `${titleFontSize(input.title)}px`,
+                  fontSize: `${titleFontSize(input.title, photo !== undefined)}px`,
                   lineHeight: 1.18,
                   color: MOCHA.text,
                 },
@@ -183,15 +182,61 @@ function buildTree(input: OgCardInput): SatoriElement {
               ),
             ],
           ),
-        ],
-      ),
+    ],
+  );
+
+  return el(
+    "div",
+    {
+      width: `${WIDTH}px`,
+      height: `${HEIGHT}px`,
+      display: "flex",
+      flexDirection: "column",
+      backgroundColor: MOCHA.crust,
+      fontFamily: "Spline Sans Mono",
+    },
+    [
+      el("div", {
+        width: `${WIDTH}px`,
+        height: `${BAR_HEIGHT}px`,
+        backgroundImage: `linear-gradient(90deg, ${MOCHA.rosewater}, ${MOCHA.yellow} 24%, ${accent} 52%, ${MOCHA.crust} 88%)`,
+      }),
+      photo
+        ? el("div", { display: "flex", flexDirection: "row" }, [
+            chrome,
+            el("div", {
+              width: `${PHOTO_SEAM}px`,
+              height: `${HEIGHT - BAR_HEIGHT}px`,
+              backgroundColor: accent,
+            }),
+            img(photo, {
+              width: `${PHOTO_WIDTH}px`,
+              height: `${HEIGHT - BAR_HEIGHT}px`,
+              objectFit: "cover",
+            }),
+          ])
+        : chrome,
     ],
   );
 }
 
+/**
+ * The photo as a data URI, cropped to the column at build time — satori
+ * cannot fetch, and sharp is already here to normalise whatever the author
+ * shipped into one PNG the rasteriser understands.
+ */
+async function embedPhoto(file: string): Promise<string> {
+  const png = await sharp(file)
+    .resize(PHOTO_WIDTH, HEIGHT - BAR_HEIGHT, { fit: "cover" })
+    .png()
+    .toBuffer();
+  return `data:image/png;base64,${png.toString("base64")}`;
+}
+
 /** Renders one OG card as a PNG buffer via satori (SVG) + sharp (rasterize). */
 export async function renderOgCard(input: OgCardInput): Promise<Buffer> {
-  const svg = await satori(buildTree(input) as unknown as Parameters<typeof satori>[0], {
+  const photo = input.photoFile ? await embedPhoto(input.photoFile) : undefined;
+  const svg = await satori(buildTree(input, photo) as unknown as Parameters<typeof satori>[0], {
     width: WIDTH,
     height: HEIGHT,
     fonts: loadOgFonts(),

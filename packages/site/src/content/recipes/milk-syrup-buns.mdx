@@ -1,0 +1,75 @@
+---
+title: "Milk Syrup Buns"
+date: 2026-09-02T00:00:00-07:00
+type: "recipe"
+draft: true
+tags: ["baking"]
+yield: "8 buns"
+serves: 4
+ingredients:
+  - id: flour
+    name: "Bread flour"
+    customary: "2 cups"
+  - id: sugar
+    name: "Granulated sugar"
+    customary: "4 oz"
+  - id: milk
+    name: "Whole milk"
+    customary: "1 cup"
+  - id: butter
+    name: "Unsalted butter"
+    grams: 226
+    prep: "softened"
+    divided: true
+  - id: salt
+    name: "Table salt"
+    amount: "to taste"
+  - id: oats
+    name: "Rolled oats"
+    grams: 90
+steps:
+  - id: syrup
+    divided: true
+    do: "Warm the milk with the sugar until it dissolves, then cool it to room temperature."
+    time: "5 min"
+    uses: [sugar, milk]
+  - id: dough
+    do: "Rub the butter into the flour and salt, pour in most of the syrup, and knead until smooth."
+    time: "10 min"
+    uses:
+      - flour
+      - salt
+      - { id: butter, grams: 170 }
+      - { id: syrup, grams: 240 }
+  - id: proofed
+    do: "Cover and leave until the dough has doubled."
+    time: "1 hr"
+    uses: [dough]
+  - id: glaze
+    start: late
+    do: "Melt the rest of the butter into the syrup you kept back. Do not let it set."
+    time: "2 min"
+    uses:
+      - { id: syrup, grams: 117 }
+      - { id: butter, grams: 56 }
+  - id: crumb
+    do: "Toast the oats dry until they smell nutty, then let them cool."
+    time: "6 min"
+    uses: [oats]
+  - id: buns
+    title: "Bake"
+    do: "Shape the proofed dough into eight buns, bake until deep gold, brush with the glaze while hot, and scatter the crumb."
+    time: "22 min"
+    temp: "375°F / 190°C"
+    uses: [proofed, glaze, crumb]
+---
+
+The second fixture, kept for the shapes the first one cannot hold: the syrup is
+made once and divided between two later steps, so its own rows are drawn where
+it is first taken and the glaze receives it as a referencing row.
+
+It also carries the two ends of the timing window. The crumb needs nothing, so
+it is toasted at the first opportunity and its cell holds its columns until the
+bake takes it. The glaze is `start: late` — it must not set before it is
+brushed on — so it waits until the column beside the proof, and the rows it
+uses read as not yet in play until then.

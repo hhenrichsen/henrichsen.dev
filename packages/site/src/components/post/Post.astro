@@ -16,7 +16,9 @@ import { canonicalPath, collectionIndexPath, ogImagePath } from "../../content.c
 import { displayTitle } from "../../util/DisplayTitle";
 import { hasSlideMarkers } from "../../util/slides";
 import { gatesDrafts, visibilityOf } from "../../util/draftMode";
-const { post } = Astro.props;
+// `heroImage` lets a collection whose own field names the plate art (recipes'
+// finished dish) reuse this plate without renaming its schema.
+const { post, heroImage } = Astro.props;
 
 const BACKLINKS_ID = "linked-from";
 const BACKLINKS_LABEL = "Linked from";
@@ -48,6 +50,7 @@ const facet = "facet" in frontmatter ? frontmatter.facet : undefined;
 const typeColorVar = collectionColorVar[frontmatter.type] ?? "subtext";
 const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString();
 const slidesPath = hasSlideMarkers(post.body ?? "") ? `${canonicalPath(post)}/slides` : null;
+const hero = frontmatter.hero ?? heroImage;
 ---
 
 <BaseLayout
@@ -127,10 +130,10 @@ const slidesPath = hasSlideMarkers(post.body ?? "") ? `${canonicalPath(post)}/sl
           <a class="external-link" href={frontmatter.link}>{frontmatter.link} ↗</a>
         )}
         {frontmatter.subtitle && <p class="post-plate__subtitle">{frontmatter.subtitle}</p>}
-        {frontmatter.hero && (
+        {hero && (
           <figure class="post-plate__hero">
             <div class="post-plate__hero-frame">
-              <img src={`/img/${frontmatter.hero}`} alt="" />
+              <img src={`/img/${hero}`} alt="" />
               <div class="post-plate__hero-scan" aria-hidden="true"></div>
             </div>
             {frontmatter.heroCaption && (
@@ -166,6 +169,7 @@ const slidesPath = hasSlideMarkers(post.body ?? "") ? `${canonicalPath(post)}/sl
         {hasSeamRail && <SeamRail headings={railHeadings} title={title} />}
         <div class="e-content">
           <SurfaceFilter><Content /></SurfaceFilter>
+          <slot />
           {backlinks.length > 0 && (
             <Backlinks backlinks={backlinks} id={BACKLINKS_ID} label={BACKLINKS_LABEL} />
           )}

@@ -1,0 +1,44 @@
+---
+import { isCount, isMeasured, type Quantity } from "../../recipes/model";
+
+// Both unit systems ship in every measured quantity; the recipe root's
+// `data-recipe-units` decides which one reads as primary. The exact values
+// ride the data attributes so scaling multiplies the number, not the
+// already-snapped text.
+//
+// A count keeps both readings too, but only one shows: a box is a box, so
+// there is no second register to stack under it. An authored `amount:` has
+// neither, and neither toggle nor scale touches it.
+interface Props {
+  quantity: Quantity;
+}
+const { quantity } = Astro.props;
+---
+
+{isMeasured(quantity) ? (
+  <span
+    class="qty"
+    data-qty
+    data-grams={quantity.grams}
+    data-ml={quantity.milliliters}
+    data-qty-kind={quantity.kind}
+  >
+    <span class="qty__customary" data-qty-customary>{quantity.customary}</span>
+    <span class="qty__metric" data-qty-metric>{quantity.metric}</span>
+  </span>
+) : isCount(quantity) ? (
+  <span
+    class="qty qty--count"
+    data-qty
+    data-qty-kind="count"
+    data-count={quantity.count}
+    data-unit={quantity.unit}
+    data-unit-plural={quantity.unitPlural}
+    data-grams={quantity.grams}
+  >
+    <span class="qty__customary" data-qty-customary>{quantity.customary}</span>
+    <span class="qty__metric" data-qty-metric>{quantity.metric}</span>
+  </span>
+) : (
+  <span class="qty qty--free" data-qty-free>{quantity.text}</span>
+)}

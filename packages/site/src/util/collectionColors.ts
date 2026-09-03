@@ -9,4 +9,5 @@ export const collectionColorVar: Record<string, string> = {
   lecture: "blue",
   blog: "peach",
   note: "sky",
+  recipe: "yellow",
 };

@@ -1,0 +1,151 @@
+---
+import Quantity from "./Quantity.astro";
+import type { MethodEntry } from "../../recipes/method";
+
+// One Method entry: the column's number and output name, what it takes, what
+// to do, and the step's own picture. A step packed beside another carries no
+// number — it is listed straight after the step whose column it shares.
+interface Props {
+  entry: MethodEntry;
+}
+const { entry } = Astro.props;
+const { step } = entry;
+const number = entry.ordinal === undefined ? null : String(entry.ordinal).padStart(2, "0");
+---
+
+<li class:list={["recipe-step", { "recipe-step--alongside": number === null }]}>
+  <span class="recipe-step__ordinal">{number}</span>
+  <div class="recipe-step__body">
+    <div class="recipe-step__head">
+      <span class="recipe-step__title">{step.title}</span>
+      {step.time && <span class="recipe-step__meta">{step.time}</span>}
+      {step.temp && <span class="recipe-step__meta">{step.temp}</span>}
+    </div>
+    <div class="recipe-step__takes">
+      <span class="recipe-step__takes-label">Takes</span>
+      {step.uses.map((use) =>
+        use.kind === "ingredient" ? (
+          <span class="recipe-step__use">
+            <Quantity quantity={use.quantity} />
+            <span class="recipe-step__use-name">{use.name}</span>
+          </span>
+        ) : (
+          <span class="recipe-step__use">
+            {use.quantity && <Quantity quantity={use.quantity} />}
+            <span class="recipe-step__use-name">{use.title}</span>
+          </span>
+        ),
+      )}
+    </div>
+    <p class="recipe-step__do">{step.do}</p>
+    {step.image && (
+      <figure class="recipe-step__figure">
+        <img src={`/img/${step.image}`} alt="" loading="lazy" />
+        <figcaption>{step.title}</figcaption>
+      </figure>
+    )}
+  </div>
+</li>
+
+<style>
+  .recipe-step {
+    display: grid;
+    grid-template-columns: 2.5rem 1fr;
+    gap: 0 18px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--surface);
+  }
+
+  .recipe-step:last-child {
+    border-bottom: none;
+  }
+
+  .recipe-step__ordinal {
+    font: 500 11px/1.6 "Ellograph CF", monospace;
+    letter-spacing: 0.14em;
+    color: var(--subtext);
+  }
+
+  .recipe-step__body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .recipe-step__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .recipe-step__title {
+    font: 400 1.05rem/1.3 "Addington CF", Georgia, serif;
+    color: var(--text);
+  }
+
+  .recipe-step__meta {
+    font: 400 10px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.08em;
+    color: var(--subtext);
+  }
+
+  /* One muted register across the whole row: what a step takes reads the
+     same whether it came out of a packet or out of an earlier column. */
+  .recipe-step__takes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+  }
+
+  .recipe-step__takes-label {
+    font: 400 9px/1.4 "Ellograph CF", monospace;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--recipe-dim, var(--subtext));
+  }
+
+  .recipe-step__use {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .recipe-step__use-name {
+    font: 400 var(--recipe-qty, 0.78rem) / 1.4 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .recipe-step__do {
+    margin: 0;
+    font: 400 1rem/1.6 "Addington CF", Georgia, serif;
+    text-wrap: pretty;
+  }
+
+  .recipe-step__figure {
+    margin: 4px 0 0;
+    border: 1px solid var(--surface);
+    background: var(--mantle);
+  }
+
+  .recipe-step__figure img {
+    display: block;
+    width: 100%;
+  }
+
+  .recipe-step__figure figcaption {
+    padding: 7px 10px;
+    font: 400 italic 0.78rem/1.4 "Addington CF", Georgia, serif;
+    color: var(--subtext);
+    border-top: 1px solid var(--surface);
+  }
+
+  @media (max-width: 720px) {
+    .recipe-step {
+      grid-template-columns: 2rem 1fr;
+      gap: 0 10px;
+    }
+  }
+</style>
