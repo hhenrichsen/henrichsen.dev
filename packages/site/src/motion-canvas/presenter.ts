@@ -18,6 +18,7 @@ import type {
   Versions,
   Slide,
 } from "@canvas-commons/core";
+import { segmentBounds } from "@henrichsen.dev/plugins/mc-controls";
 import { ENGINE_VERSION } from "./engine-version";
 
 export interface Segment {
@@ -34,6 +35,7 @@ export interface PresenterSettings {
   background?: string | null;
   hasSlides?: boolean;
   autoplay?: boolean;
+  resolutionScale?: number;
   variables?: Record<string, unknown>;
 }
 
@@ -46,6 +48,7 @@ const DEFAULT_SETTINGS: Required<
   background: null,
   hasSlides: false,
   autoplay: false,
+  resolutionScale: 1,
   variables: {},
 };
 
@@ -147,6 +150,7 @@ export class MotionCanvasPresenter {
   private settings: typeof DEFAULT_SETTINGS;
 
   private isInitialized = false;
+  private isActive = true;
   private hasSlides = false;
   private shouldAutoplay = false;
   private slides: Slide[] = [];
@@ -161,6 +165,8 @@ export class MotionCanvasPresenter {
   private scrubSeekInFlight = false;
   private pendingScrubFrame: number | null = null;
   private lastScrubFrame: number | null = null;
+  private loggedError: Error | null = null;
+  private hasFailed = false;
 
   constructor() {
     this.settings = { ...DEFAULT_SETTINGS };
@@ -190,13 +196,16 @@ export class MotionCanvasPresenter {
 
     this.logger = new Logger();
     this.logger.onLogged.subscribe((payload: LogPayload) => {
-      if (payload.level === LogLevel.Error) {
-        console.error(
-          "[MotionCanvasPresenter] Runtime error:",
-          payload.message,
-          payload.stack ?? "",
-        );
-      }
+      if (payload.level !== LogLevel.Error) return;
+      console.error(
+        "[MotionCanvasPresenter] Runtime error:",
+        payload.message,
+        payload.stack ?? "",
+      );
+      // The engine reports a fatal presentation error only here: it logs and
+      // aborts rather than rejecting present(). Kept as the reason the
+      // presentation ended, read when present() settles.
+      this.loggedError ??= new Error(payload.message);
     });
 
     const name =
@@ -235,6 +244,7 @@ export class MotionCanvasPresenter {
       this.player = new Player(project, {
         size,
         fps: this.settings.fps,
+        resolutionScale: this.settings.resolutionScale,
       });
       this.player.toggleLoop(true);
       this.unsubscribePlayerRender = this.player.onRender.subscribe(() =>
@@ -243,6 +253,34 @@ export class MotionCanvasPresenter {
     }
 
     this.isInitialized = true;
+  }
+
+  private configureStage(): void {
+    this.stage?.configure({
+      size: new Vector2(this.settings.width, this.settings.height),
+      resolutionScale: this.settings.resolutionScale,
+    });
+  }
+
+  // Player scenes only. A Presenter's scale is fixed at present(): reloading
+  // a scene mid-presentation clears its slide registry and releases the gate
+  // it is waiting on.
+  setResolutionScale(scale: number): void {
+    if (scale === this.settings.resolutionScale) return;
+    this.settings.resolutionScale = scale;
+    if (!this.player) return;
+    this.configureStage();
+    this.player
+      .configure({
+        range: [0, Infinity],
+        fps: this.settings.fps,
+        size: new Vector2(this.settings.width, this.settings.height),
+        audioOffset: 0,
+        resolutionScale: scale,
+      })
+      .catch((error: unknown) => {
+        console.error("[MotionCanvasPresenter] Rescale failed:", error);
+      });
   }
 
   private blitToCanvas(source: HTMLCanvasElement): void {
@@ -259,9 +297,7 @@ export class MotionCanvasPresenter {
     if (!this.player || !this.canvas) return;
     if (!this.stage) {
       this.stage = new Stage();
-      this.stage.configure({
-        size: new Vector2(this.settings.width, this.settings.height),
-      });
+      this.configureStage();
     }
     try {
       await this.stage.render(
@@ -319,28 +355,43 @@ export class MotionCanvasPresenter {
 
     if (this.scenePresenter) {
       const size = new Vector2(this.settings.width, this.settings.height);
+      // dispose() clears this reference, so identity is what separates our own
+      // teardown from a presentation that ended on its own.
+      const presentation = this.scenePresenter;
       // Presenter has no paused state to defer into; presenting begins as
       // soon as present() is called, and the returned promise only settles
-      // when the whole presentation ends — so it can't be awaited here. It
-      // still has to be handled: a rejection is a presentation that never
-      // produced a frame, which callers learn about through onFailure rather
-      // than as an unhandled rejection.
+      // when the whole presentation ends — so it can't be awaited here.
+      // present() swallows every presentation error (it logs and aborts), so
+      // settling at all means the presentation is over: our own dispose is
+      // the only clean reason for that, and anything else is a failure
+      // callers learn about through onFailure.
       this.scenePresenter
         .present({
           name: "presentation",
           fps: this.settings.fps,
           slide: null,
           size,
-          resolutionScale: 1,
+          resolutionScale: this.settings.resolutionScale,
           colorSpace: "srgb",
           background: this.settings.background,
         })
-        .catch((error: unknown) => this.fail(error));
+        .then(
+          () => {
+            if (this.scenePresenter !== presentation) return;
+            this.fail(this.loggedError ?? new Error("Presentation ended unexpectedly"));
+          },
+          (error: unknown) => {
+            if (this.scenePresenter !== presentation) return;
+            this.fail(error);
+          },
+        );
       this.startPollLoop(() => this.blitPresenterFrame());
     }
   }
 
   private fail(error: unknown): void {
+    if (this.hasFailed) return;
+    this.hasFailed = true;
     this.stopPollLoop();
     const reason = error instanceof Error ? error : new Error(String(error));
     console.error("[MotionCanvasPresenter] Presentation failed:", reason);
@@ -363,8 +414,58 @@ export class MotionCanvasPresenter {
     this.scenePresenter?.resume();
   }
 
-  // Non-slide (Player) scrub controls. No-ops on slide scenes, which use
-  // seekWithinSegment/getSegments instead.
+  /** beginSlide ids in scene order — empty until segments are available. */
+  get slideIds(): string[] {
+    return this.slides.map((slide) => slide.id);
+  }
+
+  setSpeed(value: number): void {
+    if (this.player) {
+      this.player.setSpeed(value);
+      return;
+    }
+    if (this.scenePresenter) this.scenePresenter.playback.speed = value;
+  }
+
+  restart(): void {
+    if (this.player) {
+      this.player.requestReset();
+      return;
+    }
+    void this.seekToBeginning();
+  }
+
+  /**
+   * Releases what this wrapper drives when nothing is showing the scene. A
+   * Player stops entirely (`deactivate()` cancels its rAF). A Presenter keeps
+   * the engine loop canvas-commons owns — 0.3.1 offers only `abort()`, which
+   * throws away the slide the deck is parked on — so it drops the blit loop
+   * and parks at its wait. Measured on the kitchen sink: an on-screen scene
+   * costs ~21% of a core, a parked one ~3.7%, an engineless deck ~0.2%. The
+   * residual is per parked scene and adds up across a deck.
+   */
+  setActive(active: boolean): void {
+    if (this.isActive === active) return;
+    this.isActive = active;
+    if (this.player) {
+      if (active) {
+        this.player.activate();
+      } else {
+        this.player.togglePlayback(false);
+        this.player.deactivate();
+      }
+      return;
+    }
+    if (!this.scenePresenter) return;
+    if (active) this.startPollLoop(() => this.blitPresenterFrame());
+    else this.stopPollLoop();
+  }
+
+  get active(): boolean {
+    return this.isActive;
+  }
+
+  // No-ops on a slide scene, which uses seekWithinSegment/getSegments.
   togglePlayback(playing?: boolean): void {
     this.player?.togglePlayback(playing);
   }
@@ -381,9 +482,7 @@ export class MotionCanvasPresenter {
     return this.player?.onDurationChanged.subscribe(callback) ?? (() => {});
   }
 
-  // Player-only. Mirrors Player.onStateChanged so callers can drive a
-  // play/pause icon purely off engine state rather than seeding it once from
-  // a local boolean that can drift out of sync with the player.
+  // Engine state, so a play/pause icon never seeds from a local boolean.
   onStateChanged(callback: (paused: boolean) => void): () => void {
     return (
       this.player?.onStateChanged.subscribe((state) => callback(state.paused)) ??
@@ -391,13 +490,9 @@ export class MotionCanvasPresenter {
     );
   }
 
-  // Seeks within the current segment of a slide scene. Presenter.playback.seek()
-  // is internal-only with no request-shaped seek yet (the fork gained
-  // requestSeek()/requestReset() after 0.3.1; switch once published), and
-  // unlike requestSlide()/resume() it's an async mutation that starts
-  // immediately. Scrub input is serialized and coalesced here: while a seek
-  // is in flight, newer frames replace the pending target; once it settles,
-  // one more seek fires for the latest pending frame if it still differs.
+  // The engine's seek is an async mutation that starts at once, so scrub
+  // input is serialized here: the newest frame replaces the pending target,
+  // and one more seek fires once the one in flight settles.
   seekWithinSegment(frame: number): void {
     if (!this.scenePresenter) return;
     this.pendingScrubFrame = frame;
@@ -492,18 +587,16 @@ export class MotionCanvasPresenter {
   getSegments(): Segment[] {
     if (!this.segmentsReady) return [];
     const slides = this.slides;
-    const fps = this.settings.fps;
-    const totalDuration = this.duration;
-    const segments: Segment[] = [];
-    for (let i = 0; i <= slides.length; i++) {
-      const start = i === 0 ? 0 : Math.round(slides[i - 1].time * fps);
-      const end =
-        i === slides.length ? totalDuration : Math.round(slides[i].time * fps);
-      const slideId = i === 0 ? null : slides[i - 1].id;
-      const slideName = i === 0 ? null : slides[i - 1].name;
-      segments.push({ start, end, slideId, slideName });
-    }
-    return segments.filter((s) => s.end > s.start);
+    return segmentBounds(
+      slides.map((slide) => slide.time),
+      this.settings.fps,
+      this.duration,
+    ).map(({ start, end, wait }) => ({
+      start,
+      end,
+      slideId: wait < 0 ? null : slides[wait].id,
+      slideName: wait < 0 ? null : slides[wait].name,
+    }));
   }
 
   get currentFrame(): number {
@@ -551,6 +644,7 @@ export class MotionCanvasPresenter {
     this.logger = null;
     this.canvas = null;
     this.isInitialized = false;
+    this.isActive = true;
     this.hasSlides = false;
     this.shouldAutoplay = false;
     this.slides = [];
@@ -562,5 +656,6 @@ export class MotionCanvasPresenter {
     this.scrubSeekInFlight = false;
     this.pendingScrubFrame = null;
     this.lastScrubFrame = null;
+    this.loggedError = null;
   }
 }

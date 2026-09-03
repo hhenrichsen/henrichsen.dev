@@ -3,6 +3,7 @@ import {
   DEMO_PATH,
   ENGINE_CHUNK_PATTERN,
   mcInstanceCount,
+  mcPresenterCount,
   motionCanvasFigures,
   primeCachedEngineFlag,
 } from "./helpers";
@@ -73,6 +74,9 @@ test("navigating away mid-activation leaks nothing and logs no errors", async ({
   await page.waitForURL("**/blog");
 
   await expect.poll(() => mcInstanceCount(page), { timeout: 10000 }).toBeLessThanOrEqual(0);
+  // The presenter is built before the instance is registered, so this is the
+  // count that can actually see an orphan against the detached container.
+  await expect.poll(() => mcPresenterCount(page), { timeout: 10000 }).toBeLessThanOrEqual(0);
   expect(consoleErrors).toEqual([]);
 });
 

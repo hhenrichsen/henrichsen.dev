@@ -1,6 +1,6 @@
 import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 // The demo post is draft-only (see content.config.ts) and only reachable
 // because playwright.config.ts builds with INCLUDE_DRAFTS=1.
@@ -105,6 +105,16 @@ export async function fiddleInstanceCount(page: Page): Promise<number> {
 export async function mcInstanceCount(page: Page): Promise<number> {
   return page.evaluate(
     () => (window as unknown as { __mcInstances?: unknown[] }).__mcInstances?.length ?? -1,
+  );
+}
+
+// Live presenters, which runtime.ts constructs before it registers an
+// instance — so this, unlike mcInstanceCount, can see one orphaned by a swap
+// that lands mid-activation. Same -1/0 distinction.
+export async function mcPresenterCount(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { __mcPresenters?: Set<unknown> }).__mcPresenters?.size ?? -1,
   );
 }
 

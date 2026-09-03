@@ -6,6 +6,13 @@ import { colorConfig } from "virtual:motion-canvas-color-config";
 import type { McSlideControls } from "./slide-controls";
 import type { McPlayerControls } from "./player-controls";
 import { ENGINE_VERSION } from "./engine-version";
+import { requestDeckStep } from "../slides/step-request";
+import { createWaitNavigator } from "./wait-navigator";
+import {
+  boxResolutionScale,
+  fullscreenResolutionScale,
+  watchBoxResolutionScale,
+} from "./render-scale";
 
 // Stamped as soon as this module loads (facade activation or eager fast
 // path): a matching stamp on the next page load tells BaseLayout's boot
@@ -22,10 +29,50 @@ interface AnimationInstance {
   container: HTMLElement;
   presenter: MotionCanvasPresenter;
   controls?: McSlideControls | McPlayerControls;
-  unsubscribeRender?: () => void;
+  /** Drops every subscription and watcher the instance took. */
+  unsubscribe?: () => void;
+}
+
+/** A scene a slide deck drives. The deck owns the step; this moves to it. */
+export interface DeckAnimation {
+  /** The deck slide holding this scene became current. */
+  enter(wait: number): void;
+  /** Parks a beginSlide scene at wait `index`; a no-op for a player scene. */
+  goToWait(index: number): void;
+  /** The deck left the slide holding this scene. */
+  leave(): void;
+}
+
+const deckAnimations = new WeakMap<HTMLElement, DeckAnimation>();
+
+export function deckAnimationFor(container: HTMLElement): DeckAnimation | null {
+  return deckAnimations.get(container) ?? null;
+}
+
+let deckAnimationListener: ((container: HTMLElement) => void) | null = null;
+
+/**
+ * Told about every scene that becomes steppable, whoever activated it — the
+ * deck's own request or the eager fast path. The deck classifies it there, so
+ * a scene that hydrates after the deck has moved on is still put right.
+ */
+export function watchDeckAnimations(
+  listener: ((container: HTMLElement) => void) | null,
+): void {
+  deckAnimationListener = listener;
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 const instances: AnimationInstance[] = [];
+
+// Every presenter that has been constructed and not yet disposed. An
+// activation builds one long before it registers an instance, so this is the
+// only count that can see a presenter orphaned mid-flight.
+const livePresenters = new Set<MotionCanvasPresenter>();
+
 const MC_FRAME_ID = "motion-canvas-2d-frame";
 let preservedFrame: HTMLDivElement | null = null;
 
@@ -130,6 +177,19 @@ async function initializeContainer(
   (mediaBox ?? container).appendChild(canvas);
 
   const presenter = new MotionCanvasPresenter();
+  livePresenters.add(presenter);
+  const releasePresenter = (): void => {
+    livePresenters.delete(presenter);
+    presenter.dispose();
+  };
+
+  // The canvas is hidden until the first frame lands, so the media box it
+  // fills is what carries the displayed size.
+  const scaleBox = mediaBox ?? container;
+  const sceneSize = { width, height };
+  const resolutionScale = animationData.hasSlides
+    ? fullscreenResolutionScale(sceneSize)
+    : boxResolutionScale(scaleBox, sceneSize);
 
   try {
     await presenter.initializeWithScene(
@@ -141,6 +201,7 @@ async function initializeContainer(
         height,
         hasSlides: animationData.hasSlides,
         autoplay: animationData.autoplay,
+        resolutionScale,
         variables: getCurrentColors(),
       },
       hash,
@@ -148,6 +209,7 @@ async function initializeContainer(
   } catch (error) {
     console.error("[motion-canvas] Failed to initialize:", hash, error);
     canvas.remove();
+    releasePresenter();
     return false;
   }
 
@@ -155,7 +217,7 @@ async function initializeContainer(
   // tear it down by hand — disposeAll can't, this instance isn't registered.
   if (!stillLive()) {
     canvas.remove();
-    presenter.dispose();
+    releasePresenter();
     return false;
   }
 
@@ -164,15 +226,26 @@ async function initializeContainer(
   // whose frames all fail to render has nothing to show either. Until one
   // lands the poster stays put, which is the graceful state.
   let revealed = false;
+  const posterHome = poster?.parentElement ?? null;
   const revealCanvas = (): void => {
     if (revealed) return;
     revealed = true;
     poster?.remove();
     canvas.hidden = false;
   };
+  // A presentation that fails after the reveal would otherwise leave an empty
+  // frame: the poster node is kept and put back where it came from.
+  const restorePoster = (): void => {
+    if (!revealed || !poster || !posterHome) return;
+    revealed = false;
+    posterHome.appendChild(poster);
+  };
   const unsubscribeReveal = presenter.onRender(() => revealCanvas());
 
   const instance: AnimationInstance = { container, presenter };
+  // Registered only once the scene is actually running: a handle that exists
+  // before start() would take an enter/leave the start then undoes.
+  let deckAnimation: DeckAnimation;
 
   if (presenter.slidesAvailable) {
     const controls = document.createElement(
@@ -191,6 +264,14 @@ async function initializeContainer(
     let segments: Segment[] = [];
     let pendingAdvance = false;
 
+    // Play on to the next beginSlide wait. Mid-segment the resume has to be
+    // held back: slides.register() clears canResume, so one issued now would
+    // be swallowed by the wait it is meant to release.
+    const requestAdvance = (): void => {
+      if (presenter.isWaiting()) presenter.resumeSlide();
+      else pendingAdvance = true;
+    };
+
     const unsubscribeFrame = presenter.onRender(() => {
       if (pendingAdvance && presenter.isWaiting()) {
         pendingAdvance = false;
@@ -208,9 +289,45 @@ async function initializeContainer(
       controls.setTime(presenter.currentFrame, presenter.totalFrames);
     });
 
+    // The wait the scene is at, or the one it is playing towards.
+    const waitIndex = (): number => {
+      const ids = presenter.slideIds;
+      if (ids.length === 0) return 0;
+      const found = ids.indexOf(presenter.getCurrentSlideId() ?? "");
+      const at = found < 0 ? 0 : found;
+      return presenter.isWaiting() ? at : Math.min(at + 1, ids.length - 1);
+    };
+
+    const navigator = createWaitNavigator({
+      get waitIds() {
+        return presenter.slideIds;
+      },
+      waitIndex,
+      currentId: () => presenter.getCurrentSlideId(),
+      seek: (id) => presenter.seekToSlide(id),
+      advance: requestAdvance,
+      cancelAdvance: () => {
+        pendingAdvance = false;
+      },
+      reducedMotion: prefersReducedMotion,
+    });
+    const goToWait = (target: number): void => navigator.goTo(target);
+
+    deckAnimation = {
+      enter(wait) {
+        presenter.setActive(true);
+        goToWait(wait);
+      },
+      goToWait,
+      leave() {
+        presenter.setActive(false);
+      },
+    };
+
     const unsubscribeSegments = presenter.onSegmentsAvailable(
       (availableSegments) => {
         segments = availableSegments;
+        navigator.ready();
         controls.configure(
           segments.map((s) => ({
             slideName: s.slideName,
@@ -221,6 +338,12 @@ async function initializeContainer(
           (targetIndex: number, currentIndex: number) => {
             const seg = segments[targetIndex];
             if (!seg) return;
+            // In deck mode the deck owns the step: it answers by stepping
+            // itself, which comes back here as goToWait. A segment index is a
+            // wait index, except the tail past the last wait, which parks on
+            // that wait — the same clamp goToWait applies.
+            const wait = Math.min(targetIndex, presenter.slideIds.length - 1);
+            if (requestDeckStep(container, wait)) return;
 
             if (targetIndex === currentIndex + 1) {
               if (presenter.isWaiting()) {
@@ -279,12 +402,18 @@ async function initializeContainer(
             presenter.seekWithinSegment(frame);
             controls.setSegmentProgress(frame);
           },
+          {
+            onRestart: () => {
+              if (!requestDeckStep(container, 0)) goToWait(0);
+            },
+            onSpeed: (speed) => presenter.setSpeed(speed),
+          },
         );
       },
     );
 
     instance.controls = controls;
-    instance.unsubscribeRender = () => {
+    instance.unsubscribe = () => {
       unsubscribeReveal();
       unsubscribeFrame();
       unsubscribeSegments();
@@ -299,7 +428,23 @@ async function initializeContainer(
     controls.configure(presenter.fps, {
       onToggle: (playing) => presenter.togglePlayback(playing),
       onSeek: (frame) => presenter.requestSeek(frame),
+      onRestart: () => presenter.restart(),
+      onSpeed: (speed) => presenter.setSpeed(speed),
     });
+
+    // A player scene on a deck slide loops while that slide is current and
+    // stops the moment the deck moves on.
+    deckAnimation = {
+      enter() {
+        presenter.setActive(true);
+        if (!prefersReducedMotion()) presenter.togglePlayback(true);
+      },
+      goToWait() {},
+      leave() {
+        presenter.togglePlayback(false);
+        presenter.setActive(false);
+      },
+    };
 
     const unsubscribeFrame = presenter.onFrameChanged((frame) => {
       controls.setFrame(frame);
@@ -313,23 +458,29 @@ async function initializeContainer(
     const unsubscribeState = presenter.onStateChanged((paused) => {
       controls.setPlaying(!paused);
     });
+    const stopScaleWatch = watchBoxResolutionScale(scaleBox, sceneSize, (scale) =>
+      presenter.setResolutionScale(scale),
+    );
 
     instance.controls = controls;
-    instance.unsubscribeRender = () => {
+    instance.unsubscribe = () => {
       unsubscribeReveal();
       unsubscribeFrame();
       unsubscribeDuration();
       unsubscribeState();
+      stopScaleWatch();
     };
   }
 
 
   const abandon = (): void => {
+    deckAnimations.delete(container);
     unsubscribeReveal();
-    instance.unsubscribeRender?.();
+    instance.unsubscribe?.();
     instance.controls?.remove();
     canvas.remove();
-    presenter.dispose();
+    restorePoster();
+    releasePresenter();
   };
 
   try {
@@ -363,13 +514,15 @@ async function initializeContainer(
     delete container.dataset.motionCanvasInitialized;
     abandon();
   });
-  const unsubscribeAll = instance.unsubscribeRender;
-  instance.unsubscribeRender = () => {
+  const unsubscribeAll = instance.unsubscribe;
+  instance.unsubscribe = () => {
     unsubscribeFailure();
     unsubscribeAll?.();
   };
 
   instances.push(instance);
+  deckAnimations.set(container, deckAnimation);
+  deckAnimationListener?.(container);
   return true;
 }
 
@@ -382,7 +535,12 @@ function ensureSetup(): void {
   // push/length reset, never reassigned). Unconditional rather than
   // DEV-only, same as fiddle-runtime.ts's __fiddleInstances: the e2e suite
   // runs against the built site.
-  (window as unknown as { __mcInstances?: AnimationInstance[] }).__mcInstances = instances;
+  const scope = window as unknown as {
+    __mcInstances?: AnimationInstance[];
+    __mcPresenters?: Set<MotionCanvasPresenter>;
+  };
+  scope.__mcInstances = instances;
+  scope.__mcPresenters = livePresenters;
   themeObserver.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ["class"],
@@ -445,11 +603,13 @@ export function initializeAllContainers(): void {
 function disposeAll(): void {
   swapEpoch += 1;
   for (const instance of instances) {
-    instance.unsubscribeRender?.();
+    instance.unsubscribe?.();
+    livePresenters.delete(instance.presenter);
     instance.presenter.dispose();
     instance.controls?.remove();
     const canvas = instance.container.querySelector("canvas");
     canvas?.remove();
+    deckAnimations.delete(instance.container);
     delete instance.container.dataset.motionCanvasInitialized;
   }
   instances.length = 0;
