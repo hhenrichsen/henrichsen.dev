@@ -1,18 +1,17 @@
 import { describe, it, expect } from "vitest";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
-import type { Root, Html } from "mdast";
-import { visit } from "unist-util-visit";
+import type { Root } from "mdast";
 import { remarkTerminal } from "../src/terminal";
+import { plates } from "./plates";
 
 async function render(source: string): Promise<string> {
   const processor = unified().use(remarkParse).use(remarkTerminal);
   const tree = processor.parse(source) as Root;
   const transformed = (await processor.run(tree)) as Root;
-  const htmlNodes: string[] = [];
-  visit(transformed, "html", (node: Html) => htmlNodes.push(node.value));
-  expect(htmlNodes.length).toBe(1);
-  return htmlNodes[0];
+  const rendered = plates(transformed);
+  expect(rendered.length).toBe(1);
+  return rendered[0];
 }
 
 describe("remarkTerminal", () => {
@@ -73,7 +72,7 @@ describe("remarkTerminal", () => {
   it("escapes a <script> tag inside output", async () => {
     const html = await render("```terminal\n<script>alert(1)</script>\n```");
     expect(html).not.toContain("<script>");
-    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("&#x3C;script>");
   });
 
   it.each(["terminal", "term", "console", "shell-session", "shellsession"])(
@@ -92,9 +91,9 @@ describe("remarkTerminal", () => {
       children: [{ type: "code", lang: "terminal", meta: null, value }],
     };
     const transformed = unified().use(remarkTerminal).runSync(tree) as Root;
-    const child = transformed.children[0];
-    if (child.type !== "html") throw new Error("expected html node");
-    return child.value;
+    const [plate] = plates(transformed);
+    if (!plate) throw new Error("expected a shaped plate");
+    return plate;
   };
 
   it("normalizes CRLF and lone-CR line endings from the raw node value", () => {

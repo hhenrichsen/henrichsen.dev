@@ -4,9 +4,10 @@ import { fileURLToPath } from "node:url";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkMdx from "remark-mdx";
-import type { Root, Html, Code } from "mdast";
+import type { Root, Code } from "mdast";
 import { visit } from "unist-util-visit";
 import { remarkCodeShell } from "../src/plugin";
+import { plates } from "./plates";
 
 const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 
@@ -14,10 +15,9 @@ async function render(source: string, path = join(fixturesDir, "post.md")): Prom
   const processor = unified().use(remarkParse).use(remarkCodeShell);
   const tree = processor.parse({ path, cwd: fixturesDir, value: source }) as Root;
   const transformed = (await processor.run(tree, { path, cwd: fixturesDir, value: source })) as Root;
-  const htmlNodes: string[] = [];
-  visit(transformed, "html", (node: Html) => htmlNodes.push(node.value));
-  expect(htmlNodes.length).toBe(1);
-  return htmlNodes[0];
+  const rendered = plates(transformed);
+  expect(rendered.length).toBe(1);
+  return rendered[0];
 }
 
 describe("remarkCodeShell pipeline (.md)", () => {
@@ -73,13 +73,11 @@ describe("remarkCodeShell pipeline (.md)", () => {
     const path = join(fixturesDir, "post.md");
     const tree = processor.parse({ path, cwd: fixturesDir, value: source }) as Root;
     const transformed = (await processor.run(tree, { path, cwd: fixturesDir, value: source })) as Root;
-    let sawHtml = false;
     let sawCode = false;
     visit(transformed, (node) => {
-      if (node.type === "html") sawHtml = true;
       if (node.type === "code") sawCode = true;
     });
-    expect(sawHtml).toBe(false);
+    expect(plates(transformed)).toHaveLength(0);
     expect(sawCode).toBe(true);
   });
 
@@ -89,15 +87,11 @@ describe("remarkCodeShell pipeline (.md)", () => {
     const path = join(fixturesDir, "post.md");
     const tree = processor.parse({ path, cwd: fixturesDir, value: source }) as Root;
     const transformed = (await processor.run(tree, { path, cwd: fixturesDir, value: source })) as Root;
-    let sawHtml = false;
     const codes: Code[] = [];
-    visit(transformed, "html", () => {
-      sawHtml = true;
-    });
     visit(transformed, "code", (node: Code) => {
       codes.push(node);
     });
-    expect(sawHtml).toBe(false);
+    expect(plates(transformed)).toHaveLength(0);
     expect(codes).toHaveLength(1);
     expect(codes[0].lang).toBe("tsx");
     expect(codes[0].meta).toBe("fiddle");
@@ -122,10 +116,8 @@ describe("remarkCodeShell pipeline (.md)", () => {
     const mdxTree = mdxProcessor.parse({ path, cwd: fixturesDir, value: source }) as Root;
     const mdxOut = (await mdxProcessor.run(mdxTree, { path, cwd: fixturesDir, value: source })) as Root;
 
-    const mdHtml: string[] = [];
-    const mdxHtml: string[] = [];
-    visit(mdOut, "html", (node: Html) => mdHtml.push(node.value));
-    visit(mdxOut, "html", (node: Html) => mdxHtml.push(node.value));
+    const mdHtml = plates(mdOut);
+    const mdxHtml = plates(mdxOut);
 
     expect(mdHtml.length).toBe(1);
     expect(mdxHtml).toEqual(mdHtml);
@@ -139,15 +131,11 @@ describe("remarkCodeShell pipeline (.md)", () => {
       const path = join(fixturesDir, "post.md");
       const tree = processor.parse({ path, cwd: fixturesDir, value: source }) as Root;
       const transformed = (await processor.run(tree, { path, cwd: fixturesDir, value: source })) as Root;
-      let sawHtml = false;
       const codes: Code[] = [];
-      visit(transformed, "html", () => {
-        sawHtml = true;
-      });
       visit(transformed, "code", (node: Code) => {
         codes.push(node);
       });
-      expect(sawHtml).toBe(false);
+      expect(plates(transformed)).toHaveLength(0);
       expect(codes).toHaveLength(1);
       expect(codes[0].lang).toBe(lang);
       expect(codes[0].value).toBe("$ echo hi");

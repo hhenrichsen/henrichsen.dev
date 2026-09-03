@@ -1,8 +1,10 @@
-import type { Code, Html, Parent, Root } from 'mdast';
+import type { Code, Parent, Root } from 'mdast';
+import type { Node } from 'unist';
 import type { ContainerDirective } from 'mdast-util-directive';
 import type { Plugin } from 'unified';
 import { visit } from 'unist-util-visit';
-import { escapeHtml, highlightToLines, maskQuoted, parseBraceRanges } from './shared';
+import { highlightToLines, maskQuoted, parseBraceRanges } from './shared';
+import { rawLeaf, shape, shapedText } from './shape';
 
 // Tighter than the shared meta ceiling: an active line past the end of the
 // source synthesizes an empty row, so this bounds generated DOM too.
@@ -42,26 +44,34 @@ function stampLines(inner: string, active: Set<number>): string {
     return out;
 }
 
-async function renderStepwise(directive: ContainerDirective): Promise<string> {
+function pane(variant: string, inner: string): Node {
+    return shape('pre', { className: ['stepwise__pane', variant] }, [
+        shape('code', undefined, [rawLeaf(inner)]),
+    ]);
+}
+
+async function renderStepwise(directive: ContainerDirective): Promise<Node> {
     const title = directive.attributes?.title ?? '';
     const codes = directive.children.filter((child): child is Code => child.type === 'code');
     const [state, source] = codes;
 
-    const panes: string[] = [];
+    const children: Node[] = [];
+    if (title) {
+        children.push(
+            shape('header', { className: ['stepwise__bar'] }, [
+                shapedText('span', { className: ['stepwise__title'] }, title),
+            ]),
+        );
+    }
     if (state) {
-        const inner = await highlightToLines(state.value, state.lang);
-        panes.push(`<pre class="stepwise__pane stepwise__state"><code>${inner}</code></pre>`);
+        children.push(pane('stepwise__state', await highlightToLines(state.value, state.lang)));
     }
     if (source) {
         const inner = await highlightToLines(source.value, source.lang);
-        const stamped = stampLines(inner, parseActiveLines(source.meta));
-        panes.push(`<pre class="stepwise__pane stepwise__src"><code>${stamped}</code></pre>`);
+        children.push(pane('stepwise__src', stampLines(inner, parseActiveLines(source.meta))));
     }
 
-    const header = title
-        ? `<header class="stepwise__bar"><span class="stepwise__title">${escapeHtml(title)}</span></header>`
-        : '';
-    return `<figure class="stepwise">${header}${panes.join('')}</figure>`;
+    return shape('figure', { className: ['stepwise'] }, children);
 }
 
 // Renders a `:::stepwise` container directive as a two-pane state/
@@ -81,8 +91,7 @@ export const remarkStepwise: Plugin<[], Root> = () => {
 
         for (let i = 0; i < targets.length; i++) {
             const { parent, index } = targets[i];
-            const child: Html = { type: 'html', value: rendered[i] };
-            parent.children[index] = child;
+            (parent.children as unknown[])[index] = rendered[i];
         }
     };
 };

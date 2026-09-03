@@ -2,17 +2,16 @@ import { describe, it, expect } from "vitest";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkDirective from "remark-directive";
-import type { Root, Html } from "mdast";
+import type { Root } from "mdast";
 import { visit } from "unist-util-visit";
 import { remarkStepwise } from "../src/stepwise";
+import { plates } from "./plates";
 
-async function render(source: string): Promise<Html[]> {
+async function render(source: string): Promise<string[]> {
   const processor = unified().use(remarkParse).use(remarkDirective).use(remarkStepwise);
   const tree = processor.parse(source) as Root;
   const transformed = (await processor.run(tree)) as Root;
-  const htmlNodes: Html[] = [];
-  visit(transformed, "html", (node: Html) => htmlNodes.push(node));
-  return htmlNodes;
+  return plates(transformed);
 }
 
 const STEPWISE = [
@@ -28,24 +27,24 @@ const STEPWISE = [
 ].join("\n");
 
 describe("remarkStepwise", () => {
-  it("replaces the directive with a single figure.stepwise html node", async () => {
+  it("replaces the directive with a single shaped figure.stepwise", async () => {
     const nodes = await render(STEPWISE);
     expect(nodes.length).toBe(1);
-    expect(nodes[0].value).toContain('<figure class="stepwise">');
+    expect(nodes[0]).toContain('<figure class="stepwise">');
   });
 
   it("renders the first fence as the state pane and the second as the source pane", async () => {
     const [node] = await render(STEPWISE);
-    expect(node.value).toContain('stepwise__pane stepwise__state');
-    expect(node.value).toContain('stepwise__pane stepwise__src');
-    expect(node.value).toContain("state");
-    expect(node.value).toContain("step");
+    expect(node).toContain('stepwise__pane stepwise__state');
+    expect(node).toContain('stepwise__pane stepwise__src');
+    expect(node).toContain("state");
+    expect(node).toContain("step");
   });
 
   it("stamps data-line on source pane lines", async () => {
     const [node] = await render(STEPWISE);
-    expect(node.value).toContain('data-line="1"');
-    expect(node.value).toContain('data-line="2"');
+    expect(node).toContain('data-line="1"');
+    expect(node).toContain('data-line="2"');
   });
 
   it("marks {N} meta lines as data-active", async () => {
@@ -61,7 +60,7 @@ describe("remarkStepwise", () => {
       ":::",
     ].join("\n");
     const [node] = await render(source);
-    const srcPane = node.value.slice(node.value.indexOf("stepwise__src"));
+    const srcPane = node.slice(node.indexOf("stepwise__src"));
     expect(srcPane).toMatch(/data-line="2"[^>]*data-active="true"/);
     expect(srcPane).not.toMatch(/data-line="1"[^>]*data-active="true"/);
   });
@@ -78,13 +77,13 @@ describe("remarkStepwise", () => {
       ":::",
     ].join("\n");
     const [node] = await render(source);
-    expect(node.value).toContain('<span class="line" data-line="5" data-active="true"></span>');
+    expect(node).toContain('<span class="line" data-line="5" data-active="true"></span>');
   });
 
   it("renders the title attribute in the header bar", async () => {
     const [node] = await render(STEPWISE);
-    expect(node.value).toContain('<header class="stepwise__bar">');
-    expect(node.value).toContain('<span class="stepwise__title">step 1</span>');
+    expect(node).toContain('<header class="stepwise__bar">');
+    expect(node).toContain('<span class="stepwise__title">step 1</span>');
   });
 
   it("renders no header when title is absent", async () => {
@@ -99,7 +98,7 @@ describe("remarkStepwise", () => {
       ":::",
     ].join("\n");
     const [node] = await render(source);
-    expect(node.value).not.toContain("stepwise__bar");
+    expect(node).not.toContain("stepwise__bar");
   });
 
   it("leaves a non-stepwise directive untouched", async () => {
@@ -111,13 +110,11 @@ describe("remarkStepwise", () => {
     const processor = unified().use(remarkParse).use(remarkDirective).use(remarkStepwise);
     const tree = processor.parse(source) as Root;
     const transformed = (await processor.run(tree)) as Root;
-    let sawHtml = false;
     let sawDirective = false;
     visit(transformed, (node) => {
-      if (node.type === "html") sawHtml = true;
       if (node.type === "containerDirective") sawDirective = true;
     });
-    expect(sawHtml).toBe(false);
+    expect(plates(transformed)).toHaveLength(0);
     expect(sawDirective).toBe(true);
   });
 });
@@ -135,8 +132,8 @@ describe("stepwise active-line hardening", () => {
       ":::",
     ].join("\n");
     const [html] = await render(source);
-    expect(html.value.length).toBeLessThan(20000);
-    expect(html.value).not.toContain('data-active="true"');
+    expect(html.length).toBeLessThan(20000);
+    expect(html).not.toContain('data-active="true"');
   });
 
   it("caps accepted active lines at the bound", async () => {
@@ -151,8 +148,8 @@ describe("stepwise active-line hardening", () => {
       ":::",
     ].join("\n");
     const [html] = await render(source);
-    expect(html.value).toContain('data-line="2" data-active="true"');
-    expect(html.value).not.toContain('data-line="501"');
+    expect(html).toContain('data-line="2" data-active="true"');
+    expect(html).not.toContain('data-line="501"');
   });
 
   it("ignores braces inside quoted values and named ranges when picking active lines", async () => {
@@ -168,8 +165,8 @@ describe("stepwise active-line hardening", () => {
       ":::",
     ].join("\n");
     const [html] = await render(source);
-    expect(html.value).toContain('data-line="2" data-active="true"');
-    expect(html.value).not.toContain('data-line="7"');
-    expect(html.value).not.toContain('data-line="4" data-active="true"');
+    expect(html).toContain('data-line="2" data-active="true"');
+    expect(html).not.toContain('data-line="7"');
+    expect(html).not.toContain('data-line="4" data-active="true"');
   });
 });

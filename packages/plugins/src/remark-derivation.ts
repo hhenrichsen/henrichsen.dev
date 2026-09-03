@@ -1,8 +1,10 @@
 import type { BlockContent, DefinitionContent, Paragraph, Parent, Root } from "mdast";
+import type { Node } from "unist";
 import type { ContainerDirective } from "mdast-util-directive";
 import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
 import katex from "katex";
+import { rawLeaf, shape, shapedText } from "./hast-shape";
 
 // Error tone for both math paths (this plugin's per-cell fallback and the
 // site's rehype-katex options). A CSS variable so it tracks the live theme.
@@ -159,11 +161,11 @@ function prepareStep(row: string): StepRow {
 // Renders one alignment cell, reusing amsmath's column convention: odd
 // columns are left-aligned and prefixed with an empty group so a leading
 // relation keeps its spacing.
-function renderCell(cell: string, column: number): string {
+function renderCell(cell: string, column: number): Node {
   const isLeft = column % 2 === 1;
   const classes = ["derivation__cell", isLeft ? "derivation__cell--l" : "derivation__cell--r"];
   if (!isLeft && column > 0) classes.push("derivation__cell--gap");
-  if (cell.length === 0) return `<span class="${classes.join(" ")}"></span>`;
+  if (cell.length === 0) return shape("span", { className: classes }, []);
 
   let body: string;
   try {
@@ -190,7 +192,7 @@ function renderCell(cell: string, column: number): string {
         )}">${escapeHtml(cell)}</span>`;
     }
   }
-  return `<span class="${classes.join(" ")}">${body}</span>`;
+  return shape("span", { className: classes }, [rawLeaf(body)]);
 }
 
 function escapeHtml(value: string): string {
@@ -206,41 +208,45 @@ function tagText(tag: string): string {
   return trimmed.startsWith("(") ? trimmed : `(${trimmed})`;
 }
 
-function renderDerivation(kind: string, id: string | null, steps: string[]): string {
+function renderDerivation(kind: string, id: string | null, steps: string[]): Node {
   const prepared = steps.map(prepareStep);
   const columns = Math.max(...prepared.map(({ cells }) => cells.length));
-  const headerId = id
-    ? `<span class="derivation__id">${escapeHtml(kind)} · ${escapeHtml(id)}</span>`
-    : `<span class="derivation__id">${escapeHtml(kind)}</span>`;
-  const rows = prepared
-    .map(({ cells, tag }, index) => {
-      const isFinal = index === prepared.length - 1;
-      const classes = ["derivation__row", isFinal ? "derivation__row--final" : ""]
-        .filter(Boolean)
-        .join(" ");
-      const padded = Array.from({ length: columns }, (_, column) => cells[column] ?? "");
-      const number = tag
-        ? `<span class="derivation__number">${escapeHtml(tagText(tag))}</span>`
-        : "";
-      return (
-        `<div class="${classes}">` +
-        `<span class="derivation__label">S${index + 1}</span>` +
-        padded.map(renderCell).join("") +
-        number +
-        `</div>`
+  const rows = prepared.map(({ cells, tag }, index) => {
+    const isFinal = index === prepared.length - 1;
+    const classes = ["derivation__row"];
+    if (isFinal) classes.push("derivation__row--final");
+    const children: Node[] = [
+      shapedText("span", { className: ["derivation__label"] }, `S${index + 1}`),
+      ...Array.from({ length: columns }, (_, column) => renderCell(cells[column] ?? "", column)),
+    ];
+    if (tag) {
+      children.push(
+        shapedText("span", { className: ["derivation__number"] }, tagText(tag)),
       );
-    })
-    .join("");
+    }
+    return shape("div", { className: classes }, children);
+  });
+
   // The authored id travels as a data attribute so the numbering pass can
   // anchor off it without parsing the rendered header text back apart.
-  const idAttribute = id ? ` data-derivation-id="${escapeHtml(id)}"` : "";
-  return (
-    `<figure class="derivation"${idAttribute}>` +
-    `<div class="derivation__header">${headerId}` +
-    `<span class="derivation__count">${steps.length} STEP${steps.length === 1 ? "" : "S"}</span></div>` +
-    `<div class="derivation__rows" style="--derivation-columns: ${columns}">${rows}</div>` +
-    `</figure>`
-  );
+  const properties: Record<string, unknown> = { className: ["derivation"] };
+  if (id) properties.dataDerivationId = id;
+
+  return shape("figure", properties, [
+    shape("div", { className: ["derivation__header"] }, [
+      shapedText("span", { className: ["derivation__id"] }, id ? `${kind} · ${id}` : kind),
+      shapedText(
+        "span",
+        { className: ["derivation__count"] },
+        `${steps.length} STEP${steps.length === 1 ? "" : "S"}`,
+      ),
+    ]),
+    shape(
+      "div",
+      { className: ["derivation__rows"], style: `--derivation-columns: ${columns}` },
+      rows,
+    ),
+  ]);
 }
 
 // Turns a `:::derivation` / `:::derivation[label]` container directive
@@ -255,7 +261,7 @@ function renderDerivation(kind: string, id: string | null, steps: string[]): str
 // remarkPlugins order and packages/site/tests/remarkMathFlag.test.ts.
 export const remarkDerivation: Plugin<[], Root> = () => {
   return (tree) => {
-    const matches: Array<{ parent: Parent; index: number; html: string }> = [];
+    const matches: Array<{ parent: Parent; index: number; frame: Node }> = [];
 
     visit(tree, "containerDirective", (directive: ContainerDirective, index, parent) => {
       if (directive.name !== "derivation") return;
@@ -295,11 +301,11 @@ export const remarkDerivation: Plugin<[], Root> = () => {
       const steps = splitDerivationSteps(mathNode.value);
       if (steps.length === 0) return;
 
-      matches.push({ parent, index, html: renderDerivation(kind, id, steps) });
+      matches.push({ parent, index, frame: renderDerivation(kind, id, steps) });
     });
 
-    for (const { parent, index, html } of matches.reverse()) {
-      parent.children[index] = { type: "html", value: html } as unknown as BlockContent;
+    for (const { parent, index, frame } of matches.reverse()) {
+      (parent.children as unknown[])[index] = frame;
     }
   };
 };

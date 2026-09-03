@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import type { Root, Code, Parent } from 'mdast';
+import type { Node } from 'unist';
 import type { Plugin } from 'unified';
 import { visit } from 'unist-util-visit';
 import { codeToHtml } from 'shiki';
@@ -8,8 +9,9 @@ import { codeShellShiki } from './theme';
 import { syntaxCollapse } from './collapse';
 import { buildDiff } from './diff';
 import { resolveLanguage } from './languages';
+import { CODE_SHELL_GLYPHS, FOLD_CLOSE, foldOpen, groupRuns, stampLine } from './lines';
+import type { CodeShellIcons } from './lines';
 import {
-    escapeHtml,
     extractLineSpans,
     maskQuoted,
     parseBraceRanges,
@@ -17,6 +19,7 @@ import {
     resolveLang,
     stripWrappers,
 } from './shared';
+import { rawLeaf, shape, shapedText } from './shape';
 import { TERMINAL_LANGS } from './terminal';
 
 export interface FenceMeta {
@@ -180,36 +183,11 @@ export function autoCollapse(lines: string[], changed: number[]): Set<number> {
     return collapse;
 }
 
-function groupRuns(set: Set<number>): Array<[number, number]> {
-    const nums = [...set].sort((a, b) => a - b);
-    const runs: Array<[number, number]> = [];
-    for (const n of nums) {
-        const last = runs[runs.length - 1];
-        if (last && n === last[1] + 1) last[1] = n;
-        else runs.push([n, n]);
-    }
-    return runs;
-}
-
-function foldOpen(count: number): string {
-    const label = `${count} ${count === 1 ? 'line' : 'lines'} hidden`;
-    return (
-        '<span class="code-fold" data-open="false">' +
-        '<button class="code-fold__toggle" type="button" aria-expanded="false">' +
-        '<span class="code-fold__chev" aria-hidden="true">▸</span>' +
-        `<span class="code-fold__label">${label}</span>` +
-        '</button>' +
-        '<span class="code-fold__wrap"><span class="code-fold__lines">'
-    );
-}
-
-const FOLD_CLOSE = '</span></span></span>';
-
 // Rewrites the per-line spans Shiki produced: stamps `data-line` plus the
 // highlight/diff/focus markers, and wraps each contiguous `collapse` range
 // in a clickable fold that starts closed. Folds use overflow collapse
 // rather than `display:none` so the line-number counter stays continuous.
-function processLines(inner: string, meta: FenceMeta): string {
+function processLines(inner: string, meta: FenceMeta, icons: CodeShellIcons): string {
     const foldStart = new Map<number, number>();
     const foldEnd = new Set<number>();
     for (const [start, end] of groupRuns(meta.collapse)) {
@@ -226,17 +204,16 @@ function processLines(inner: string, meta: FenceMeta): string {
             continue;
         }
         lineIndex += 1;
-        const piece = part.replace(/^<span class="line"([^>]*)>/, (_match, attrs: string) => {
-            let marks = '';
-            if (meta.highlights.has(lineIndex)) marks += ' data-highlighted="true"';
-            if (meta.ins.has(lineIndex)) marks += ' data-ins="true"';
-            if (meta.del.has(lineIndex)) marks += ' data-del="true"';
-            if (meta.focus.size > 0 && !meta.focus.has(lineIndex)) marks += ' data-faded="true"';
-            return `<span class="line" data-line="${lineIndex}"${marks}${attrs}>`;
+        const piece = stampLine(part, {
+            line: lineIndex,
+            highlighted: meta.highlights.has(lineIndex),
+            ins: meta.ins.has(lineIndex),
+            del: meta.del.has(lineIndex),
+            faded: meta.focus.size > 0 && !meta.focus.has(lineIndex),
         });
         const count = foldStart.get(lineIndex);
         if (count !== undefined) {
-            out += foldOpen(count);
+            out += foldOpen(count, icons);
             open = true;
         }
         out += piece;
@@ -249,7 +226,12 @@ function processLines(inner: string, meta: FenceMeta): string {
     return out;
 }
 
-async function renderShell(node: Code, baseDir: string, root: string): Promise<string> {
+async function renderShell(
+    node: Code,
+    baseDir: string,
+    root: string,
+    icons: CodeShellIcons,
+): Promise<Node> {
     const meta = parseMeta(node.meta);
     const lang = resolveLang(node.lang);
     const highlight = (code: string) => codeToHtml(code, { lang, theme: codeShellShiki });
@@ -295,41 +277,67 @@ async function renderShell(node: Code, baseDir: string, root: string): Promise<s
     const hasMarkers =
         meta.highlights.size > 0 || meta.ins.size > 0 || meta.del.size > 0 || meta.focus.size > 0;
     if (hasMarkers || meta.collapse.size > 0) {
-        inner = processLines(inner, meta);
+        inner = processLines(inner, meta, icons);
     }
-    const focusAttr = meta.focus.size > 0 ? ' data-has-focus="true"' : '';
 
     const language = resolveLanguage(node.lang);
-    const titleHtml = meta.title
-        ? `<span class="code-shell__title">${escapeHtml(meta.title)}</span>`
-        : '';
 
-    const lineCount = (inner.match(/<span class="line"/g) ?? []).length;
-    const collapseAttr = meta.collapsed ? ' data-collapsible="true" data-open="false"' : '';
-    const body = `<pre class="code-shell__body" tabindex="0"><code class="code-shell__code">${inner}</code></pre>`;
-    const toggleHtml = meta.collapsed
-        ? `<div class="code-shell__fold"><div class="code-shell__foldinner">${body}</div></div>` +
-          '<button class="code-shell__expand" type="button" aria-expanded="false">' +
-          '<span class="code-shell__chev" aria-hidden="true">▸</span>' +
-          `<span class="code-shell__expand-label">${lineCount} ${lineCount === 1 ? 'line' : 'lines'} hidden</span>` +
-          '</button>'
-        : body;
+    const bar: Node[] = [shapedText('span', { className: ['code-shell__tag'] }, language.name)];
+    if (meta.title) {
+        bar.push(shapedText('span', { className: ['code-shell__title'] }, meta.title));
+    }
+    bar.push(shape('span', { className: ['code-shell__rule'], ariaHidden: 'true' }, []));
+    bar.push(shapedText('button', { className: ['code-shell__copy'], type: 'button' }, 'Copy'));
 
-    return [
-        `<figure class="code-shell" data-lang="${escapeHtml(node.lang ?? 'text')}" style="--lang-color:${language.color}"${focusAttr}${collapseAttr}>`,
-        `<header class="code-shell__bar">`,
-        `<span class="code-shell__tag">${escapeHtml(language.name)}</span>`,
-        titleHtml,
-        `<span class="code-shell__rule" aria-hidden="true"></span>`,
-        `<button class="code-shell__copy" type="button">Copy</button>`,
-        `</header>`,
-        toggleHtml,
-        `<footer class="code-shell__corners" aria-hidden="true"></footer>`,
-        `</figure>`,
-    ].join('');
+    const body = shape('pre', { className: ['code-shell__body'], tabIndex: 0 }, [
+        shape('code', { className: ['code-shell__code'] }, [rawLeaf(inner)]),
+    ]);
+
+    const properties: Record<string, unknown> = {
+        className: ['code-shell'],
+        dataLang: node.lang ?? 'text',
+        style: `--lang-color:${language.color}`,
+    };
+    if (meta.focus.size > 0) properties.dataHasFocus = 'true';
+
+    const children: Node[] = [shape('header', { className: ['code-shell__bar'] }, bar)];
+    if (meta.collapsed) {
+        properties.dataCollapsible = 'true';
+        properties.dataOpen = 'false';
+        const lineCount = (inner.match(/<span class="line"/g) ?? []).length;
+        children.push(
+            shape('div', { className: ['code-shell__fold'] }, [
+                shape('div', { className: ['code-shell__foldinner'] }, [body]),
+            ]),
+            shape(
+                'button',
+                { className: ['code-shell__expand'], type: 'button', ariaExpanded: 'false' },
+                [
+                    shape('span', { className: ['code-shell__chev'], ariaHidden: 'true' }, [
+                        rawLeaf(icons.fold),
+                    ]),
+                    shapedText(
+                        'span',
+                        { className: ['code-shell__expand-label'] },
+                        `${lineCount} ${lineCount === 1 ? 'line' : 'lines'} hidden`,
+                    ),
+                ],
+            ),
+        );
+    } else {
+        children.push(body);
+    }
+    children.push(shape('footer', { className: ['code-shell__corners'], ariaHidden: 'true' }, []));
+
+    return shape('figure', properties, children);
 }
 
-export const remarkCodeShell: Plugin<[], Root> = () => {
+export interface CodeShellOptions {
+    icons?: Partial<CodeShellIcons>;
+}
+
+export const remarkCodeShell: Plugin<[CodeShellOptions?], Root> = (options = {}) => {
+    const icons = { ...CODE_SHELL_GLYPHS, ...options.icons };
     return async (tree, file) => {
         const mdPath = file.path ?? '';
         const root = file.cwd ?? process.cwd();
@@ -344,12 +352,12 @@ export const remarkCodeShell: Plugin<[], Root> = () => {
         });
 
         const rendered = await Promise.all(
-            nodes.map(({ node }) => renderShell(node, baseDir, root)),
+            nodes.map(({ node }) => renderShell(node, baseDir, root, icons)),
         );
 
         for (let i = 0; i < nodes.length; i++) {
             const { parent, index } = nodes[i];
-            parent.children[index] = { type: 'html', value: rendered[i] };
+            (parent.children as unknown[])[index] = rendered[i];
         }
     };
 };

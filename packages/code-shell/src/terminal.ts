@@ -1,7 +1,9 @@
-import type { Code, Html, Parent, Root } from 'mdast';
+import type { Code, Parent, Root } from 'mdast';
+import type { Node } from 'unist';
 import type { Plugin } from 'unified';
 import { visit } from 'unist-util-visit';
-import { escapeHtml, parseString } from './shared';
+import { parseString } from './shared';
+import { shape, shapedText } from './shape';
 
 /** Fence languages this renderer claims. `RESERVED_LANGS` is composed from it, so adding one here is enough to keep code-shell off it. */
 export const TERMINAL_LANGS = new Set([
@@ -27,14 +29,16 @@ function classify(line: string): Line {
     return { text: line };
 }
 
-function renderLine({ prompt, text }: Line): string {
+function renderLine({ prompt, text }: Line): Node {
+    const properties: Record<string, unknown> = { className: ['terminal__line'] };
     if (prompt) {
-        return `<span class="terminal__line" data-cmd="true" data-prompt="${escapeHtml(prompt)}">${escapeHtml(text)}</span>`;
+        properties.dataCmd = 'true';
+        properties.dataPrompt = prompt;
     }
-    return `<span class="terminal__line">${escapeHtml(text)}</span>`;
+    return shapedText('span', properties, text);
 }
 
-function renderTerminal(node: Code): string {
+function renderTerminal(node: Code): Node {
     const title = node.meta ? parseString(node.meta, 'title') : undefined;
     const value = (node.value ?? '')
         .replace(/\r\n?/g, '\n')
@@ -42,29 +46,39 @@ function renderTerminal(node: Code): string {
         .replace(/(?:\n[ \t]*)+$/, '');
     const lines = value.split('\n').map(classify);
     const firstPrompt = lines.find((l) => l.prompt)?.prompt;
-    const body = lines.map(renderLine).join('');
+    const body: Node[] = lines.map(renderLine);
 
-    const titleHtml = title ? `<span class="terminal__title">${escapeHtml(title)}</span>` : '';
-    const copyHtml = firstPrompt
-        ? '<button class="terminal__copy" type="button">Copy</button>'
-        : '';
     // A resting cursor on a fresh prompt line, echoing the session's first prompt
     // glyph. Output-only sessions (no prompt) get no trailing prompt.
-    const cursorHtml = firstPrompt
-        ? `<span class="terminal__line terminal__cursorline" data-prompt="${escapeHtml(firstPrompt)}" aria-hidden="true"><span class="terminal__cursor"></span></span>`
-        : '';
+    if (firstPrompt) {
+        body.push(
+            shape(
+                'span',
+                {
+                    className: ['terminal__line', 'terminal__cursorline'],
+                    dataPrompt: firstPrompt,
+                    ariaHidden: 'true',
+                },
+                [shape('span', { className: ['terminal__cursor'] }, [])],
+            ),
+        );
+    }
 
-    return [
-        '<figure class="terminal">',
-        '<header class="terminal__bar">',
-        '<span class="terminal__tag">SHELL</span>',
-        titleHtml,
-        '<span class="terminal__rule" aria-hidden="true"></span>',
-        copyHtml,
-        '</header>',
-        `<pre class="terminal__body" tabindex="0"><code class="terminal__code">${body}${cursorHtml}</code></pre>`,
-        '</figure>',
-    ].join('');
+    const bar: Node[] = [shapedText('span', { className: ['terminal__tag'] }, 'SHELL')];
+    if (title) bar.push(shapedText('span', { className: ['terminal__title'] }, title));
+    bar.push(shape('span', { className: ['terminal__rule'], ariaHidden: 'true' }, []));
+    if (firstPrompt) {
+        bar.push(
+            shapedText('button', { className: ['terminal__copy'], type: 'button' }, 'Copy'),
+        );
+    }
+
+    return shape('figure', { className: ['terminal'] }, [
+        shape('header', { className: ['terminal__bar'] }, bar),
+        shape('pre', { className: ['terminal__body'], tabIndex: 0 }, [
+            shape('code', { className: ['terminal__code'] }, body),
+        ]),
+    ]);
 }
 
 // Renders a ```terminal fenced block as a shell session: lines beginning
@@ -80,8 +94,7 @@ export const remarkTerminal: Plugin<[], Root> = () => {
         });
 
         for (const { node, parent, index } of nodes) {
-            const child: Html = { type: 'html', value: renderTerminal(node) };
-            parent.children[index] = child;
+            (parent.children as unknown[])[index] = renderTerminal(node);
         }
     };
 };
