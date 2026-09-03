@@ -186,10 +186,49 @@ const recipes = defineCollection({
     }),
 });
 
+// The bio /about renders. One file, so the prose runs through the same
+// markdown pipeline as every entry — wikilinks and typeset included.
+const about = defineCollection({
+  loader: glob({ pattern: "about.md", base: "./src/content" }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    updated: z.date(),
+  }),
+});
+
+// The art on /about. Data only: a piece has no page of its own, so it needs
+// no `type` and never reaches the routes, the feed, or the OG cards.
+const gallery = defineCollection({
+  loader: glob({ pattern: "**/[^_]*.yaml", base: "./src/content/gallery" }),
+  schema: ({ image }) =>
+    z.object({
+      title: z.string(),
+      date: z.date().optional(),
+      medium: z.string().optional(),
+      description: z.string().optional(),
+      /** Source art, beside the entry; the build derives every size from it. */
+      image: image(),
+      draft: z.boolean().optional().default(false),
+    }),
+});
+
 // Export a single `collections` object to register your collection(s)
-export const collections = { blog, guides, lectures, snippets, enchiridion, recipes };
+export const collections = {
+  blog,
+  guides,
+  lectures,
+  snippets,
+  enchiridion,
+  recipes,
+  about,
+  gallery,
+};
 
 export type CollectionKey = keyof typeof collections;
+
+/** The bio is one authored page, not a stream, so it carries no draft flag. */
+export type DraftableCollection = Exclude<CollectionKey, "about">;
 
 /**
  * Collections whose entries each publish a page. The key set is what the
@@ -223,7 +262,7 @@ export function ogImagePath(post: CollectionEntry<EntryCollection>) {
 }
 
 /** Fetches a collection as the public listings, feeds, and counts see it. */
-export async function getPublishedCollection<C extends CollectionKey>(name: C) {
+export async function getPublishedCollection<C extends DraftableCollection>(name: C) {
   const entries = await getCollection(name);
   return import.meta.env.DEV || listsDrafts()
     ? entries
@@ -231,7 +270,7 @@ export async function getPublishedCollection<C extends CollectionKey>(name: C) {
 }
 
 /** Fetches a collection as the routes that emit pages see it. */
-export async function getRenderableCollection<C extends CollectionKey>(name: C) {
+export async function getRenderableCollection<C extends DraftableCollection>(name: C) {
   const entries = await getCollection(name);
   return import.meta.env.DEV || rendersDrafts()
     ? entries

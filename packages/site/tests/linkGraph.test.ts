@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildLinkGraph, type GraphEntry } from "../src/util/linkGraph";
+import { slugAliases } from "../src/util/contentIndex";
 
 function entry(href: string, body: string, date = "2026-01-01"): GraphEntry {
   return {
@@ -26,6 +27,10 @@ describe("buildLinkGraph", () => {
         quote: { before: "The rest is in", link: "roots", after: "and it holds." },
       }),
     ]);
+  });
+
+  it("names a top-level page by its one segment", () => {
+    expect([...slugAliases("/about")]).toEqual(["about"]);
   });
 
   it("resolves the full id, the basename, and the route-qualified forms alike", () => {

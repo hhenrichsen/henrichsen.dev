@@ -306,6 +306,7 @@ export default defineConfig({
         if (gatedRoutes.has(path.replace(/\/+$/, ""))) return false;
         return (
           path === "/" ||
+          path === "/about" ||
           path === "/search" ||
           /^\/(blog|guide|lecture|snippets|enchiridion|recipes)(\/|$)/.test(path)
         );

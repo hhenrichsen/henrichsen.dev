@@ -1,0 +1,334 @@
+---
+import { getEntry, render } from "astro:content";
+import { Image } from "astro:assets";
+import BaseLayout from "../components/core/BaseLayout.astro";
+import { getPublishedCollection } from "../content.config";
+import { formatDotDate } from "../util/formatDate";
+
+const ABOUT_PATH = "/about";
+
+const bio = await getEntry("about", "about");
+if (!bio) throw new Error("src/content/about.md is missing; /about has no prose to render.");
+const { Content } = await render(bio);
+
+// Undated pieces sort last, so a piece can be added without inventing a date.
+const pieces = (await getPublishedCollection("gallery")).sort(
+  (a, b) => (b.data.date?.getTime() ?? 0) - (a.data.date?.getTime() ?? 0)
+);
+
+const ogImageUrl = new URL("/og/about.png", Astro.site ?? Astro.url).toString();
+---
+
+<BaseLayout
+  title={bio.data.title}
+  description={bio.data.description}
+  canonicalPath={ABOUT_PATH}
+  ogImageUrl={ogImageUrl}
+  command="cat about.md"
+  wide
+>
+  <article class="about" data-pagefind-body>
+    <div class="about-plate">
+      <div class="about-plate__inner">
+        {/* Bare data-pagefind-ignore keeps this chrome row out of the
+            searchable body while still processing the filter under it. */}
+        <p class="about-plate__kicker" data-pagefind-ignore>
+          <span data-pagefind-filter="type:about">about</span>
+          <span class="about-plate__sep">⋄</span>
+          <span>last updated {formatDotDate(bio.data.updated)}</span>
+        </p>
+        <h1 class="about-plate__title" data-pagefind-meta="title">{bio.data.title}</h1>
+        <p class="about-plate__lede">{bio.data.description}</p>
+      </div>
+    </div>
+
+    <div class="about-body">
+      <div class="about-body__inner">
+        {/* The site's canonical h-card: the name, the photo, the identity
+            links, and the bio as the note. */}
+        <div class="h-card about-card">
+          <div class="about-card__id" data-pagefind-ignore>
+            <img class="u-photo about-card__photo" src="/img/avatar.jpg" alt="" />
+            <div class="about-card__id-text">
+              <span class="p-name about-card__name">Hunter Henrichsen</span>
+              <span class="about-card__links">
+                <a rel="me" href="https://github.com/hhenrichsen">GitHub</a>
+                <a rel="me" href="https://www.linkedin.com/in/hhenrichsen/">LinkedIn</a>
+              </span>
+              <a class="u-url u-uid" href="https://henrichsen.dev/" hidden>henrichsen.dev</a>
+            </div>
+          </div>
+          <div class="e-content p-note">
+            <Content />
+          </div>
+        </div>
+
+        {pieces.length > 0 && (
+          <section class="gallery-section" data-pagefind-ignore>
+            <h2 class="gallery-section__head" id="art">Art</h2>
+            {/* Every piece is a plain link to its full-size file; the lightbox
+                is an enhancement layered onto these anchors. */}
+            <ul class="gallery">
+              {pieces.map((piece) => (
+                <li class="gallery__item">
+                  <figure class="gallery__figure">
+                    <a
+                      class="gallery__link"
+                      href={piece.data.image.src}
+                      data-gallery-item
+                      data-piece-title={piece.data.title}
+                      data-piece-meta={[
+                        piece.data.medium,
+                        piece.data.date && formatDotDate(piece.data.date),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      data-piece-description={piece.data.description}
+                    >
+                      <Image
+                        class="gallery__img"
+                        src={piece.data.image}
+                        widths={[400, 800, 1200]}
+                        sizes="(max-width: 720px) 92vw, (max-width: 1100px) 44vw, 30vw"
+                        alt={piece.data.description ?? piece.data.title}
+                        loading="lazy"
+                      />
+                    </a>
+                    <figcaption class="gallery__caption">
+                      <span class="gallery__title">{piece.data.title}</span>
+                      {(piece.data.medium || piece.data.date) && (
+                        <span class="gallery__meta">
+                          {[
+                            piece.data.medium,
+                            piece.data.date && formatDotDate(piece.data.date),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      )}
+                      {piece.data.description && (
+                        <span class="gallery__desc">{piece.data.description}</span>
+                      )}
+                    </figcaption>
+                  </figure>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </div>
+  </article>
+</BaseLayout>
+
+<style>
+  .about {
+    width: 100%;
+    --about-measure: 76ch;
+  }
+
+  /* Full-bleed band, same crust/scanline/hairline recipe as the header,
+     footer, and post plate; the column inside centers. */
+  .about-plate {
+    width: 100%;
+    box-sizing: border-box;
+    background-color: var(--crust);
+    background-image: repeating-linear-gradient(
+      180deg,
+      var(--crt-line, rgb(0 0 0 / 0.28)) 0 1px,
+      transparent 1px 3px
+    );
+    border-bottom: 1px solid var(--surface);
+  }
+
+  .about-plate__inner,
+  .about-body__inner {
+    width: 100%;
+    max-width: var(--container-max);
+    margin: 0 auto;
+    box-sizing: border-box;
+  }
+
+  .about-plate__inner {
+    padding: 34px 40px 28px;
+  }
+
+  .about-plate__kicker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    font: 500 10.5px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--subtext);
+  }
+
+  .about-plate__kicker span:first-child {
+    color: var(--peach);
+    font-weight: 600;
+  }
+
+  .about-plate__sep {
+    color: var(--surface);
+  }
+
+  .about-plate__title {
+    margin-top: 16px;
+    font-size: 2.75rem;
+  }
+
+  .about-plate__lede {
+    margin: 14px 0 0;
+    max-width: 54ch;
+    font: 400 italic 1.1rem/1.6 "Addington CF", Georgia, serif;
+    color: var(--subtext);
+  }
+
+  .about-body {
+    width: 100%;
+    box-sizing: border-box;
+    background-color: var(--base);
+  }
+
+  .about-body__inner {
+    padding: 32px 40px 46px;
+  }
+
+  .about-card {
+    max-width: var(--about-measure);
+  }
+
+  .about-card__id {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--surface);
+  }
+
+  .about-card__photo {
+    flex: none;
+    width: 72px;
+    height: 72px;
+    object-fit: cover;
+    border: 1px solid var(--surface);
+  }
+
+  .about-card__id-text {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .about-card__name {
+    font: 600 1.15rem/1.2 "Addington CF", Georgia, serif;
+    color: var(--text);
+  }
+
+  .about-card__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font: 500 10.5px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--subtext);
+  }
+
+  .e-content {
+    margin-top: 22px;
+    width: 100%;
+  }
+
+  /* The global reset zeroes p margins; Post.astro restores prose rhythm for
+     post pages, and this page is not one. Same values. */
+  .e-content :global(p) {
+    margin: 0.5rem 0 1rem;
+  }
+
+  .gallery-section {
+    margin-top: 48px;
+  }
+
+  .gallery-section__head {
+    margin: 0 0 20px;
+  }
+
+  .gallery {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 28px;
+  }
+
+  .gallery__figure {
+    margin: 0;
+  }
+
+  /* Frame the art the way the post hero is framed: hairline border, mantle
+     ground, the image filling a fixed box so the grid does not reflow as
+     each piece decodes. */
+  .gallery__link {
+    display: block;
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--surface);
+    background: var(--mantle);
+    overflow: hidden;
+  }
+
+  .gallery__link:hover,
+  .gallery__link:focus-visible {
+    border-color: var(--peach);
+  }
+
+  .gallery__img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .gallery__caption {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .gallery__title {
+    font: 400 1rem/1.35 "Addington CF", Georgia, serif;
+    color: var(--text);
+  }
+
+  .gallery__meta {
+    font: 400 10.5px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--subtext);
+  }
+
+  .gallery__desc {
+    font: 400 12.5px/1.6 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  @media (max-width: 720px) {
+    .about-plate__inner {
+      padding: 20px 18px 18px;
+    }
+    .about-plate__title {
+      font-size: 1.75rem;
+    }
+    .about-body__inner {
+      padding: 20px 18px 30px;
+    }
+    .gallery {
+      grid-template-columns: 1fr;
+      gap: 22px;
+    }
+  }
+</style>

@@ -149,6 +149,10 @@ export const SEARCH_CHUNK_PATTERN = /\/_astro\/overlay[.-]\S*\.js|\/pagefind\//i
 // .footnote-marker.
 export const FOOTNOTE_CHUNK_PATTERN = /\/_astro\/(cards|anchored)[.-]\S*\.js/i;
 
+// The lazy gallery lightbox chunk (src/gallery/lightbox.ts). Requested only
+// on a page carrying a gallery, and only once a reader opens a piece.
+export const LIGHTBOX_CHUNK_PATTERN = /\/_astro\/lightbox[.-]\S*\.js/i;
+
 // The lazy garden hover-card chunk (src/garden/hover-cards.ts). Requested
 // only once a reader shows intent on a link into the garden — never on load.
 export const GARDEN_CHUNK_PATTERN = /\/_astro\/hover-cards[.-]\S*\.js/i;

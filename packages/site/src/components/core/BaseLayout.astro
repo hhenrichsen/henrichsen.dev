@@ -99,6 +99,8 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
+    <!-- /about carries the site's canonical h-card. -->
+    <link rel="author" href="/about" />
     {noindex && <meta name="robots" content="noindex, follow" />}
 
     <!-- favicon -->
@@ -987,6 +989,47 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
 
   document.addEventListener("astro:page-load", initRecipes);
   initRecipes();
+
+  // The gallery lightbox, on the first piece a reader opens — never on load.
+  // Without the chunk, and without JS, each piece is a plain link to its
+  // full-size file, which is what the anchor already is.
+  let lightboxModule: Promise<typeof import("../../gallery/lightbox")> | null = null;
+  let lightboxBound = false;
+
+  async function openGalleryItem(item: HTMLAnchorElement): Promise<void> {
+    try {
+      lightboxModule ??= import("../../gallery/lightbox");
+      (await lightboxModule).openGalleryItem(item);
+    } catch (error) {
+      console.error("[gallery] Failed to load the lightbox chunk:", error);
+      lightboxModule = null;
+    }
+  }
+
+  function initGalleryActivator(): void {
+    if (lightboxBound) return;
+    lightboxBound = true;
+    // Capture phase, ahead of ClientRouter's bubble-phase click listener,
+    // which checks `ev.defaultPrevented` before it takes over an href.
+    document.addEventListener(
+      "click",
+      (e) => {
+        if (!(e.target instanceof Element)) return;
+        const item = e.target.closest<HTMLAnchorElement>("[data-gallery-item]");
+        if (!item) return;
+        e.preventDefault();
+        void openGalleryItem(item);
+      },
+      { capture: true },
+    );
+  }
+
+  document.addEventListener("astro:page-load", initGalleryActivator);
+  initGalleryActivator();
+
+  document.addEventListener("astro:before-swap", () => {
+    if (lightboxModule) void lightboxModule.then((mod) => mod.disposeGalleryLightbox());
+  });
 
   document.addEventListener("astro:before-swap", () => {
     if (tourModule) void tourModule.then((mod) => mod.disposeTours());

@@ -31,6 +31,15 @@ const ROUTE_PREFIXES: Record<string, string> = {
   recipes: "/recipes",
 };
 
+/**
+ * Standalone prose pages: one file each, published at their own route rather
+ * than under a collection prefix. A wikilink names them by that route's last
+ * segment, so `[[about]]` resolves the same way `[[garden-demo]]` does.
+ */
+const PAGE_ROUTES: Record<string, string> = {
+  "about.md": "/about",
+};
+
 interface IndexedEntry {
   href: string;
   title: string;
@@ -101,6 +110,28 @@ function readEntry(directory: string, file: string): IndexedEntry | undefined {
   };
 }
 
+function readPage(name: string, href: string): IndexedEntry | undefined {
+  const file = path.join(CONTENT_ROOT, name);
+  let source: string;
+  try {
+    source = readFileSync(file, "utf8");
+  } catch {
+    return undefined;
+  }
+  const { data, body } = splitFrontmatter(source);
+  const title = asString(data.title);
+  if (!title) return undefined;
+  return {
+    href,
+    title,
+    collection: "PAGE",
+    date: asDate(data.updated),
+    body,
+    draft: false,
+    file,
+  };
+}
+
 function allEntries(): IndexedEntry[] {
   return [
     ...Object.keys(ROUTE_PREFIXES).flatMap((directory) =>
@@ -109,6 +140,10 @@ function allEntries(): IndexedEntry[] {
         return entry ? [entry] : [];
       }),
     ),
+    ...Object.entries(PAGE_ROUTES).flatMap(([name, href]) => {
+      const page = readPage(name, href);
+      return page ? [page] : [];
+    }),
   ];
 }
 
@@ -140,13 +175,14 @@ export function contentFrontmatter(): Record<string, unknown>[] {
 /**
  * Every name a slug may be written as for the entry published at `href`.
  * The full id is authoritative; the bare basename and its route-qualified
- * forms are conveniences. Shared with the link-graph pass so both sides
- * answer a slug the same way.
+ * forms are conveniences. A top-level page has only its own segment. Shared
+ * with the link-graph pass so both sides answer a slug the same way.
  */
 export function slugAliases(href: string): Set<string> {
-  const [, segment, ...rest] = href.split("/");
+  const [segment, ...rest] = href.split("/").filter(Boolean);
+  if (rest.length === 0) return new Set([segment.toLowerCase()]);
   const id = rest.join("/");
-  const basename = rest[rest.length - 1] ?? "";
+  const basename = rest[rest.length - 1];
   return new Set(
     [id, basename, `${segment}/${basename}`, `${segment}/${id}`].map((alias) =>
       alias.toLowerCase(),

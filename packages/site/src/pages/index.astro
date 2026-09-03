@@ -72,15 +72,17 @@ const archivedCourses = lectureCourses.filter((course) => !course.active);
 ---
 
 <BaseLayout command="ls /">
-  <div class="hero h-card">
+  {/* The name and the route to the canonical card at /about — the note, the
+      photo, and the identity URL live there, not here. */}
+  <div class="hero">
     <h1 class="hero__title">
-      <strong class="p-name">Hunter</strong> makes guides, animations, and practical learning material.
+      <a class="h-card hero__me" href="/about" rel="author"><strong class="p-name">Hunter</strong></a
+      > makes guides, animations, and practical learning material.
     </h1>
-    <p class="hero__sub p-note">
+    <p class="hero__sub">
       Software engineer, educator, and writer. Currently managing engineers at
       <a href="https://lucid.co">Lucid Software</a>.
     </p>
-    <a href="https://henrichsen.dev/" class="u-url" hidden>henrichsen.dev</a>
   </div>
 
   <div class="doors">
@@ -278,6 +280,16 @@ const archivedCourses = lectureCourses.filter((course) => !course.active);
   .hero__title {
     font: 400 36px/1.22 "Addington CF", Georgia, serif;
     color: var(--text);
+  }
+
+  .hero__me {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .hero__me:hover,
+  .hero__me:focus-visible {
+    color: var(--yellow-text);
   }
 
   .hero__sub {

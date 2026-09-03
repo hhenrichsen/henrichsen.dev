@@ -106,6 +106,7 @@ test.describe("footer — full-bleed band", () => {
     await page.goto("/");
     const footer = page.locator(".shell-footer");
     await expect(footer.locator(".shell-footer__link")).toHaveText([
+      "ABOUT",
       "RSS",
       "GITHUB",
       "LINKEDIN",
@@ -215,9 +216,16 @@ test.describe("microformats", () => {
     );
   });
 
-  test("home page exposes an h-card", async ({ page }) => {
+  test("home page's h-card is the name and the route to the canonical card", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator(".h-card")).toHaveCount(1);
-    await expect(page.locator(".h-card .p-name")).toHaveCount(1);
+    const card = page.locator(".h-card");
+    await expect(card).toHaveCount(1);
+    await expect(card.locator(".p-name")).toHaveCount(1);
+    // Reduced to a link: /about owns the note, the photo and the identity
+    // URL, so the homepage claims neither u-url nor p-note.
+    await expect(card).toHaveAttribute("href", "/about");
+    await expect(card).toHaveAttribute("rel", "author");
+    await expect(page.locator(".u-url, .p-note")).toHaveCount(0);
+    await expect(page.locator('head link[rel="author"]')).toHaveAttribute("href", "/about");
   });
 });

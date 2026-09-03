@@ -3593,3 +3593,122 @@ a.garden-link:focus-visible {
     transform: translateY(-4px);
   }
 }
+
+/* ---- gallery lightbox ----
+   The overlay src/gallery/lightbox.ts builds on the first click, so its
+   styles live here rather than in a page's scoped block. Without the chunk
+   the grid's links open the full-size file directly, and none of this is
+   reached. Same plate language as the hover cards: crust ground, hairline
+   frame, monospace chrome. */
+[data-lightbox-open] body {
+  overflow: hidden;
+}
+
+.lightbox[hidden] {
+  display: none;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--crust) 92%, transparent);
+}
+
+.lightbox__bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  max-width: 1100px;
+}
+
+.lightbox__counter {
+  font: 400 10.5px/1 "Ellograph CF", monospace;
+  letter-spacing: 0.1em;
+  color: var(--subtext);
+}
+
+.lightbox__nav,
+.lightbox__close {
+  border: 1px solid var(--surface);
+  background: var(--mantle);
+  color: var(--subtext);
+  font: 500 10.5px/1 "Ellograph CF", monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+
+.lightbox__close {
+  margin-left: auto;
+}
+
+.lightbox__nav:hover,
+.lightbox__close:hover,
+.lightbox__nav:focus-visible,
+.lightbox__close:focus-visible {
+  color: var(--text);
+  border-color: var(--peach);
+}
+
+.lightbox__frame {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  min-height: 0;
+  max-width: 1100px;
+}
+
+.lightbox__img {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border: 1px solid var(--surface);
+  background: var(--mantle);
+}
+
+.lightbox__caption {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lightbox__title {
+  font: 400 1rem/1.35 "Addington CF", Georgia, serif;
+  color: var(--text);
+}
+
+.lightbox__meta {
+  font: 400 10.5px/1 "Ellograph CF", monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--subtext);
+}
+
+.lightbox__desc {
+  font: 400 12.5px/1.6 "Ellograph CF", monospace;
+  color: var(--subtext);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lightbox {
+    animation: lightbox-in 140ms var(--ease-out-cubic);
+  }
+}
+
+@keyframes lightbox-in {
+  from {
+    opacity: 0;
+  }
+}
