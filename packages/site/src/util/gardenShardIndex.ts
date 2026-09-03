@@ -15,7 +15,7 @@ function normalize(page: string): string {
 }
 
 export function getGardenShards(): Promise<Map<string, GardenShardFile>> {
-  shards ??= Promise.all([getGardenPages(), getGraphEntries()]).then(([pages, entries]) => {
+  shards ??= Promise.all([getGardenPages(), getGraphEntries("all")]).then(([pages, entries]) => {
     const built = buildGardenShards(pages, entries, getLinkMetadata());
     return new Map(built.map((shard) => [normalize(shard.page), shard]));
   });

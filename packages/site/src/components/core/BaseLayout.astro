@@ -22,6 +22,9 @@ interface Props {
   /** Drop the shell's container cap so full-bleed page bands (post plate/body)
       reach the viewport edges; the page's own inner columns keep centering. */
   wide?: boolean;
+  /** A secondary view of a page that is canonical elsewhere: keep it out of
+      the index, and let its canonical link carry the ranking. */
+  noindex?: boolean;
 }
 
 const {
@@ -32,6 +35,7 @@ const {
   canonicalPath,
   ogImageUrl,
   wide = false,
+  noindex = false,
 }: Props = Astro.props;
 
 // Astro.site is the config's `site` URL, stable regardless of the request —
@@ -95,6 +99,7 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
 
     <!-- favicon -->
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />

@@ -26,7 +26,16 @@ export interface TranscludedSection {
   markdown: string;
 }
 
-export type SectionResolver = (slug: string, heading?: string) => TranscludedSection | undefined;
+/**
+ * `from` is the path of the file the embed is written in, so a site whose
+ * corpus is not uniformly visible can answer the same slug differently for
+ * different readers.
+ */
+export type SectionResolver = (
+  slug: string,
+  heading?: string,
+  from?: string,
+) => TranscludedSection | undefined;
 
 export interface TranscludeOptions {
   /**
@@ -269,7 +278,7 @@ export const remarkTransclude: Plugin<[TranscludeOptions?], Root> = function (op
       const ref = soleEmbed(node as RootContent);
       if (!ref || opts.ignore(ref)) return;
 
-      const section = opts.resolveSection(ref.slug, ref.heading);
+      const section = opts.resolveSection(ref.slug, ref.heading, file.path);
       if (!section) {
         opts.onWarning(`[remark-transclude] ${where}: unresolved embed ${ref.raw}`);
         parent.children[index] = plate(

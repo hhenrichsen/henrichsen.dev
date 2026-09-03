@@ -5,10 +5,13 @@ import { parse as parseYaml } from "yaml";
 import { headingSlug } from "@henrichsen.dev/plugins/wikilink";
 import { scanSections } from "@henrichsen.dev/plugins/markdown-scan";
 import type {
+  SectionResolver,
   TranscludedSection,
   WikilinkResolution,
+  WikilinkResolver,
 } from "@henrichsen.dev/plugins/remark-garden";
 import { displayTitle } from "./DisplayTitle";
+import { visibilityOf, type Visibility } from "./draftMode";
 
 // The wikilink and transclusion resolvers the markdown pipeline runs on.
 // They resolve while a page is being compiled, well before `astro:content`
@@ -34,6 +37,9 @@ interface IndexedEntry {
   date?: Date;
   /** Body with the frontmatter block removed. */
   body: string;
+  draft: boolean;
+  /** Absolute path of the file it was read from. */
+  file: string;
 }
 
 function markdownFiles(directory: string): string[] {
@@ -88,7 +94,20 @@ function readEntry(directory: string, file: string): IndexedEntry | undefined {
     collection: type.toUpperCase(),
     date: asDate(data.updated) ?? asDate(data.date),
     body,
+    draft: data.draft === true,
+    file,
   };
+}
+
+function allEntries(): IndexedEntry[] {
+  return [
+    ...Object.keys(ROUTE_PREFIXES).flatMap((directory) =>
+      markdownFiles(path.join(CONTENT_ROOT, directory)).flatMap((file) => {
+        const entry = readEntry(directory, file);
+        return entry ? [entry] : [];
+      }),
+    ),
+  ];
 }
 
 /**
@@ -138,52 +157,95 @@ export function slugKey(slug: string): string {
   return slug.replace(/^\/+|\/+$/g, "").toLowerCase();
 }
 
-function buildIndex(): Map<string, IndexedEntry> {
+function buildIndex(entries: IndexedEntry[]): Map<string, IndexedEntry> {
   const claims = new Map<string, IndexedEntry[]>();
-  for (const directory of Object.keys(ROUTE_PREFIXES)) {
-    for (const file of markdownFiles(path.join(CONTENT_ROOT, directory))) {
-      const entry = readEntry(directory, file);
-      if (!entry) continue;
-      for (const alias of slugAliases(entry.href)) {
-        claims.set(alias, [...(claims.get(alias) ?? []), entry]);
-      }
+  for (const entry of entries) {
+    for (const alias of slugAliases(entry.href)) {
+      claims.set(alias, [...(claims.get(alias) ?? []), entry]);
     }
   }
   // A shorthand two entries both answer to resolves to nothing rather than
   // to a guess; the author sees the broken-link treatment and the warning,
   // and writes the full id.
   const index = new Map<string, IndexedEntry>();
-  for (const [key, entries] of claims) {
-    if (entries.length === 1) index.set(key, entries[0]);
+  for (const [key, candidates] of claims) {
+    if (candidates.length === 1) index.set(key, candidates[0]);
   }
   return index;
 }
 
-// Content files change while a dev server runs, so the index is only
+// Content files change while a dev server runs, so the corpus is only
 // cached outright for a production build; otherwise it ages out fast
 // enough that an edit shows up on the next compile.
 const CACHE_MS = process.env.NODE_ENV === "production" ? Infinity : 500;
-let cached: Map<string, IndexedEntry> | undefined;
+let cached: IndexedEntry[] | undefined;
+let cachedIndexes: Map<Visibility, Map<string, IndexedEntry>> | undefined;
 let cachedAt = 0;
 
-function index(): Map<string, IndexedEntry> {
+function corpus(): IndexedEntry[] {
   const now = Date.now();
   if (!cached || now - cachedAt > CACHE_MS) {
-    cached = buildIndex();
+    cached = allEntries();
+    cachedIndexes = undefined;
     cachedAt = now;
   }
   return cached;
 }
 
-function lookup(slug: string): IndexedEntry | undefined {
-  return index().get(slugKey(slug));
+function index(visibility: Visibility): Map<string, IndexedEntry> {
+  const entries = corpus();
+  if (!cachedIndexes) {
+    cachedIndexes = new Map([
+      ["all", buildIndex(entries)],
+      ["public", buildIndex(entries.filter((entry) => !entry.draft))],
+    ]);
+  }
+  return cachedIndexes.get(visibility) ?? new Map();
 }
 
-/** Route and title for a wikilink's slug. */
-export function resolveWikilink(slug: string): WikilinkResolution | undefined {
-  const entry = lookup(slug);
+function lookup(slug: string, visibility: Visibility): IndexedEntry | undefined {
+  return index(visibility).get(slugKey(slug));
+}
+
+function normalizeFile(file: string): string {
+  return path.resolve(file).toLowerCase();
+}
+
+/** True when `file` is the source of a draft entry. */
+export function isDraftFile(file: string | undefined): boolean {
+  if (!file) return false;
+  const wanted = normalizeFile(file);
+  return corpus().some((entry) => entry.draft && normalizeFile(entry.file) === wanted);
+}
+
+/** What a page compiled from `file` resolves links and embeds against. */
+export function visibilityOfFile(file: string | undefined): Visibility {
+  return visibilityOf(isDraftFile(file));
+}
+
+/** Route of every draft entry. */
+export function draftRoutes(): string[] {
+  return corpus()
+    .filter((entry) => entry.draft)
+    .map((entry) => entry.href);
+}
+
+/** Route and title for a wikilink's slug, as `visibility` sees the corpus. */
+export function resolveWikilink(
+  slug: string,
+  visibility: Visibility,
+): WikilinkResolution | undefined {
+  const entry = lookup(slug, visibility);
   return entry ? { href: entry.href, title: entry.title } : undefined;
 }
+
+/** The markdown pipeline's resolver: the file the link sits in picks the view. */
+export const wikilinkResolver: WikilinkResolver = (slug, from) =>
+  resolveWikilink(slug, visibilityOfFile(from));
+
+/** The markdown pipeline's resolver: the file the embed sits in picks the view. */
+export const sectionResolver: SectionResolver = (slug, heading, from) =>
+  resolveSection(slug, heading, visibilityOfFile(from));
 
 /**
  * The prose under `heading`. With no heading named, the entry's lead
@@ -200,9 +262,13 @@ function sectionOf(body: string, heading?: string): { text: string; title?: stri
   return section ? { text: section.body, title: section.text } : undefined;
 }
 
-/** The section a `![[slug#heading]]` embed pulls in. */
-export function resolveSection(slug: string, heading?: string): TranscludedSection | undefined {
-  const entry = lookup(slug);
+/** The section a `![[slug#heading]]` embed pulls in, as `visibility` sees it. */
+export function resolveSection(
+  slug: string,
+  heading: string | undefined,
+  visibility: Visibility,
+): TranscludedSection | undefined {
+  const entry = lookup(slug, visibility);
   if (!entry) return undefined;
   const section = sectionOf(entry.body, heading);
   if (!section) return undefined;

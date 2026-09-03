@@ -15,6 +15,7 @@ import { collectionColorVar } from "../../util/collectionColors";
 import { canonicalPath, collectionIndexPath, ogImagePath } from "../../content.config";
 import { displayTitle } from "../../util/DisplayTitle";
 import { hasSlideMarkers } from "../../util/slides";
+import { gatesDrafts, visibilityOf } from "../../util/draftMode";
 const { post } = Astro.props;
 
 const BACKLINKS_ID = "linked-from";
@@ -28,7 +29,8 @@ const { Content, headings, remarkPluginFrontmatter } = await render(post);
 const hasMath = Boolean((remarkPluginFrontmatter as Record<string, unknown>).hasMath);
 const title = displayTitle(frontmatter, post.id);
 const hasSeamRail = headings.some((h) => h.depth >= 2 && h.depth <= 4);
-const backlinks = await getBacklinks(canonicalPath(post));
+const gated = gatesDrafts() && frontmatter.draft === true;
+const backlinks = await getBacklinks(canonicalPath(post), visibilityOf(frontmatter.draft === true));
 const mentions = getMentions(canonicalPath(post));
 // The generated sections close the page after the article's own apparatus —
 // the footnotes remark-margin-footnotes appends included — so the reader
@@ -56,9 +58,17 @@ const slidesPath = hasSlideMarkers(post.body ?? "") ? `${canonicalPath(post)}/sl
   ogImageUrl={ogImageUrl}
   command={`cat ${collectionIndexPath(post.collection).slice(1)}/${post.id}.md`}
   wide
+  noindex={gated}
 >
   {hasMath && <MathStyles />}
-  <article id="top" class="h-entry" data-pagefind-body>
+  {/* A gated draft is served only to a reader who holds its key: it carries
+      no searchable body and pagefind skips it outright. */}
+  <article
+    id="top"
+    class="h-entry"
+    data-pagefind-body={gated ? undefined : ""}
+    data-pagefind-ignore={gated ? "all" : undefined}
+  >
     {/* Full-width header plate: everything above the body — type, dates,
         reading time, heat, title, optional subtitle, optional hero — lives
         here. Unset fields simply aren't rendered. */}

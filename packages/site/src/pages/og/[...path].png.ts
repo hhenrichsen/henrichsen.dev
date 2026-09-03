@@ -1,13 +1,13 @@
 import type { APIRoute } from "astro";
-import { getAllContent, canonicalPath } from "../../content.config";
+import { getRenderableContent, canonicalPath } from "../../content.config";
 import { renderOgCard } from "../../og/card";
 import { formatDotDate } from "../../util/formatDate";
 import { displayTitle } from "../../util/DisplayTitle";
 
-type OgPost = Awaited<ReturnType<typeof getAllContent>>[number];
+type OgPost = Awaited<ReturnType<typeof getRenderableContent>>[number];
 
 export async function getStaticPaths() {
-  const posts = await getAllContent();
+  const posts = await getRenderableContent();
   return posts.map((post) => ({
     params: { path: canonicalPath(post).slice(1) },
     props: { post },

@@ -36,6 +36,8 @@ export interface GraphEntry {
   type: string;
   date: Date;
   body: string;
+  /** Absent from every surface a public reader can reach. */
+  draft?: boolean;
 }
 
 /**

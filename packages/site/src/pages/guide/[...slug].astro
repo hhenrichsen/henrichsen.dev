@@ -1,9 +1,9 @@
 ---
-import { getPublishedCollection } from "../../content.config";
+import { getRenderableCollection } from "../../content.config";
 import Post from "../../components/post/Post.astro";
 
 export async function getStaticPaths() {
-  const posts = await getPublishedCollection("guides");
+  const posts = await getRenderableCollection("guides");
   return posts.map((post) => ({
     params: { slug: post.id },
     props: { post },

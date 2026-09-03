@@ -15,7 +15,12 @@ export interface WikilinkResolution {
   title: string;
 }
 
-export type WikilinkResolver = (slug: string) => WikilinkResolution | undefined;
+/**
+ * `from` is the path of the file the link is written in, so a site whose
+ * corpus is not uniformly visible can answer the same slug differently for
+ * different readers.
+ */
+export type WikilinkResolver = (slug: string, from?: string) => WikilinkResolution | undefined;
 
 export interface WikilinkOptions {
   /**
@@ -107,7 +112,7 @@ export const remarkWikilink: Plugin<[WikilinkOptions?], Root> = (options = {}) =
         if (ref.start > cursor) {
           replacement.push({ type: "text", value: node.value.slice(cursor, ref.start) });
         }
-        const target = opts.resolve(ref.slug);
+        const target = opts.resolve(ref.slug, file.path);
         if (target) {
           replacement.push(resolvedLink(ref, target, opts));
         } else {

@@ -12,6 +12,7 @@ import type { ExternalMetadata } from "./external/linkMetadata";
 import { typesetText } from "@henrichsen.dev/plugins/rehype";
 import { formatDotDate } from "./formatDate";
 import { getReadingMinutes } from "./ReadingTime";
+import type { Visibility } from "./draftMode";
 import { resolveRoutes, type GraphEntry } from "./linkGraph";
 import { slugKey } from "./contentIndex";
 import {
@@ -43,6 +44,8 @@ export interface GardenPage {
   path: string;
   /** Every entry body the page renders as prose, in render order. */
   bodies: string[];
+  /** Entries its cards may describe. Everything the build holds by default. */
+  visibility?: Visibility;
 }
 
 /** One shard, ready to write. */
@@ -227,21 +230,46 @@ function shardUrl(page: string, body: string): string {
   return `/garden/${name}-${hash}.json`;
 }
 
+/** The corpus as one visibility sees it, in the shapes a shard is cut from. */
+interface CorpusView {
+  routes: Map<string, string>;
+  facts: Map<string, EntryFacts>;
+  external: Record<string, GardenExternal>;
+}
+
+function viewOf(entries: GraphEntry[], metadata: Record<string, ExternalMetadata>): CorpusView {
+  return {
+    routes: resolveRoutes(entries),
+    facts: new Map(entries.map((entry) => [entry.href, factsOf(entry)])),
+    external: externalTable(entries, metadata),
+  };
+}
+
 /**
  * One shard per page that has a card to show, each holding only the entries,
- * sections, and external descriptions its own links can reach.
+ * sections, and external descriptions its own links can reach — and only
+ * those its own visibility can see.
  */
 export function buildGardenShards(
   pages: GardenPage[],
   entries: GraphEntry[],
   metadata: Record<string, ExternalMetadata> = {},
 ): GardenShardFile[] {
-  const routes = resolveRoutes(entries);
-  const facts = new Map(entries.map((entry) => [entry.href, factsOf(entry)]));
-  const external = externalTable(entries, metadata);
+  const views = new Map<Visibility, CorpusView>();
+  const view = (visibility: Visibility): CorpusView => {
+    const held = views.get(visibility);
+    if (held) return held;
+    const built = viewOf(
+      visibility === "all" ? entries : entries.filter((entry) => !entry.draft),
+      metadata,
+    );
+    views.set(visibility, built);
+    return built;
+  };
 
   const files: GardenShardFile[] = [];
   for (const page of pages) {
+    const { routes, facts, external } = view(page.visibility ?? "all");
     const shard = shardFor(page, routes, facts, external);
     if (!shard) continue;
     const body = stableStringify(shard);

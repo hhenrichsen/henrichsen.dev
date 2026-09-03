@@ -4,6 +4,7 @@ import fixtureMentions from "../../data/external/webmentions.fixture.json";
 import fixtureMetadata from "../../data/external/link-metadata.fixture.json";
 import type { ExternalMetadata, LinkMetadataFile } from "./linkMetadata";
 import type { MentionFile, MentionTargets } from "./webmentions";
+import { rendersDrafts } from "../draftMode";
 
 // The build's side of the fetch stage: it reads the committed JSON under
 // src/data/external/ and never reaches the network. Refresh both files with
@@ -14,7 +15,7 @@ import type { MentionFile, MentionTargets } from "./webmentions";
 // never on a production build.
 
 function withFixtures(): boolean {
-  return import.meta.env.DEV || process.env.INCLUDE_DRAFTS === "1";
+  return import.meta.env.DEV || rendersDrafts();
 }
 
 let mentions: MentionTargets | undefined;

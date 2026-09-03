@@ -10,6 +10,7 @@ import {
   HEAT_VALUES,
   FACET_VALUES,
 } from "./util/contentVocabulary";
+import { listsDrafts, rendersDrafts } from "./util/draftMode";
 // Define a `loader` and `schema` for each collection
 const blog = defineCollection({
   loader: glob({ pattern: "**/[^_]*.mdx", base: "./src/content/blog" }),
@@ -90,45 +91,68 @@ export const collections = { blog, guides, lectures, snippets };
 
 export type CollectionKey = keyof typeof collections;
 
-const canonicalPrefixes: Record<keyof typeof collections, string> = {
+/**
+ * Collections whose entries each publish a page. The key set is what the
+ * cross-collection helpers walk, so a data collection (gallery) never
+ * reaches the routes, the feed, the sitemap, or the draft manifest.
+ */
+const canonicalPrefixes = {
   blog: "/blog",
   guides: "/guide",
   lectures: "/lecture",
   snippets: "/snippets",
-};
+} as const;
+
+export type EntryCollection = keyof typeof canonicalPrefixes;
 
 /** Builds the canonical path for a content entry from its collection and id. */
-export function canonicalPath(
-  post: CollectionEntry<keyof typeof collections>
-) {
+export function canonicalPath(post: CollectionEntry<EntryCollection>) {
   return `${canonicalPrefixes[post.collection]}/${post.id}`;
 }
 
 /** Path of the listing page for a collection. */
-export function collectionIndexPath(collection: keyof typeof collections) {
+export function collectionIndexPath(collection: EntryCollection) {
   return canonicalPrefixes[collection];
 }
 
 /** Path of a post's generated OG card, mirroring canonicalPath under /og/*.png. */
-export function ogImagePath(post: CollectionEntry<keyof typeof collections>) {
+export function ogImagePath(post: CollectionEntry<EntryCollection>) {
   return `/og${canonicalPath(post)}.png`;
 }
 
-/** Fetches a collection, dropping drafts outside of dev (or the e2e build). */
-export async function getPublishedCollection<
-  C extends keyof typeof collections,
->(name: C) {
+/** Fetches a collection as the public listings, feeds, and counts see it. */
+export async function getPublishedCollection<C extends CollectionKey>(name: C) {
   const entries = await getCollection(name);
-  const includeDrafts = import.meta.env.DEV || process.env.INCLUDE_DRAFTS === "1";
-  return includeDrafts ? entries : entries.filter((post) => !post.data.draft);
+  return import.meta.env.DEV || listsDrafts()
+    ? entries
+    : entries.filter((post) => !post.data.draft);
+}
+
+/** Fetches a collection as the routes that emit pages see it. */
+export async function getRenderableCollection<C extends CollectionKey>(name: C) {
+  const entries = await getCollection(name);
+  return import.meta.env.DEV || rendersDrafts()
+    ? entries
+    : entries.filter((post) => !post.data.draft);
+}
+
+async function everything(
+  fetch: (name: EntryCollection) => Promise<CollectionEntry<EntryCollection>[]>
+) {
+  const all = await Promise.all(
+    Object.keys(canonicalPrefixes).map((collection) =>
+      fetch(collection as EntryCollection)
+    )
+  );
+  return all.flat();
 }
 
 /** Every published entry across all collections. */
 export async function getAllContent() {
-  const allContent = await Promise.all(
-    Object.keys(collections).map((collection) =>
-      getPublishedCollection(collection as keyof typeof collections)
-    )
-  );
-  return allContent.flat();
+  return everything(getPublishedCollection);
+}
+
+/** Every entry this build emits a page for, drafts included when it serves them. */
+export async function getRenderableContent() {
+  return everything(getRenderableCollection);
 }

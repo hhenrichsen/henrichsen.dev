@@ -31,9 +31,12 @@ import { remarkMermaid } from "@henrichsen.dev/plugins/remark-mermaid";
 import { remarkMathFlag } from "./src/util/RemarkMathFlag.ts";
 import {
   contentFrontmatter,
-  resolveSection,
-  resolveWikilink,
+  draftRoutes,
+  sectionResolver,
+  wikilinkResolver,
 } from "./src/util/contentIndex.ts";
+import { gatesDrafts } from "./src/util/draftMode.ts";
+import { assertNoReservedRoutes } from "./src/draft/reservedRoutes.ts";
 import { buildVocabulary } from "./src/search/vocabulary.ts";
 import { caretRight, chevronLeft, chevronRight } from "./src/icons/index.ts";
 import { iconMarkup } from "./src/icons/markup.ts";
@@ -96,6 +99,29 @@ function searchVocabularyPlugin() {
       if (id !== SEARCH_VOCABULARY_MODULE) return undefined;
       const vocabulary = buildVocabulary(contentFrontmatter(), includeDrafts);
       return `export default ${JSON.stringify(vocabulary)};`;
+    },
+  };
+}
+
+/** Routes a DRAFT_SERVE build renders but keeps out of every public surface. */
+const gatedRoutes = new Set(gatesDrafts() ? draftRoutes() : []);
+
+// The Worker's gate list. Every build mode emits it — a missing manifest is
+// the Worker's signal that the build is the wrong one, and it fails closed.
+/** @returns {import('astro').AstroIntegration} */
+function draftManifestIntegration() {
+  return {
+    name: "draft-manifest",
+    hooks: {
+      "astro:config:setup": ({ injectRoute }) => {
+        injectRoute({
+          pattern: "/draft-manifest.json",
+          entrypoint: "./src/draft/manifestRoute.ts",
+        });
+      },
+      "astro:build:done": ({ pages }) => {
+        assertNoReservedRoutes(pages.map((page) => `/${page.pathname}`));
+      },
     },
   };
 }
@@ -209,11 +235,11 @@ export default defineConfig({
       // Transclusion first: the prose a plate pulls in is parsed here, and
       // everything downstream (wikilinks included) then treats it as
       // ordinary content of this page.
-      [remarkTransclude, { resolveSection, formatDate: formatDotDate }],
+      [remarkTransclude, { resolveSection: sectionResolver, formatDate: formatDotDate }],
       // Again: transclusion parses pulled prose after the first pass, so a
       // surface directive inside an embedded section is marked here.
       remarkSurfaceAgain,
-      [remarkWikilink, { resolve: resolveWikilink }],
+      [remarkWikilink, { resolve: wikilinkResolver }],
       [remarkMotionCanvas, { icons: MC_ICONS, foldIcon: iconMarkup(caretRight) }],
       remarkMermaid,
       [remarkCodeShell, { icons: { fold: iconMarkup(caretRight) } }],
@@ -270,12 +296,14 @@ export default defineConfig({
   },
   integrations: [
     mdx(),
+    draftManifestIntegration(),
     sitemap({
       filter: (page) => {
         const path = new URL(page).pathname;
         // A lecture's deck is a second view of the notes page it points at
         // as canonical, so only the notes page belongs in the sitemap.
         if (path.endsWith("/slides")) return false;
+        if (gatedRoutes.has(path.replace(/\/+$/, ""))) return false;
         return (
           path === "/" ||
           path === "/search" ||

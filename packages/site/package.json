@@ -9,12 +9,14 @@
     "garden-fetch": "bun scripts/garden-fetch.ts",
     "fiddle-vendor": "bun ../fiddle/scripts/build-vendor.ts .",
     "build": "MC_POSTERS_REQUIRED=1 bun run posters && bun run diagrams && bun run fiddle-vendor && astro build",
+    "build:draft-serve": "DRAFT_SERVE=1 bun run build",
     "preview": "astro preview",
     "astro": "astro",
     "icons": "bun scripts/build-icons.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:draft": "playwright test --config playwright.draft.config.ts"
   },
   "dependencies": {
     "@astrojs/mdx": "^4.2.6",
