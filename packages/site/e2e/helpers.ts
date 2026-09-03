@@ -160,3 +160,47 @@ export const GARDEN_CHUNK_PATTERN = /\/_astro\/hover-cards[.-]\S*\.js/i;
 // The page's own hover-card shard, named by <body data-garden>. Data, not
 // code: requested once the page has rendered, ahead of any intent.
 export const GARDEN_SHARD_PATTERN = /\/garden\/\S+\.json/i;
+
+// The page body never scrolls horizontally: wide content (code frames,
+// tables, diagrams) scrolls inside its own overflow-x region instead. The
+// two ways this breaks are a min-content blowout through a flex/grid item
+// and fixed-size chrome escaping its frame, so the failure message names
+// every element that reaches past the viewport WITHOUT a clipping ancestor
+// — the ones inside a scroll region are doing their job.
+export async function expectNoHorizontalScroll(page: Page, path: string): Promise<void> {
+  const report = await page.evaluate(() => {
+    const viewport = document.documentElement.clientWidth;
+    const scrollWidth = document.scrollingElement!.scrollWidth;
+    const describe = (el: Element) => {
+      const cls =
+        typeof el.className === "string"
+          ? el.className.split(/\s+/).filter(Boolean).join(".")
+          : "";
+      const box = el.getBoundingClientRect();
+      return `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${cls ? "." + cls : ""} [${box.left.toFixed(0)}..${box.right.toFixed(0)}]`;
+    };
+    const insideScrollRegion = (el: Element) => {
+      let parent = el.parentElement;
+      while (parent && parent !== document.documentElement) {
+        if (getComputedStyle(parent).overflowX !== "visible") return true;
+        parent = parent.parentElement;
+      }
+      return false;
+    };
+    const offenders: string[] = [];
+    if (scrollWidth > viewport) {
+      for (const el of Array.from(document.querySelectorAll("*"))) {
+        const box = el.getBoundingClientRect();
+        if (box.width === 0 && box.height === 0) continue;
+        if (box.right <= viewport + 1 && box.left >= -1) continue;
+        if (insideScrollRegion(el)) continue;
+        offenders.push(describe(el));
+      }
+    }
+    return { viewport, scrollWidth, offenders: [...new Set(offenders)].slice(0, 8) };
+  });
+  expect(
+    report.scrollWidth,
+    `${path} @ ${report.viewport}px scrolls sideways to ${report.scrollWidth}px. Unclipped: ${report.offenders.join(" | ") || "(none found — check a clipping ancestor's own width)"}`,
+  ).toBeLessThanOrEqual(report.viewport + 1);
+}

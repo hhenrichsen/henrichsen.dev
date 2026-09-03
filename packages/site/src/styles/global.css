@@ -866,6 +866,17 @@ tbody tr:last-child {
   color: var(--peach);
 }
 
+/* A run with no break opportunity — a bare URL, a package path, an inline
+   code token — breaks inside the measure instead of pushing the page
+   sideways. Reset inside `pre` so the code frames keep scrolling their own
+   long lines horizontally. */
+.e-content {
+  overflow-wrap: break-word;
+}
+.e-content pre {
+  overflow-wrap: normal;
+}
+
 /* ---- inline chips — inline `code` and inline `.katex` ----
    Scoped to .e-content and reset inside `pre` so the code frames
    (code-shell/terminal/stepwise/fiddle, all `<pre><code>`) keep owning
@@ -2193,8 +2204,13 @@ tbody tr:last-child {
 }
 /* Flat bar on the frame surface, CRT scanlines on the chrome only, no rule
    across, lowercase filenames. */
+/* Wraps rather than overflows: every control in the bar is `flex: none`, so a
+   narrow viewport would otherwise push the last chip past the frame — and
+   `.fiddle-frame`, unlike `.code-shell`, has no `overflow: hidden` to clip
+   it, which scrolls the whole page sideways. */
 .code-shell__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 8px 13px;
