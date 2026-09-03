@@ -1,0 +1,212 @@
+---
+import { buildDeck, slidePosition, slideTotal, subsectionsOf } from "../../util/slides";
+import Icon from "../core/Icon.astro";
+import "../../styles/slides.css";
+
+interface Props {
+  /** Rail label, e.g. `01 · PRIORITIES OF A STARTUP`. */
+  slug: string;
+  /** Eyebrow course line on the title slide. */
+  course: string;
+  /** Eyebrow term on the title slide. */
+  term: string;
+  /** `LECTURE 01` line on the title slide. */
+  session: string;
+  /** The notes page this deck was cut from. */
+  notesHref: string;
+}
+
+const { slug, course, term, session, notesHref } = Astro.props;
+
+// One render of the entry, cut at its markers: the deck and the notes page
+// are literally the same bytes, so artifacts, figure numbers and heading ids
+// cannot drift between them.
+const deck = buildDeck(await Astro.slots.render("default"));
+const tracks = deck.tracks;
+const slides = tracks.flatMap((track) => track.slides);
+const first = slides[0];
+
+/** The divider's `SECTION · N SUBSECTIONS BELOW` line. */
+function depthLabel(count: number): string {
+  return `Section · ${count} subsection${count === 1 ? "" : "s"} below`;
+}
+---
+
+<div
+  class="deck"
+  data-deck
+  data-mode="doc"
+  data-total={deck.total}
+  data-tracks={tracks.length}
+  data-pagefind-ignore
+>
+  <div class="deck__stage">
+    {
+      slides.map((slide) => (
+        <section
+          class:list={[
+            "slide",
+            `slide--${slide.kind}`,
+            slide.classes.map((name) => `slide--${name}`),
+            { "is-current": slide === first, "slide--animation": slide.animation !== null },
+          ]}
+          id={slide.id}
+          data-track={slide.track}
+          data-index={slide.index}
+          data-ordinal={slide.ordinal}
+          data-count={slidePosition(slide, tracks[slide.track - 1])}
+          aria-label={`Slide ${slide.id}${slide.heading ? `: ${slide.heading.text}` : ""}`}
+        >
+          {slide.kind === "title" && (
+            <div class="slide__eyebrow">
+              <span class="slide__tick" />
+              <span class="slide__eyebrow-course">{course}</span>
+              <span class="slide__eyebrow-term">{term}</span>
+            </div>
+          )}
+          {slide.kind === "divider" && <div class="slide__band" aria-hidden="true" />}
+          {slide.animation && (
+            <p class="slide__mc">
+              <span class="slide__tick" />
+              <span class="slide__mc-name">Motion Canvas</span>
+              <span class="slide__mc-meta">
+                {slide.animation.label} · {slide.animation.mode}
+              </span>
+            </p>
+          )}
+          <div class="slide__body">
+            {slide.kind === "title" && <p class="slide__session">{session}</p>}
+            {slide.kind === "divider" && (
+              <p class="slide__section">
+                <span class="slide__number">{String(slide.track).padStart(2, "0")}</span>
+                <span>{depthLabel(subsectionsOf(tracks[slide.track - 1]).length)}</span>
+              </p>
+            )}
+            {/* The animation eyebrow already holds the top-left corner. */}
+            {slide.kind !== "title" &&
+              slide.kind !== "divider" &&
+              slide.animation === null &&
+              slide.context.length > 0 && (
+              <p class="slide__chip">
+                {slide.context.length > 1 && (
+                  <span class="slide__chip-parent">{slide.context[0].text}</span>
+                )}
+                <span class="slide__chip-current">
+                  <span class="slide__tick" />
+                  {slide.context[slide.context.length - 1].text}
+                </span>
+              </p>
+            )}
+            <div class="slide__content" set:html={slide.html} />
+            {slide.kind === "divider" && (
+              <ol class="slide__depth">
+                {subsectionsOf(tracks[slide.track - 1]).map((vertical, position) => (
+                  <li data-zone={position === 0 ? "current" : "ahead"}>
+                    <span class="slide__tick" />
+                    {vertical.heading?.text}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+          {slide.notes !== "" && (
+            <aside class="slide__notes" hidden set:html={slide.notes} />
+          )}
+        </section>
+      ))
+    }
+  </div>
+
+  {/* The site's fullscreen delegate (BaseLayout.astro) owns the click; the
+      deck's F key routes through this button so both paths behave alike. */}
+  <button
+    class="deck__fullscreen mc-frame__fullscreen"
+    type="button"
+    data-fullscreen-target=".deck"
+    aria-pressed="false"
+    aria-label="Fullscreen"><Icon name="full-screen" /></button
+  >
+
+  <aside class="deck__notes" data-deck-notes hidden aria-label="Speaker notes">
+    <p class="deck__notes-empty">No speaker notes for this slide.</p>
+    <div class="deck__notes-body" data-deck-notes-body></div>
+  </aside>
+
+  <footer class="deck__rail" data-deck-rail>
+    <a class="deck__slug" href={notesHref}>{slug}</a>
+    {/* One segment per track, sized by its slide count. A segment is a solid
+        block until it is the open track, when its verticals take over as
+        ticks; both shapes link to the slide they stand for. */}
+    <nav class="deck__trail" aria-label="Slides">
+      {
+        tracks.map((track) => (
+          <div
+            class="deck__seg"
+            data-track={track.number}
+            data-open={track.number === 1 && track.slides.length > 1 ? "" : undefined}
+            style={`flex:${track.slides.length}`}
+          >
+            <a
+              class="deck__seg-block"
+              href={`#${track.slides[0].id}`}
+              data-zone={track.number === 1 ? "current" : "ahead"}
+              aria-label={`Track ${track.number} of ${tracks.length}: ${
+                track.slides[0].heading?.text ?? `slide ${track.slides[0].id}`
+              }`}
+            />
+            <span class="deck__seg-ticks">
+              {track.slides.map((slide) => (
+                <a
+                  class="deck__tick"
+                  href={`#${slide.id}`}
+                  data-zone={slide === first ? "current" : "ahead"}
+                  aria-label={`Slide ${slide.id}${
+                    slide.heading ? `: ${slide.heading.text}` : ""
+                  }`}
+                />
+              ))}
+            </span>
+          </div>
+        ))
+      }
+    </nav>
+    <span class="deck__count" data-deck-count>
+      {first ? slidePosition(first, tracks[0]) : "0"} / {
+        first ? slideTotal(deck, tracks[0]) : "0"
+      }
+    </span>
+    {/* The `P` key routes through this button, so the presenter is reachable
+        without knowing the key. Deck mode reveals it; the stacked page and
+        the presenter's own window have nothing to open. */}
+    <button
+      class="deck__present"
+      type="button"
+      data-deck-present
+      aria-label="Open the presenter view in a second window"
+      ><Icon name="presentation" /></button
+    >
+  </footer>
+</div>
+
+<script>
+  // Deck mode is the whole enhancement, so it ships as its own hashed chunk
+  // and only slides pages ever ask for it.
+  let deck: Promise<typeof import("../../slides/deck")> | null = null;
+
+  function initDeck(): void {
+    if (!document.querySelector(".deck[data-deck]")) return;
+    deck ??= import("../../slides/deck");
+    void deck
+      .then((mod) => mod.initSlideDeck())
+      .catch((error: unknown) => {
+        console.error("[slides] Failed to load the deck chunk:", error);
+        deck = null;
+      });
+  }
+
+  document.addEventListener("astro:page-load", initDeck);
+  document.addEventListener("astro:before-swap", () => {
+    if (deck) void deck.then((mod) => mod.disposeSlideDeck());
+  });
+  initDeck();
+</script>

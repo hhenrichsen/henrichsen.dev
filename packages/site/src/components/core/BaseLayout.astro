@@ -212,6 +212,19 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
   import { FIDDLE_VENDOR_STAMP } from "../../fiddle/vendor-stamp.generated";
   import { relativeDateText } from "../../util/relativeDate";
 
+  // A presenter window (the deck's `?presenter`, see slides/deck.ts) mirrors
+  // a deck as chrome, so no player in it hydrates: the projector keeps the
+  // GPU. The deck root is required as well as the key, so `?presenter` on an
+  // ordinary page is an unknown query parameter and nothing more. Read here
+  // rather than imported — a shared module for one predicate costs every
+  // page on the site a chunk.
+  function isPresenterWindow(): boolean {
+    return (
+      new URLSearchParams(location.search).has("presenter") &&
+      document.querySelector(".deck[data-deck]") !== null
+    );
+  }
+
   document.addEventListener("astro:before-swap", (e) => {
     const isLatte = document.documentElement.classList.contains("light");
 
@@ -330,6 +343,7 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
   // runtime.ts's pendingActivations map, so this calls straight through.
   // A failed chunk load drops the memoized import so a later click retries.
   async function activateMotionCanvas(container: HTMLElement) {
+    if (isPresenterWindow()) return;
     if (container.dataset.motionCanvasInitialized) return;
     try {
       runtime ??= import("../../motion-canvas/runtime");
@@ -343,6 +357,7 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
   // De-duplication against a concurrent eager activation lives in
   // fiddle-runtime.ts's pendingActivations map; callers here just await it.
   async function activateFiddle(container: HTMLElement): Promise<boolean> {
+    if (isPresenterWindow()) return false;
     if (container.dataset.fiddleInitialized) return false;
     try {
       fiddleRuntime ??= import("../../fiddle/fiddle-runtime");
@@ -777,6 +792,7 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
   // is already cached from a previous activation, so every container
   // hydrates immediately instead of waiting for a click.
   function initEagerMotionCanvas() {
+    if (isPresenterWindow()) return;
     let stored: string | null = null;
     try {
       stored = localStorage.getItem("mc-engine");
@@ -796,6 +812,7 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
   // generated at vendor-build time); a mismatch clears it rather than
   // trusting a stale vendor/editor bump.
   function initEagerFiddle() {
+    if (isPresenterWindow()) return;
     if (!document.querySelector("[data-fiddle]")) return;
     let stored: string | null = null;
     try {

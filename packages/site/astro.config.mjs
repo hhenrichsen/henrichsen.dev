@@ -22,6 +22,8 @@ import {
   remarkFigure,
   remarkTableWrap,
   remarkDerivation,
+  remarkSurface,
+  remarkSurfaceAgain,
   MATH_ERROR_COLOR,
 } from "@henrichsen.dev/plugins/remark-prose";
 import { remarkWikilink, remarkTransclude } from "@henrichsen.dev/plugins/remark-garden";
@@ -184,6 +186,9 @@ export default defineConfig({
     smartypants: false,
     remarkPlugins: [
       remarkDirective,
+      // Early: a surface-tagged region is ordinary prose to everything
+      // downstream, marked only by the comment pair around it.
+      remarkSurface,
       remarkStepwise,
       remarkResult,
       // Before remarkCodeShell: a tour owns the fence it wraps, and
@@ -205,6 +210,9 @@ export default defineConfig({
       // everything downstream (wikilinks included) then treats it as
       // ordinary content of this page.
       [remarkTransclude, { resolveSection, formatDate: formatDotDate }],
+      // Again: transclusion parses pulled prose after the first pass, so a
+      // surface directive inside an embedded section is marked here.
+      remarkSurfaceAgain,
       [remarkWikilink, { resolve: resolveWikilink }],
       [remarkMotionCanvas, { icons: MC_ICONS, foldIcon: iconMarkup(caretRight) }],
       remarkMermaid,
@@ -265,6 +273,9 @@ export default defineConfig({
     sitemap({
       filter: (page) => {
         const path = new URL(page).pathname;
+        // A lecture's deck is a second view of the notes page it points at
+        // as canonical, so only the notes page belongs in the sitemap.
+        if (path.endsWith("/slides")) return false;
         return (
           path === "/" ||
           path === "/search" ||

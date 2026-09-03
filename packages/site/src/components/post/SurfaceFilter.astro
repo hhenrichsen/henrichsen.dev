@@ -1,0 +1,8 @@
+---
+import { SURFACES, stripSurfaces } from "@henrichsen.dev/plugins/surfaces";
+
+// A presentation-only region is absent from the notes page, not hidden in it.
+const html = stripSurfaces(await Astro.slots.render("default"), SURFACES.notes);
+---
+
+<Fragment set:html={html} />

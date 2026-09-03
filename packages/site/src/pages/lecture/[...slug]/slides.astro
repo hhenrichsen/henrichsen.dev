@@ -1,0 +1,44 @@
+---
+import { render } from "astro:content";
+import BaseLayout from "../../../components/core/BaseLayout.astro";
+import SlideDeck from "../../../components/slides/SlideDeck.astro";
+import MathStyles from "../../../components/mdx/MathStyles.astro";
+import { canonicalPath, getRenderableCollection } from "../../../content.config";
+import { courseInfo } from "../../../data/courses";
+import { courseOf, sessionLabel } from "../../../util/lecture";
+import { displayTitle } from "../../../util/DisplayTitle";
+import { hasSlideMarkers } from "../../../util/slides";
+
+export async function getStaticPaths() {
+  const posts = await getRenderableCollection("lectures");
+  return posts
+    .filter((post) => hasSlideMarkers(post.body ?? ""))
+    .map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const { Content, remarkPluginFrontmatter } = await render(post);
+const hasMath = Boolean((remarkPluginFrontmatter as Record<string, unknown>).hasMath);
+const title = displayTitle(post.data, post.id);
+const notesHref = canonicalPath(post);
+const course = courseInfo(courseOf(post.id));
+---
+
+<BaseLayout
+  title={`${title} — slides`}
+  canonicalPath={notesHref}
+  command={`present ${post.id}.md`}
+  noindex
+  wide
+>
+  {hasMath && <MathStyles />}
+  <SlideDeck
+    slug={title.replace(/^(\d+)\s*-\s*/, "$1 · ").toUpperCase()}
+    course={`henrichsen.dev / ${course.name}`}
+    term={String(post.data.date.getUTCFullYear())}
+    session={`Lecture ${sessionLabel(post.id)}`}
+    notesHref={notesHref}
+  >
+    <Content />
+  </SlideDeck>
+</BaseLayout>

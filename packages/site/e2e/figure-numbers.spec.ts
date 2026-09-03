@@ -243,3 +243,34 @@ test.describe("reduced motion", () => {
     expect(duration).toBe("0s");
   });
 });
+
+// The `.md` pipeline reaches rehype through remark-rehype only: Astro runs
+// rehype-raw AFTER the site's own rehype plugins, so anything a remark plugin
+// serialized to raw HTML is invisible to the numbering pass. Both source
+// kinds have to arrive with the same caption line.
+test.describe("a plain-markdown page numbers the same blocks", () => {
+  const MARKDOWN_PATH = "/lecture/demo/slides-kitchen-sink";
+
+  test("an animation figure carries the shared caption line, not a bare caption", async ({
+    page,
+  }) => {
+    await page.goto(MARKDOWN_PATH);
+    const figure = page.locator(".mc-figure").first();
+    await expect(figure).toHaveAttribute("id", "anim-01");
+
+    const line = figure.locator(".figure-number-line");
+    await expect(line.locator(".figure-number")).toHaveText("ANIM 01");
+    await expect(line.locator(".mc-caption")).toHaveText("Deck heat");
+    await expect(line.locator(".figure-number-line__rule")).toHaveCount(1);
+
+    // The caption run belongs to the line, never left standing on its own.
+    await expect(figure.locator("figcaption.mc-caption")).toHaveCount(0);
+  });
+
+  test("the deck cut from that page carries it too", async ({ page }) => {
+    await page.goto(`${MARKDOWN_PATH}/slides`);
+    const line = page.locator(".slide .mc-figure .figure-number-line").first();
+    await expect(line.locator(".figure-number")).toHaveText("ANIM 01");
+    await expect(line.locator(".mc-caption")).toHaveText("Deck heat");
+  });
+});

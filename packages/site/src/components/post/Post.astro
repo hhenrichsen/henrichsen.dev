@@ -4,6 +4,7 @@ import Date from "../core/Date.astro";
 import SeamRail from "./SeamRail.astro";
 import Backlinks from "./Backlinks.astro";
 import Mentions from "./Mentions.astro";
+import SurfaceFilter from "./SurfaceFilter.astro";
 import { getBacklinks } from "../../util/backlinks";
 import { getMentions } from "../../util/external/store";
 import HeatFill from "./HeatFill.astro";
@@ -13,6 +14,7 @@ import { render } from "astro:content";
 import { collectionColorVar } from "../../util/collectionColors";
 import { canonicalPath, collectionIndexPath, ogImagePath } from "../../content.config";
 import { displayTitle } from "../../util/DisplayTitle";
+import { hasSlideMarkers } from "../../util/slides";
 const { post } = Astro.props;
 
 const BACKLINKS_ID = "linked-from";
@@ -43,6 +45,7 @@ const heat = "heat" in frontmatter ? frontmatter.heat : undefined;
 const facet = "facet" in frontmatter ? frontmatter.facet : undefined;
 const typeColorVar = collectionColorVar[frontmatter.type] ?? "subtext";
 const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString();
+const slidesPath = hasSlideMarkers(post.body ?? "") ? `${canonicalPath(post)}/slides` : null;
 ---
 
 <BaseLayout
@@ -96,6 +99,12 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
               <HeatFill heat={heat} size="sm" />
             </>
           )}
+          {slidesPath && (
+            <>
+              <span class="separator">⋄</span>
+              <a class="post-plate__slides" href={slidesPath}>slides →</a>
+            </>
+          )}
         </div>
         <h1
           class="p-name post-plate__title"
@@ -146,7 +155,7 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
       <div class:list={["post-body__inner", { "post-body__inner--rail": hasSeamRail }]}>
         {hasSeamRail && <SeamRail headings={railHeadings} title={title} />}
         <div class="e-content">
-          <Content />
+          <SurfaceFilter><Content /></SurfaceFilter>
           {backlinks.length > 0 && (
             <Backlinks backlinks={backlinks} id={BACKLINKS_ID} label={BACKLINKS_LABEL} />
           )}
@@ -208,6 +217,11 @@ const ogImageUrl = new URL(ogImagePath(post), Astro.site ?? Astro.url).toString(
 
   .post-plate__type {
     font-weight: 600;
+  }
+
+  .post-plate__slides {
+    font-weight: 600;
+    color: var(--peach);
   }
 
   .post-plate__title {

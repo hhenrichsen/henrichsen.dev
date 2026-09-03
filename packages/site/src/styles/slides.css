@@ -1,0 +1,1378 @@
+/* ---- slides view ----
+   Two modes off one markup: `doc` stacks every slide, `deck` stages one.
+   Every size is a multiple of `--sf`, the slide font size, which tracks the
+   staged slide's width — so the proportions hold at any stage size. */
+
+.deck {
+  --deck-cast: rgb(var(--text-rgb) / 0.28);
+  --deck-molten: linear-gradient(90deg, var(--yellow), var(--peach));
+  --deck-scan: repeating-linear-gradient(180deg, var(--crt-line) 0 1px, transparent 1px 3px);
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.deck__stage {
+  container-type: inline-size;
+  --sf: clamp(9px, 1.25cqw, 34px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* ---- the slide ---- */
+
+.slide {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--mantle);
+  border: 1px solid var(--surface);
+  color: var(--text);
+  font-size: var(--sf);
+}
+
+.slide--title,
+.slide--divider,
+.slide--heading,
+.slide--bleed {
+  background: var(--crust);
+}
+
+.slide--text-heavy {
+  font-size: calc(var(--sf) * 0.85);
+}
+
+.slide__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 4em 5.25em 3em;
+}
+
+.slide__content {
+  min-width: 0;
+}
+
+.slide__content > * {
+  margin: 0;
+}
+
+.slide__content > * + * {
+  margin-top: 1.5em;
+}
+
+/* ---- chrome bands: crust under CRT scanlines, the code-shell bar recipe ---- */
+
+.slide__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  padding: 0.7em 1.6em;
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.75em;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--subtext);
+  background-color: var(--crust);
+  background-image: var(--deck-scan);
+  border-bottom: 1px solid var(--peach);
+}
+
+.slide__eyebrow-term {
+  margin-left: auto;
+  color: rgb(var(--text-rgb) / 0.45);
+}
+
+/* The glowing tone tick every chip, band and depth row carries. */
+.slide__tick {
+  flex: none;
+  width: 0.4em;
+  height: 0.56em;
+  background: var(--peach);
+  box-shadow: 0 0 0.5em var(--peach);
+}
+
+/* ---- sticky chip: the section path a slide sits under ---- */
+
+.slide__chip {
+  position: absolute;
+  top: 1em;
+  left: 1.6em;
+  z-index: 1;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.6875em;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--subtext);
+}
+
+.slide__chip-parent {
+  color: rgb(var(--text-rgb) / 0.35);
+}
+
+.slide__chip-current {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+/* ---- headings: the article treatment, anchor floated into the margin ---- */
+
+.slide__content :is(h1, h2, h3, h4, h5, h6):has(> .heading-anchor) {
+  position: relative;
+  font-size: 2.75em;
+  line-height: 1.2;
+  color: var(--rosewater);
+}
+
+/* Centred on the heading row's major axis, floated into the left margin. */
+.slide__content :is(h1, h2, h3, h4, h5, h6) > .heading-anchor {
+  position: absolute;
+  right: calc(100% + 0.6em);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.43em;
+  pointer-events: none;
+}
+
+/* ---- prose scaled to the stage ---- */
+
+.slide__content > :is(p, ul, ol, blockquote, dl) {
+  font-size: 1.625em;
+  line-height: 1.45;
+}
+
+.slide__content :is(ul, ol) {
+  padding-left: 1.1em;
+}
+
+.slide__content li + li {
+  margin-top: 0.65em;
+}
+
+/* A frame's own lists are chrome, not prose — a tour's dot row reads as one
+   baseline only when the prose indent and rhythm stop at the frame. */
+.slide__content
+  :is(.code-shell, .code-tour, .terminal, .stepwise, .code-result, .fiddle-frame)
+  :is(ul, ol) {
+  padding-left: 0;
+}
+
+.slide__content
+  :is(.code-shell, .code-tour, .terminal, .stepwise, .code-result, .fiddle-frame)
+  li
+  + li {
+  margin-top: 0;
+}
+
+.slide__content :is(p, li) code {
+  font-size: 0.8em;
+}
+
+/* ---- inline chips: `code` and inline `.katex` ----
+   The article's treatment (global.css scopes the same rules to
+   `.e-content`), reset inside the frames that own their own presentation. */
+
+.slide__content code {
+  background: var(--surface);
+  padding: 0.1em 0.35em;
+}
+
+.slide__content pre code {
+  background: none;
+  padding: 0;
+}
+
+.slide__content .katex {
+  display: inline-block;
+  vertical-align: -0.05em;
+  background: var(--surface);
+  padding: 0.15em 0.35em;
+}
+
+.slide__content :is(.katex-display, .derivation__cell) .katex {
+  background: none;
+  padding: 0;
+}
+
+.slide__content .katex-display .katex {
+  display: block;
+  vertical-align: baseline;
+}
+
+.slide__content .attribution {
+  font-family: "Ellograph CF", monospace;
+  font-size: 1.1em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--subtext);
+}
+
+.slide__content .hidden {
+  display: none;
+}
+
+/* The site's plates render as they always do; only the type they set in
+   `rem` is re-based on the stage so a table or a code frame reads at the
+   same distance as the prose beside it. */
+.slide__content :is(.code-shell__code, .terminal__code) {
+  font-size: 1.25em;
+}
+
+.slide__content :is(.code-shell__bar, .terminal__bar, .code-tour__bar) {
+  font-size: 0.8em;
+}
+
+/* The tour's caption row reads at the prose distance, not the plate's. */
+.slide__content .code-tour__caption {
+  font-size: 1.05em;
+}
+
+/* Copying is a reader's affordance; on a slide it is only chrome. */
+.slide__content :is(.code-shell__copy, .terminal__copy) {
+  display: none;
+}
+
+/* Media is the one thing that keeps a ratio: it scales down to the stage on
+   both axes rather than running off it. */
+.slide__content :is(img, video) {
+  max-width: 100%;
+  height: auto;
+}
+
+.slide__notes {
+  display: none;
+}
+
+/* ---- tables: the site's plate, read at the stage's distance ---- */
+
+.slide__content table {
+  font-size: 1.5625em;
+}
+
+.slide__content thead th {
+  font-size: 0.6em;
+}
+
+/* The row in play — hovered, or stepped to as a fragment — takes a tone
+   lift, the same restrained tint the admonition and quote rails use. */
+.slide__content tbody tr:hover {
+  background: rgb(var(--text-rgb) / 0.07);
+}
+
+.deck[data-mode="deck"] .slide.is-current tbody tr.fragment[data-fragment] {
+  background: rgb(var(--text-rgb) / 0.07);
+}
+
+/* ---- quotes: the article's anatomy at deck scale ----
+   Glyph / body / hairline / attribution, as global.css draws it inside
+   `.e-content`. The DOM is the notes page's; only the scale differs. */
+
+.slide__content blockquote {
+  position: relative;
+  font-size: 1em;
+  padding: 0.1em 0 0.1em 3.25em;
+  border-left: 2px solid rgb(var(--peach-rgb) / 0.4);
+}
+
+/* `left`/`top` resolve against this rule's own `font-size`, so they are
+   fractions of the glyph — the same two the article uses, which is what
+   keeps the glyph in the gutter at every stage size. */
+.slide__content blockquote::before {
+  content: "\201C";
+  position: absolute;
+  left: 0.02em;
+  top: -0.05em;
+  font-family: "Addington CF", Georgia, serif;
+  font-style: normal;
+  font-size: 6em;
+  line-height: 1;
+  color: rgb(var(--peach-rgb) / 0.55);
+}
+
+.slide__content blockquote p {
+  font-size: 2.125em;
+  font-style: italic;
+  line-height: 1.5;
+  /* `ch` resolves against this rule's own size, so the measure is the
+     quote's own — the same reason the glyph offsets sit on the blockquote. */
+  max-width: 52ch;
+}
+
+/* The shared `.quote__attribution` rule (global.css) carries the register,
+   the dot and the spacing; the deck re-bases only the two sizes the article
+   sets in `rem` and `px`, so one attribution reads at two distances. */
+.slide__content .quote__attribution {
+  font-size: 0.875em;
+}
+
+.slide__content .quote__attribution::before {
+  width: 0.52em;
+  height: 0.52em;
+  box-shadow: 0 0 0.52em rgb(var(--peach-rgb) / 0.7);
+}
+
+.slide__content .katex-display {
+  font-size: 1.9em;
+}
+
+.slide--multitable .slide__content {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26em), 1fr));
+  gap: 1.5em;
+  align-items: start;
+}
+
+.slide--multitable .slide__content > * {
+  margin-top: 0;
+}
+
+.slide--multitable .slide__content > :is(h1, h2, h3, h4, h5, h6) {
+  grid-column: 1 / -1;
+}
+
+/* ---- title slide ---- */
+
+.slide--title .slide__body,
+.slide--divider .slide__body,
+.slide--heading .slide__body {
+  justify-content: center;
+}
+
+.slide__session {
+  margin: 0 0 1.4em;
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.875em;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--peach);
+}
+
+.slide--title .slide__content > h1 {
+  display: block;
+  font-size: 5.375em;
+  line-height: 1.06;
+  letter-spacing: -0.01em;
+}
+
+.slide--title .slide__content > p {
+  font-size: 1.7em;
+  font-style: italic;
+  color: var(--subtext);
+}
+
+/* The molten rule under a title or divider heading — the cooling trail,
+   drawn as that heading row's own closing rule. */
+.slide--title .slide__content > h1::after,
+.slide--divider .slide__content > :is(h1, h2, h3, h4, h5, h6)::after,
+.slide--heading .slide__content > :is(h1, h2, h3, h4, h5, h6)::after {
+  display: block;
+  flex: none;
+  width: 28cqi;
+  height: 2px;
+  margin: 0.42em 0 0;
+  background: linear-gradient(
+    90deg,
+    var(--rosewater),
+    var(--yellow) 20%,
+    var(--peach) 44%,
+    rgb(var(--peach-rgb) / 0) 78%
+  );
+}
+
+.slide--title .slide__content > h1 > .heading-anchor,
+.slide--divider .slide__content > :is(h1, h2, h3, h4, h5, h6) > .heading-anchor,
+.slide--heading .slide__content > :is(h1, h2, h3, h4, h5, h6) > .heading-anchor {
+  display: none;
+}
+
+/* ---- section divider ---- */
+
+.slide--divider {
+  flex-direction: row;
+}
+
+.slide__band {
+  flex: none;
+  width: 7.5cqi;
+  border-right: 1px solid var(--surface);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--mantle) 0 8px,
+    var(--crust) 8px 16px
+  );
+}
+
+.slide__section {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  margin: 0 0 1.6em;
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.8125em;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--subtext);
+}
+
+.slide__number {
+  font-size: 1.55em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 0.3em 0.7em;
+  background: var(--peach);
+  color: var(--crust);
+}
+
+/* A slide that is nothing but a heading is a divider without the section
+   apparatus: same scale, same centring, no band and no depth rows. */
+.slide--divider .slide__content > :is(h1, h2, h3, h4, h5, h6),
+.slide--heading .slide__content > :is(h1, h2, h3, h4, h5, h6) {
+  display: block;
+  font-size: 4.25em;
+  line-height: 1.1;
+}
+
+.slide__depth {
+  margin: 2.2em 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.66em;
+  font-family: var(--prose-heading-font);
+  font-size: 1.3125em;
+  font-style: italic;
+  color: var(--subtext);
+}
+
+.slide__depth li {
+  display: flex;
+  align-items: center;
+  gap: 0.66em;
+}
+
+.slide__depth li[data-zone="current"] {
+  color: var(--rosewater);
+}
+
+.slide__depth li[data-zone="ahead"] > .slide__tick {
+  background: var(--deck-cast);
+  box-shadow: none;
+}
+
+/* ---- footer rail: the only progress widget ---- */
+
+.deck__rail {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 12px 26px;
+  border-top: 1px solid var(--surface);
+  background-color: var(--crust);
+  background-image: var(--deck-scan);
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.69rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--subtext);
+}
+
+/* Sized by its own text, clipped only when the rail truly runs out of room —
+   a character-count cap ignores the tracking and eats the last glyph. */
+.deck__slug {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--subtext);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.deck__slug:hover {
+  color: var(--peach);
+}
+
+.deck__trail {
+  flex: 1 1 8rem;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* One segment per horizontal track, width proportional to its slide count.
+   A closed track is a single block; the open one splits into 2px-gapped
+   ticks, and those seams are the only down-affordance the deck needs. */
+.deck__seg {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.deck__seg-ticks {
+  display: none;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.deck__seg[data-open] .deck__seg-block {
+  display: none;
+}
+
+.deck__seg[data-open] .deck__seg-ticks {
+  display: flex;
+}
+
+.deck__seg-block,
+.deck__tick {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 3px;
+  background: var(--deck-cast);
+}
+
+/* A 3px bar is not a target; the pointer gets the rail's full height. */
+:is(.deck__seg-block, .deck__tick)::before {
+  content: "";
+  position: absolute;
+  inset: -9px 0;
+}
+
+.deck__seg[data-open] .deck__tick {
+  height: 5px;
+}
+
+:is(.deck__seg-block, .deck__tick)[data-zone="behind"] {
+  background: var(--rosewater);
+  opacity: 0.55;
+}
+
+:is(.deck__seg-block, .deck__tick)[data-zone="current"] {
+  height: 5px;
+  background: var(--deck-molten);
+  box-shadow: 0 0 6px rgb(var(--peach-rgb) / 0.5);
+}
+
+:is(.deck__seg-block, .deck__tick):focus-visible {
+  outline: 2px solid var(--peach);
+  outline-offset: 3px;
+}
+
+.deck__count {
+  flex: none;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+/* The rail's one command. Only deck mode can open a presenter, and the
+   presenter's own window is already the thing it would open. */
+.deck__present {
+  flex: none;
+  display: none;
+  align-items: center;
+  font-size: 1.1em;
+  border: 0;
+  border-block: 2px solid var(--surface);
+  padding: 4px 12px;
+  background-color: transparent;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgb(var(--ctp-mocha-overlay0-rgb) / 0.18) 0 5px,
+    transparent 5px 11px
+  );
+  background-clip: padding-box;
+  color: var(--text);
+  font: inherit;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.deck[data-mode="deck"]:not([data-presenter]) .deck__present {
+  display: flex;
+}
+
+.deck__present:hover,
+.deck__present:focus-visible {
+  color: var(--peach);
+}
+
+/* A blocked pop-up is silent otherwise: the button says what happened and
+   what the reader has to allow. */
+.deck__present[data-blocked] {
+  color: var(--red);
+  border-block-color: var(--red);
+}
+
+/* Keyboard-reachable, out of the composition until it is focused — the
+   deck's F key routes through this same button. */
+.deck__fullscreen {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  left: -10000px;
+  top: 0;
+  border: 1px solid var(--surface);
+  background: var(--crust);
+  color: var(--text);
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.69rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.deck__fullscreen:focus-visible {
+  left: 12px;
+  top: 12px;
+  z-index: 2;
+}
+
+/* ---- doc mode: the no-JS contract ---- */
+
+.deck[data-mode="doc"] .deck__rail,
+.deck[data-mode="doc"] .deck__notes,
+.deck[data-mode="doc"] .slide__chip,
+.deck[data-mode="doc"] .deck__fullscreen {
+  display: none;
+}
+
+.deck[data-mode="doc"] .slide {
+  scroll-margin-top: 12px;
+}
+
+/* ---- deck mode ---- */
+
+/* Deck mode takes the viewport: the site's band chrome steps aside rather
+   than being covered, so the stage needs no stacking games with the
+   view-transition context `main` lives in. */
+:root[data-deck-active] .shell-header,
+:root[data-deck-active] .shell-footer {
+  display: none;
+}
+
+.deck[data-mode="deck"] {
+  height: 100dvh;
+  background: var(--base);
+}
+
+.deck[data-mode="deck"] .deck__stage {
+  container-type: size;
+  --sf: clamp(9px, min(1.25cqw, 1.25cqh * 16 / 9), 34px);
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  overflow: hidden;
+}
+
+.deck[data-mode="deck"] .slide {
+  display: none;
+  grid-area: 1 / 1;
+}
+
+/* No inner box: the slide is the page. Only media keeps a ratio, and it
+   letterboxes inside the stage rather than framing the prose beside it. */
+.deck[data-mode="deck"] .slide.is-current,
+.deck[data-mode="deck"] .slide[data-leave] {
+  container-type: size;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.deck[data-mode="deck"] .slide__body {
+  overflow: hidden;
+}
+
+.deck[data-mode="deck"] .slide__content :is(img, video) {
+  max-height: calc(100cqh - 9em);
+  width: auto;
+  object-fit: contain;
+}
+
+/* ---- space-filling plates ---- */
+
+.deck[data-mode="deck"] .slide--content:not(.slide--multitable) .slide__content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A quote alone on a slide, or alone under its heading, sits in the middle
+   of the space it has. A slide carrying anything else lays the quote out in
+   reading order, the way the notes page does. */
+.deck[data-mode="deck"] .slide__content:has(> blockquote:only-child) {
+  justify-content: center;
+}
+
+.deck[data-mode="deck"]
+  .slide__content:has(> :is(h1, h2, h3, h4, h5, h6):first-child + blockquote:last-child)
+  > blockquote {
+  margin-block: auto;
+}
+
+.deck[data-mode="deck"]
+  .slide:not(.slide--bleed)
+  .slide__content
+  :is(.prose-figure, .prose-diagram, .prose-diagram__canvas) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.deck[data-mode="deck"] .slide:not(.slide--bleed) .slide__content > :is(.prose-figure, .prose-diagram),
+.deck[data-mode="deck"]
+  .slide:not(.slide--bleed)
+  .slide__content
+  :is(.prose-figure, .prose-diagram, .prose-diagram__canvas)
+  > :is(.prose-diagram__canvas, img, svg) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.deck[data-mode="deck"]
+  .slide:not(.slide--bleed)
+  .slide__content
+  :is(.prose-figure > img, .prose-diagram__canvas > svg) {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+
+.deck[data-mode="deck"] .slide__content :is(figcaption, .figure-number-line) {
+  flex: none;
+}
+
+/* KaTeX sets a block's box once and it cannot reflow, so the deck fits it
+   to the stage by zoom instead — see slides/deck.ts. */
+.deck[data-mode="deck"]
+  .slide__content
+  :is(.katex-display, .derivation, .stepwise, .figure-block--step) {
+  flex: none;
+}
+
+/* A numbered plate sits inside its caption wrapper, so the wrapper is the
+   stage's flex item: it takes the frame's own shrink behaviour and hands
+   the squeeze down. */
+.deck[data-mode="deck"]
+  .slide__content
+  .figure-block:has(> :is(.code-shell, .code-tour, .terminal)) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.deck[data-mode="deck"]
+  .slide__content
+  .figure-block
+  > :is(.code-shell, .code-tour, .terminal) {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+/* ---- plates that outrun the stage ----
+   A frame taller than the room the prose leaves keeps its bar, takes the
+   rest of the stage, and scrolls its own body behind a fade at each end,
+   under a band that says how much is left. `fitPlates` in slides/deck.ts
+   marks what needs it and counts the lines. */
+
+.deck[data-mode="deck"] .slide__content:has([data-plate-fill]) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.deck[data-mode="deck"] .slide__content [data-plate-fill] {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Only the marked body and the frames down to it take the room left. */
+.deck[data-mode="deck"]
+  .slide__content
+  [data-plate-fill]
+  > *:not([data-plate-fill], [data-plate-body]) {
+  flex: none;
+}
+
+.deck[data-mode="deck"] .slide__content [data-plate-body] {
+  --plate-fade: 1.4em;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0,
+    #000 var(--plate-fade),
+    #000 calc(100% - var(--plate-fade)),
+    transparent 100%
+  );
+}
+
+.deck[data-mode="deck"] .slide__content [data-plate-scroll]::after {
+  content: "⌄ Scroll · " attr(data-plate-scroll);
+  flex: none;
+  padding: 0.4em 0;
+  border-top: 2px solid var(--frame-line);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgb(var(--ctp-mocha-overlay0-rgb) / 0.18) 0 5px,
+    transparent 5px 11px
+  );
+  font-family: var(--frame-font);
+  font-size: 0.85em;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--subtext);
+}
+
+/* Last resort: a tall element no frame owns scrolls the slide's body. */
+.deck[data-mode="deck"] .slide__body[data-scroll] {
+  overflow-y: auto;
+}
+
+.deck[data-mode="deck"] .slide--bleed .slide__body {
+  padding: 0;
+  justify-content: center;
+}
+
+.deck[data-mode="deck"] .slide--bleed .slide__content {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+.deck[data-mode="deck"] .slide--bleed .slide__content > * {
+  max-width: 100cqw;
+  max-height: 100cqh;
+}
+
+/* ---- the full-bleed animation slide ----
+   The band carries the inline player's own `.mc-controls`, restyled rather
+   than rebuilt, and is the only place restart and speed are shown. */
+
+.slide__mc {
+  position: absolute;
+  top: 1em;
+  left: 1.6em;
+  z-index: 5;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.6875em;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--subtext);
+  pointer-events: none;
+}
+
+.slide__mc .slide__tick {
+  background: var(--green);
+  box-shadow: 0 0 0.5em var(--green);
+}
+
+.slide__mc-name {
+  color: var(--green);
+}
+
+.slide__mc-meta {
+  color: rgb(var(--text-rgb) / 0.45);
+  letter-spacing: 0.1em;
+  text-transform: none;
+}
+
+.deck[data-mode="deck"] .slide--animation .slide__content {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.deck[data-mode="deck"] .slide--animation .mc-figure,
+.deck[data-mode="deck"] .slide--animation .mc-frame,
+.deck[data-mode="deck"] .slide--animation .mc-body {
+  margin: 0;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+}
+
+.deck[data-mode="deck"] .slide--animation .mc-frame {
+  border: 0;
+  background: transparent;
+}
+
+.deck[data-mode="deck"] .slide--animation .mc-canvas-box {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  aspect-ratio: auto;
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--mantle) 0 7px,
+    var(--crust) 7px 14px
+  );
+}
+
+/* The hatch is the letterbox here, so the media rect itself is solid. */
+.deck[data-mode="deck"] .slide--animation .mc-canvas-media {
+  background-image: none;
+  background-color: var(--crust);
+}
+
+.deck[data-mode="deck"] .slide--animation .mc-controlbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  border-top: 0;
+  padding: 2.2em 1.4em 0.9em;
+  background-image: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--crust) 88%, transparent) 65%
+  );
+}
+
+.deck[data-mode="deck"] .slide--animation[data-overlay="hidden"] .mc-controlbar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deck[data-mode="deck"] .slide--animation .mc-controlbar {
+    transition: opacity 240ms var(--ease-out-cubic);
+  }
+}
+
+.deck[data-mode="deck"] .slide--animation .mc-ctrl-extra {
+  display: flex;
+}
+
+.deck[data-mode="deck"] .slide--animation .mc-speed-btn {
+  width: auto;
+  padding: 0 4px;
+}
+
+/* DOM order closes with restart and speed so the inline rows keep their
+   shape; the overlay lays them out the way mock 09 reads. */
+.deck[data-mode="deck"] .slide--animation .mc-restart-btn {
+  order: 1;
+}
+.deck[data-mode="deck"] .slide--animation .mc-speed-btn {
+  order: 2;
+}
+.deck[data-mode="deck"]
+  .slide--animation
+  :is(.mc-scrub-wrapper, .mc-progress-wrapper) {
+  order: 3;
+}
+.deck[data-mode="deck"] .slide--animation .mc-time {
+  order: 4;
+}
+
+/* ---- zoom: RevealZoom's alt-click magnifier ---- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .deck[data-mode="deck"] .deck__stage {
+    transition: transform 200ms var(--ease-out-cubic);
+  }
+}
+
+/* ---- speaker notes panel ---- */
+
+.deck__notes {
+  flex: none;
+  max-height: 30vh;
+  overflow-y: auto;
+  padding: 14px 26px 18px;
+  border-top: 1px solid var(--surface);
+  background-color: var(--mantle);
+  color: var(--subtext);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.deck__notes > * > * {
+  margin: 0 0 0.8em;
+}
+
+.deck__notes[data-empty] .deck__notes-body,
+.deck__notes:not([data-empty]) .deck__notes-empty {
+  display: none;
+}
+
+.deck__notes-empty {
+  margin: 0;
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgb(var(--text-rgb) / 0.45);
+}
+
+/* ---- moves ----
+   One shift drives both the view-transition pseudos and the class-based
+   fallback, so the two paths cannot drift apart. */
+
+:root {
+  --deck-move: 300ms;
+  --deck-shift: 5%;
+}
+
+:root[data-deck-move="right"],
+.slide[data-enter="right"],
+.slide[data-leave="right"] {
+  --deck-dx: var(--deck-shift);
+  --deck-dy: 0%;
+}
+
+:root[data-deck-move="left"],
+.slide[data-enter="left"],
+.slide[data-leave="left"] {
+  --deck-dx: calc(-1 * var(--deck-shift));
+  --deck-dy: 0%;
+}
+
+:root[data-deck-move="down"],
+.slide[data-enter="down"],
+.slide[data-leave="down"] {
+  --deck-dx: 0%;
+  --deck-dy: var(--deck-shift);
+}
+
+:root[data-deck-move="up"],
+.slide[data-enter="up"],
+.slide[data-leave="up"] {
+  --deck-dx: 0%;
+  --deck-dy: calc(-1 * var(--deck-shift));
+}
+
+@keyframes deck-enter {
+  from {
+    opacity: 0;
+    transform: translate(var(--deck-dx), var(--deck-dy));
+  }
+}
+
+@keyframes deck-leave {
+  to {
+    opacity: 0;
+    transform: translate(calc(-1 * var(--deck-dx)), calc(-1 * var(--deck-dy)));
+  }
+}
+
+::view-transition-group(deck-stage) {
+  animation-duration: var(--deck-move);
+  animation-timing-function: var(--ease-out-cubic);
+}
+
+::view-transition-old(deck-stage) {
+  animation: deck-leave var(--deck-move) var(--ease-out-cubic) both;
+}
+
+::view-transition-new(deck-stage) {
+  animation: deck-enter var(--deck-move) var(--ease-out-cubic);
+}
+
+::view-transition-group(.deck-morph) {
+  animation-duration: var(--deck-move);
+  animation-timing-function: var(--ease-out-cubic);
+  /* Travelling elements always ride on top of the stage they left. */
+  z-index: 10;
+}
+
+::view-transition-old(.deck-morph) {
+  animation: none;
+  opacity: 0;
+}
+
+::view-transition-new(.deck-morph) {
+  animation: none;
+  opacity: 1;
+}
+
+.deck[data-mode="deck"] .slide[data-leave] {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deck[data-mode="deck"] .slide[data-enter] {
+    animation: deck-enter var(--deck-move) var(--ease-out-cubic);
+  }
+
+  .deck[data-mode="deck"] .slide[data-leave] {
+    animation: deck-leave var(--deck-move) var(--ease-out-cubic) both;
+  }
+}
+
+/* ---- fragments: fade-in-then-semi-out ---- */
+
+.deck[data-mode="deck"] .slide.is-current .fragment {
+  opacity: 0.14;
+}
+
+.deck[data-mode="deck"] .slide.is-current .fragment[data-fragment="shown"] {
+  opacity: 1;
+  color: var(--subtext);
+}
+
+.deck[data-mode="deck"] .slide.is-current .fragment[data-fragment="current"] {
+  opacity: 1;
+  color: var(--rosewater);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deck[data-mode="deck"] .slide.is-current .fragment {
+    transition:
+      opacity 160ms var(--ease-out-cubic),
+      color 160ms var(--ease-out-cubic);
+  }
+}
+
+.deck[data-mode="deck"] .slide.is-current li.fragment::marker {
+  color: currentColor;
+}
+
+/* ---- presenter console ----
+   The `?presenter` window: the same deck re-laid as a second screen. The
+   stage is the NOW preview; NEXT is a copy of a slide already on the page. */
+
+.deck[data-presenter] {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 0.45fr) auto auto;
+  grid-template-areas:
+    "bar bar"
+    "now next"
+    "notes notes"
+    "panel panel"
+    "rail rail";
+  gap: 1px;
+  height: 100dvh;
+  background: var(--surface);
+}
+
+.deck[data-presenter] .presenter__bar {
+  grid-area: bar;
+}
+
+.deck[data-presenter] .presenter__pane--now {
+  grid-area: now;
+}
+
+.deck[data-presenter] .presenter__pane--next {
+  grid-area: next;
+}
+
+.deck[data-presenter] .presenter__pane--notes {
+  grid-area: notes;
+}
+
+.deck[data-presenter] .deck__notes {
+  grid-area: panel;
+}
+
+.deck[data-presenter] .deck__rail {
+  grid-area: rail;
+}
+
+.presenter__bar {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  padding: 12px 26px;
+  background-color: var(--crust);
+  background-image: var(--deck-scan);
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--subtext);
+}
+
+.presenter__count {
+  flex: none;
+  color: var(--rosewater);
+}
+
+.presenter__timer {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+}
+
+/* The molten tick when the clock runs, cast when it is held. */
+.presenter__pulse[data-zone="ahead"] {
+  background: var(--deck-cast);
+  box-shadow: none;
+}
+
+.presenter__elapsed {
+  min-width: 5.5ch;
+  font-size: 1.9rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.presenter__clock {
+  flex: none;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.presenter__key {
+  border: 1px solid var(--surface);
+  background: var(--mantle);
+  color: var(--subtext);
+  font: inherit;
+  letter-spacing: 0.14em;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.presenter__key:hover {
+  border-color: var(--peach);
+  color: var(--peach);
+}
+
+.presenter__key:focus-visible {
+  outline: 2px solid var(--peach);
+  outline-offset: 2px;
+}
+
+.presenter__pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px 16px 16px;
+  background: var(--base);
+}
+
+.presenter__pane--notes {
+  overflow-y: auto;
+}
+
+.presenter__label {
+  flex: none;
+  margin: 0 0 10px;
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgb(var(--text-rgb) / 0.45);
+}
+
+/* The frame is the container the preview measures itself against, so the
+   stage keeps 16:9 inside whatever room the pane has. */
+.presenter__frame {
+  container-type: size;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+
+.deck[data-presenter] .presenter__frame > .deck__stage {
+  flex: none;
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--surface);
+}
+
+.presenter__notes {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.presenter__notes > * {
+  margin: 0 0 0.8em;
+}
+
+.presenter__notes-empty {
+  margin: 0;
+  font-family: "Ellograph CF", monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgb(var(--text-rgb) / 0.45);
+}
+
+.presenter__pane--notes:not([data-empty]) .presenter__notes-empty,
+.presenter__pane--notes[data-empty] .presenter__notes {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .deck[data-presenter] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "bar"
+      "now"
+      "next"
+      "notes"
+      "panel"
+      "rail";
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.6fr) auto auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .deck__rail {
+    padding: 10px 14px;
+    gap: 0.7rem;
+  }
+  .deck__slug {
+    max-width: 40%;
+  }
+}
