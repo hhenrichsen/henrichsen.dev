@@ -141,9 +141,10 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
           display: none !important;
         }
         /* No JS: nothing can activate the player, so the poster is the
-           permanent representation and the static chrome's buttons would
-           just be dead. */
-        .mc-controls[data-mc-static] button {
+           permanent representation and the player's buttons — fullscreen
+           included, since the Fullscreen API is script-only — are dead. */
+        .mc-controls[data-mc-static] button,
+        .mc-frame__fullscreen {
           display: none !important;
         }
         /* No JS: the fiddle can't activate, so copy/run/reset and the

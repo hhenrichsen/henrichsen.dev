@@ -45,6 +45,28 @@ test.describe("poster sizing", () => {
   });
 });
 
+test.describe("the no-JS contract", () => {
+  test("the poster is the whole player: no control is left visible but dead", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto(DEMO_PATH);
+
+    const figure = motionCanvasFigures(page).first();
+    await expect(figure.locator(".mc-poster")).toBeVisible();
+    // Fullscreen included: the Fullscreen API is script-only, so the button
+    // could never do anything here.
+    await expect(figure.locator(".mc-frame__fullscreen")).toBeHidden();
+    const buttons = figure.locator(".mc-controls[data-mc-static] button");
+    const count = await buttons.count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) await expect(buttons.nth(i)).toBeHidden();
+
+    await context.close();
+  });
+});
+
 test.describe("no-cache facade", () => {
   test("nothing engine-related loads or plays before activation", async ({ page }) => {
     const requestUrls: string[] = [];
