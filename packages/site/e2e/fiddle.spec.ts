@@ -931,12 +931,12 @@ test.describe("output drawer", () => {
       .toBe(true);
 
     const toggle = drawer.locator(".fiddle-drawer__toggle");
-    await expect(toggle).toHaveText("▸ Expand");
+    await expect(toggle).toHaveText("Expand");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
     await toggle.click();
     await expect(drawer).toHaveAttribute("data-open", "true");
-    await expect(toggle).toHaveText("▾ Collapse");
+    await expect(toggle).toHaveText("Collapse");
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
 
     const lines = drawer.locator(".fiddle-drawer__line");
@@ -946,7 +946,7 @@ test.describe("output drawer", () => {
 
     await toggle.click();
     await expect(drawer).toHaveAttribute("data-open", "false");
-    await expect(toggle).toHaveText("▸ Expand");
+    await expect(toggle).toHaveText("Expand");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 });

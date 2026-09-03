@@ -10,6 +10,7 @@
     "build": "MC_POSTERS_REQUIRED=1 bun run posters && bun run fiddle-vendor && astro build",
     "preview": "astro preview",
     "astro": "astro",
+    "icons": "bun scripts/build-icons.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
@@ -29,7 +30,6 @@
     "@henrichsen.dev/plugins": "workspace:*",
     "astro": "^5.7.14",
     "astro-pagefind": "^1.8.3",
-    "feather-icons": "^4.29.2",
     "henrichsen.dev": "file:../..",
     "katex": "^0.16.22",
     "mdast-util-to-string": "^4.0.0",

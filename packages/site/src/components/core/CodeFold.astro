@@ -14,9 +14,11 @@
   }
 
   // The toggle's own label names the action available, not the current
-  // state: "▸ Expand" while collapsed, "▾ Collapse" while open.
+  // state. Its caret turns with the drawer (global.css), so only the word
+  // changes here.
   function setDrawerLabel(toggleEl: Element, open: boolean) {
-    toggleEl.textContent = open ? "▾ Collapse" : "▸ Expand";
+    const label = toggleEl.querySelector(".fiddle-drawer__toggle-label");
+    if (label) label.textContent = open ? "Collapse" : "Expand";
   }
 
   // A 0fr grid row (the collapse animation) still leaves its content

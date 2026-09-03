@@ -1,5 +1,5 @@
 ---
-import FeatherIcon from "./FeatherIcon.astro";
+import Icon from "./Icon.astro";
 import AstroLogo from "./AstroLogo.astro";
 ---
 
@@ -17,8 +17,10 @@ import AstroLogo from "./AstroLogo.astro";
       <span class="shell-footer__copy">
         <span>&copy; {new Date().getFullYear()} Hunter Henrichsen.</span>
         <span>Built with</span>
-        <a href="https://github.com/hhenrichsen/henrichsen.dev" class="shell-footer__built-icon"
-          ><FeatherIcon name="heart" class="icon-1" stroke="var(--green)" /></a
+        <a
+          href="https://github.com/hhenrichsen/henrichsen.dev"
+          class="shell-footer__built-icon shell-footer__heart"
+          aria-label="Love, and this site's source"><Icon name="heart" /></a
         >
         <span>and</span>
         <a href="https://astro.build/" class="shell-footer__built-icon"><AstroLogo /></a>
@@ -101,6 +103,10 @@ import AstroLogo from "./AstroLogo.astro";
     display: inline-flex;
     align-items: center;
     color: inherit;
+  }
+
+  .shell-footer__heart {
+    color: var(--green);
   }
 
   .shell-footer__built-icon :global(svg) {

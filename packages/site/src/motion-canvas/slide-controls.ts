@@ -1,3 +1,14 @@
+import {
+  MC_CLASS,
+  MC_CONTROL,
+  MC_FIRST_SEGMENT_LABEL,
+  formatTime,
+  segmentFlex,
+  timeReadout,
+  controlMarkup,
+} from "@henrichsen.dev/plugins/mc-controls";
+import { MC_ICONS } from "../icons/controls";
+
 export interface SegmentInfo {
   slideName: string | null;
   start: number;
@@ -6,13 +17,6 @@ export interface SegmentInfo {
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
-}
-
-function formatTime(seconds: number): string {
-  const total = Math.max(0, Math.floor(seconds));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
 }
 
 export class McSlideControls extends HTMLElement {
@@ -51,29 +55,29 @@ export class McSlideControls extends HTMLElement {
   };
 
   connectedCallback(): void {
-    this.className = "mc-controls";
+    this.className = MC_CLASS.controls;
 
     const prev = document.createElement("button");
-    prev.className = "mc-ctrl-btn";
-    prev.setAttribute("aria-label", "Previous slide");
+    prev.className = MC_CLASS.button;
+    prev.setAttribute("aria-label", MC_CONTROL.previous.label);
     prev.disabled = true;
-    prev.textContent = "«";
+    prev.innerHTML = controlMarkup("previous", MC_ICONS);
 
     const progressBar = document.createElement("div");
-    progressBar.className = "mc-progress-bar";
+    progressBar.className = MC_CLASS.progressBar;
 
     const progressWrapper = document.createElement("div");
-    progressWrapper.className = "mc-progress-wrapper";
+    progressWrapper.className = MC_CLASS.progressWrapper;
     progressWrapper.appendChild(progressBar);
 
     const next = document.createElement("button");
-    next.className = "mc-ctrl-btn";
-    next.setAttribute("aria-label", "Next slide");
-    next.textContent = "»";
+    next.className = MC_CLASS.button;
+    next.setAttribute("aria-label", MC_CONTROL.next.label);
+    next.innerHTML = controlMarkup("next", MC_ICONS);
 
     const timeLabel = document.createElement("span");
-    timeLabel.className = "mc-time";
-    timeLabel.textContent = "0:00 / 0:00";
+    timeLabel.className = MC_CLASS.time;
+    timeLabel.textContent = timeReadout(0, 0, 1);
 
     this.appendChild(prev);
     this.appendChild(progressWrapper);
@@ -127,22 +131,19 @@ export class McSlideControls extends HTMLElement {
 
     for (let i = 0; i < segments.length; i++) {
       const segDiv = document.createElement("div");
-      segDiv.className = "mc-segment";
+      segDiv.className = MC_CLASS.segment;
       const seg = segments[i];
       const name = seg.slideName;
       if (name) {
         segDiv.title = name;
       }
-      // Duration-proportional width, not an equal split — mirrors the
-      // `flex: <duration> 1 0` the remark plugin's static markup sets on
-      // the corresponding segment.
-      segDiv.style.flex = `${Math.max(1, seg.end - seg.start)} 1 0`;
+      segDiv.style.flex = segmentFlex(seg);
 
       const railDiv = document.createElement("div");
-      railDiv.className = "mc-segment-rail";
+      railDiv.className = MC_CLASS.segmentRail;
 
       const fillDiv = document.createElement("div");
-      fillDiv.className = "mc-segment-fill";
+      fillDiv.className = MC_CLASS.segmentFill;
       railDiv.appendChild(fillDiv);
       segDiv.appendChild(railDiv);
 
@@ -202,17 +203,15 @@ export class McSlideControls extends HTMLElement {
     const hasLabels = segments.some((s) => s.slideName !== null);
     if (hasLabels) {
       this.labelRow = document.createElement("div");
-      this.labelRow.className = "mc-label-row";
+      this.labelRow.className = MC_CLASS.labelRow;
 
       for (const [index, seg] of segments.entries()) {
         const label = document.createElement("span");
-        label.className = "mc-segment-label";
-        // Same duration-weighted flex as the corresponding segment, so the
-        // label stays centered under it instead of a plain equal split.
-        label.style.flex = `${Math.max(1, seg.end - seg.start)} 1 0`;
+        label.className = MC_CLASS.segmentLabel;
+        label.style.flex = segmentFlex(seg);
         label.textContent = seg.slideName ?? "";
         if (index === 0) {
-          label.textContent = "Start";
+          label.textContent = MC_FIRST_SEGMENT_LABEL;
         } else if (seg.slideName) {
           label.title = seg.slideName;
         }
@@ -228,7 +227,7 @@ export class McSlideControls extends HTMLElement {
   setActive(index: number): void {
     if (
       index === this.activeIndex &&
-      this.segmentElements[index]?.classList.contains("mc-segment-active")
+      this.segmentElements[index]?.classList.contains(MC_CLASS.segmentActive)
     ) {
       return;
     }
@@ -238,7 +237,7 @@ export class McSlideControls extends HTMLElement {
     for (let i = 0; i < this.segmentElements.length; i++) {
       const el = this.segmentElements[i];
       const isActive = i === index;
-      el.classList.toggle("mc-segment-active", isActive);
+      el.classList.toggle(MC_CLASS.segmentActive, isActive);
 
       if (!isActive) el.classList.remove("mc-segment-looping");
 
@@ -312,7 +311,7 @@ export class McSlideControls extends HTMLElement {
     const shown = seg
       ? Math.min(Math.max(currentFrame, seg.start), seg.end)
       : Math.min(currentFrame, totalFrames);
-    this.timeLabel.textContent = `${formatTime(shown / this.fps)} / ${formatTime(totalFrames / this.fps)}`;
+    this.timeLabel.textContent = timeReadout(shown, totalFrames, this.fps);
   }
 
   private scrubFromClientX(clientX: number): void {

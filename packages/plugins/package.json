@@ -6,6 +6,7 @@
     "./remark": "./src/remark-motion-canvas.ts",
     "./remark-prose": "./src/remark-prose.ts",
     "./remark-garden": "./src/remark-garden.ts",
+    "./mc-controls": "./src/mc-controls.ts",
     "./wikilink": "./src/wikilink.ts",
     "./markdown-scan": "./src/markdown-scan.ts",
     "./vite": "./src/vite-motion-canvas.ts",

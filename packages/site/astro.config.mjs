@@ -31,6 +31,9 @@ import {
   resolveWikilink,
 } from "./src/util/contentIndex.ts";
 import { buildVocabulary } from "./src/search/vocabulary.ts";
+import { caretRight, chevronLeft, chevronRight } from "./src/icons/index.ts";
+import { iconMarkup } from "./src/icons/markup.ts";
+import { MC_ICONS } from "./src/icons/controls.ts";
 import { formatDotDate } from "./src/util/formatDate.ts";
 import {
   remarkStepwise,
@@ -177,7 +180,16 @@ export default defineConfig({
       remarkResult,
       // Before remarkCodeShell: a tour owns the fence it wraps, and
       // code-shell would otherwise render it as an ordinary plate.
-      remarkTour,
+      [
+        remarkTour,
+        {
+          icons: {
+            fold: iconMarkup(caretRight),
+            prev: iconMarkup(chevronLeft),
+            next: iconMarkup(chevronRight),
+          },
+        },
+      ],
       remarkTerminal,
       remarkMarginFootnotes,
       remarkAdmonition,
@@ -186,8 +198,8 @@ export default defineConfig({
       // ordinary content of this page.
       [remarkTransclude, { resolveSection, formatDate: formatDotDate }],
       [remarkWikilink, { resolve: resolveWikilink }],
-      remarkMotionCanvas,
-      remarkCodeShell,
+      [remarkMotionCanvas, { icons: MC_ICONS, foldIcon: iconMarkup(caretRight) }],
+      [remarkCodeShell, { icons: { fold: iconMarkup(caretRight) } }],
       remarkQuoteAttribution,
       remarkFigure,
       remarkTableWrap,

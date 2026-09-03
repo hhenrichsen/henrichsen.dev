@@ -1,0 +1,15 @@
+---
+// One Nucleo icon, inlined at build time. It draws in `currentColor` and
+// sizes to the control's font size, so the control alone decides colour and
+// scale. The icon is decoration: the accessible name belongs on the control.
+import { ICONS, type IconName } from "../../icons";
+
+interface Props {
+  name: IconName;
+  class?: string;
+}
+
+const { name, class: className } = Astro.props;
+---
+
+<span class:list={["icon", className]} aria-hidden="true" set:html={ICONS[name]} />

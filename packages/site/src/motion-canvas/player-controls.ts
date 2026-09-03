@@ -1,3 +1,12 @@
+import {
+  MC_CLASS,
+  MC_CONTROL,
+  formatTime,
+  timeReadout,
+  controlMarkup,
+} from "@henrichsen.dev/plugins/mc-controls";
+import { MC_ICONS } from "../icons/controls";
+
 export interface PlayerControlsCallbacks {
   onToggle: (playing: boolean) => void;
   onSeek: (frame: number) => void;
@@ -5,13 +14,6 @@ export interface PlayerControlsCallbacks {
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
-}
-
-function formatTime(seconds: number): string {
-  const total = Math.max(0, Math.floor(seconds));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
 }
 
 export class McPlayerControls extends HTMLElement {
@@ -43,12 +45,12 @@ export class McPlayerControls extends HTMLElement {
   };
 
   connectedCallback(): void {
-    this.className = "mc-controls mc-player-controls";
+    this.className = `${MC_CLASS.controls} mc-player-controls`;
 
     const playBtn = document.createElement("button");
-    playBtn.className = "mc-ctrl-btn mc-play-btn";
-    playBtn.setAttribute("aria-label", "Play");
-    playBtn.textContent = "▶";
+    playBtn.className = `${MC_CLASS.button} ${MC_CLASS.play}`;
+    playBtn.setAttribute("aria-label", MC_CONTROL.play.label);
+    playBtn.innerHTML = controlMarkup("play", MC_ICONS);
     playBtn.addEventListener("click", () => {
       // The icon only ever reflects onStateChanged; clicking just requests
       // the opposite of the current (engine-driven) state.
@@ -56,19 +58,19 @@ export class McPlayerControls extends HTMLElement {
     });
 
     const wrapper = document.createElement("div");
-    wrapper.className = "mc-scrub-wrapper";
+    wrapper.className = MC_CLASS.scrubWrapper;
 
     const track = document.createElement("div");
-    track.className = "mc-scrub-track";
+    track.className = MC_CLASS.scrubTrack;
     track.tabIndex = 0;
     track.setAttribute("role", "slider");
-    track.setAttribute("aria-label", "Seek");
+    track.setAttribute("aria-label", MC_CONTROL.seek.label);
     track.setAttribute("aria-valuemin", "0");
     track.setAttribute("aria-valuemax", "0");
     track.setAttribute("aria-valuenow", "0");
 
     const fill = document.createElement("div");
-    fill.className = "mc-scrub-fill";
+    fill.className = MC_CLASS.scrubFill;
     track.appendChild(fill);
 
     track.addEventListener("pointerdown", (event) => {
@@ -108,8 +110,8 @@ export class McPlayerControls extends HTMLElement {
     wrapper.appendChild(track);
 
     const timeLabel = document.createElement("span");
-    timeLabel.className = "mc-time";
-    timeLabel.textContent = "0:00 / 0:00";
+    timeLabel.className = MC_CLASS.time;
+    timeLabel.textContent = timeReadout(0, 0, 1);
 
     this.appendChild(playBtn);
     this.appendChild(wrapper);
@@ -140,8 +142,9 @@ export class McPlayerControls extends HTMLElement {
 
   setPlaying(playing: boolean): void {
     this.playing = playing;
-    this.playBtn.textContent = playing ? "⏸" : "▶";
-    this.playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
+    const control = playing ? MC_CONTROL.pause : MC_CONTROL.play;
+    this.playBtn.innerHTML = controlMarkup(playing ? "pause" : "play", MC_ICONS);
+    this.playBtn.setAttribute("aria-label", control.label);
   }
 
   setDuration(durationFrames: number): void {
@@ -160,9 +163,7 @@ export class McPlayerControls extends HTMLElement {
   }
 
   private updateTimeLabel(): void {
-    this.timeLabel.textContent = `${formatTime(
-      this.currentFrame / this.fps,
-    )} / ${formatTime(this.duration / this.fps)}`;
+    this.timeLabel.textContent = timeReadout(this.currentFrame, this.duration, this.fps);
   }
 
   private seekFromClientX(clientX: number): void {

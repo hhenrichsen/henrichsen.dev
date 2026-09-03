@@ -11,6 +11,16 @@ import type {
   PosterManifestEntry,
   PosterManifestSlide,
 } from "./types";
+import {
+  MC_CLASS,
+  MC_CONTROL,
+  MC_FIRST_SEGMENT_LABEL,
+  segmentBounds,
+  segmentFlex,
+  timeReadout,
+  controlMarkup,
+} from "./mc-controls";
+import type { McGlyphControl, McIcons } from "./mc-controls";
 import type { MotionCanvasRegistry } from "./registry";
 import { blockKey } from "./registry";
 import {
@@ -29,6 +39,12 @@ interface MdxJsxTextNode {
   value: string;
 }
 
+/** Raw markup a control carries — the site's injected icon. */
+interface MdxJsxHtmlNode {
+  type: "html";
+  value: string;
+}
+
 interface MdxJsxFlowElement {
   type: "mdxJsxFlowElement";
   name: string;
@@ -36,7 +52,7 @@ interface MdxJsxFlowElement {
   // A raw mdast `code` node is a legal child: it's how a fiddle figure hands
   // its static view off to code-shell, which runs later in the same remark
   // pipeline and replaces it in place.
-  children: Array<MdxJsxFlowElement | MdxJsxTextNode | Code>;
+  children: Array<MdxJsxFlowElement | MdxJsxTextNode | MdxJsxHtmlNode | Code>;
 }
 
 export interface MotionCanvasOptions {
@@ -52,6 +68,13 @@ export interface MotionCanvasOptions {
   // Defaults to production builds (or MC_POSTERS_REQUIRED=1): a scene
   // missing a poster throws instead of silently rendering without one.
   postersRequired?: boolean;
+  /**
+   * Icon markup per control, from the site. Without it a control falls back
+   * to its text glyph — this package ships no icons of its own.
+   */
+  icons?: McIcons;
+  /** The fold caret on the fiddle output drawer. Defaults to its glyph. */
+  foldIcon?: string;
 }
 
 export interface ParsedMeta {
@@ -95,11 +118,8 @@ interface ManifestCacheEntry {
 
 const manifestCache = new Map<string, ManifestCacheEntry>();
 
-// Reloads the manifest only when its mtime has changed, instead of caching it
-// once at plugin construction. In dev, `bun run posters` regenerates the
-// manifest after the Astro dev server has already built its remark plugin
-// pipeline once — without this, poster entries rendered mid-session would
-// never show up until the dev server restarted.
+// Keyed on mtime, not cached once: `bun run posters` rewrites the manifest
+// while the dev server holds a built plugin pipeline.
 function loadPosterManifestCached(manifestPath: string): PosterManifest | null {
   let mtimeMs: number;
   try {
@@ -128,22 +148,17 @@ export function generateHash(content: string): string {
   return createHash("sha256").update(content).digest("hex").slice(0, 16);
 }
 
-// motion-canvas hashes are content-only (unprefixed) to keep every existing
-// poster's content address stable; fiddle hashes are prefixed so identical
-// source registered under both kinds (one fence a player, another a fiddle)
-// gets two independent registry/poster entries instead of colliding.
+// Motion-canvas hashes stay unprefixed, so every existing poster keeps its
+// content address; a fiddle prefix keeps identical source under both kinds
+// from colliding.
 export function blockHash(code: string, kind: "motion-canvas" | "fiddle"): string {
   return generateHash(kind === "fiddle" ? `fiddle:${code}` : code);
 }
 
-// Registry/runtime identity for one fence, distinct from `hash` (its source
-// content address). Two fences can share source and differ in the meta that
-// reaches the runtime — size, poster frame, autoplay, title, caption — so a
-// registry keyed on the source hash alone keeps only whichever fence
-// registered last, and the other one resolves to the wrong entry. The source
-// hash stays the prefix so a scene is still identifiable at a glance in the
-// DOM and in virtual module ids. Poster files address by `hash` +
-// posterVariantId and are unaffected by this key.
+// Registry identity for one fence: its source hash plus the meta that
+// reaches the runtime, since two fences can share source and differ in size,
+// poster frame, autoplay, title or caption. Poster files address by `hash` +
+// posterVariantId instead.
 export function blockId(block: MotionCanvasBlock): string {
   const variant = JSON.stringify([
     block.title ?? null,
@@ -229,37 +244,52 @@ export function posterVariantId(
   return `${hash}:${width}x${height}:${posterSelector(poster)}`;
 }
 
-function formatStaticTime(seconds: number): string {
-  const total = Math.max(0, Math.floor(seconds));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
 interface StaticSegment {
   start: number;
   end: number;
   slideName: string | null;
 }
 
-// Mirrors MotionCanvasPresenter.getSegments() in the site runtime exactly:
-// segment boundaries fall at Math.round(time * fps), and any zero-length
-// segment (typically a leading one, when the first slide starts at time 0)
-// is dropped.
 function computeStaticSegments(
   slides: PosterManifestSlide[],
   fps: number,
   durationFrames: number,
 ): StaticSegment[] {
-  const segments: StaticSegment[] = [];
-  for (let i = 0; i <= slides.length; i++) {
-    const start = i === 0 ? 0 : Math.round(slides[i - 1]!.time * fps);
-    const end =
-      i === slides.length ? durationFrames : Math.round(slides[i]!.time * fps);
-    const slideName = i === 0 ? null : slides[i - 1]!.name;
-    segments.push({ start, end, slideName });
-  }
-  return segments.filter((s) => s.end > s.start);
+  return segmentBounds(
+    slides.map((slide) => slide.time),
+    fps,
+    durationFrames,
+  ).map(({ start, end, wait }) => ({
+    start,
+    end,
+    slideName: wait < 0 ? null : slides[wait]!.name,
+  }));
+}
+
+function controlButton(
+  className: string,
+  control: McGlyphControl,
+  icons: McIcons | undefined,
+  disabled = false,
+): MdxJsxFlowElement {
+  const markup = controlMarkup(control, icons);
+  return {
+    type: "mdxJsxFlowElement",
+    name: "button",
+    attributes: [
+      { type: "mdxJsxAttribute", name: "class", value: className },
+      { type: "mdxJsxAttribute", name: "type", value: "button" },
+      ...(disabled
+        ? [{ type: "mdxJsxAttribute" as const, name: "disabled", value: null }]
+        : []),
+      { type: "mdxJsxAttribute", name: "aria-label", value: MC_CONTROL[control].label },
+    ],
+    children: [
+      markup.startsWith("<")
+        ? { type: "html", value: markup }
+        : { type: "text", value: markup },
+    ],
+  };
 }
 
 // Static, pre-hydration player chrome for a non-slide scene. Mirrors the
@@ -269,47 +299,42 @@ function computeStaticSegments(
 // other with no layout jump.
 function createStaticPlayerControls(
   entry: PosterManifestEntry | null,
+  icons: McIcons | undefined,
 ): MdxJsxFlowElement {
   const durationFrames = entry?.durationFrames ?? 0;
   const fps = entry?.fps ?? 30;
-  const durationLabel = formatStaticTime(durationFrames / fps);
 
   return {
     type: "mdxJsxFlowElement",
     name: "div",
     attributes: [
-      { type: "mdxJsxAttribute", name: "class", value: "mc-controls" },
+      { type: "mdxJsxAttribute", name: "class", value: MC_CLASS.controls },
       { type: "mdxJsxAttribute", name: "data-mc-static", value: "true" },
     ],
     children: [
-      {
-        type: "mdxJsxFlowElement",
-        name: "button",
-        attributes: [
-          {
-            type: "mdxJsxAttribute",
-            name: "class",
-            value: "mc-ctrl-btn mc-play-btn mc-play",
-          },
-          { type: "mdxJsxAttribute", name: "type", value: "button" },
-          { type: "mdxJsxAttribute", name: "aria-label", value: "Play" },
-        ],
-        children: [{ type: "text", value: "▶" }],
-      },
+      controlButton(
+        `${MC_CLASS.button} ${MC_CLASS.play}`,
+        "play",
+        icons,
+      ),
       {
         type: "mdxJsxFlowElement",
         name: "div",
         attributes: [
-          { type: "mdxJsxAttribute", name: "class", value: "mc-scrub-wrapper" },
+          { type: "mdxJsxAttribute", name: "class", value: MC_CLASS.scrubWrapper },
         ],
         children: [
           {
             type: "mdxJsxFlowElement",
             name: "div",
             attributes: [
-              { type: "mdxJsxAttribute", name: "class", value: "mc-scrub-track" },
+              { type: "mdxJsxAttribute", name: "class", value: MC_CLASS.scrubTrack },
               { type: "mdxJsxAttribute", name: "role", value: "slider" },
-              { type: "mdxJsxAttribute", name: "aria-label", value: "Seek" },
+              {
+                type: "mdxJsxAttribute",
+                name: "aria-label",
+                value: MC_CONTROL.seek.label,
+              },
               { type: "mdxJsxAttribute", name: "aria-valuemin", value: "0" },
               {
                 type: "mdxJsxAttribute",
@@ -323,7 +348,7 @@ function createStaticPlayerControls(
                 type: "mdxJsxFlowElement",
                 name: "div",
                 attributes: [
-                  { type: "mdxJsxAttribute", name: "class", value: "mc-scrub-fill" },
+                  { type: "mdxJsxAttribute", name: "class", value: MC_CLASS.scrubFill },
                   {
                     type: "mdxJsxAttribute",
                     name: "style",
@@ -339,8 +364,8 @@ function createStaticPlayerControls(
       {
         type: "mdxJsxFlowElement",
         name: "span",
-        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-time" }],
-        children: [{ type: "text", value: `0:00 / ${durationLabel}` }],
+        attributes: [{ type: "mdxJsxAttribute", name: "class", value: MC_CLASS.time }],
+        children: [{ type: "text", value: timeReadout(0, durationFrames, fps) }],
       },
     ],
   };
@@ -353,26 +378,26 @@ function createStaticPlayerControls(
 // uses once it hydrates, so segment count/names/order match exactly.
 function createStaticSlideControls(
   entry: PosterManifestEntry | null,
+  icons: McIcons | undefined,
 ): MdxJsxFlowElement {
   const durationFrames = entry?.durationFrames ?? 0;
   const fps = entry?.fps ?? 30;
-  const durationLabel = formatStaticTime(durationFrames / fps);
   const segments = computeStaticSegments(entry?.slides ?? [], fps, durationFrames);
 
   const segmentNodes: MdxJsxFlowElement[] = segments.map((seg, index) => {
-    // Segment width is proportional to its duration in frames, not an
-    // equal split — `flex-basis: 0` with a duration-weighted `flex-grow`
-    // tracks its share of the total duration.
     const attributes: MdxJsxAttribute[] = [
       {
         type: "mdxJsxAttribute",
         name: "class",
-        value: index === 0 ? "mc-segment mc-segment-active" : "mc-segment",
+        value:
+          index === 0
+            ? `${MC_CLASS.segment} ${MC_CLASS.segmentActive}`
+            : MC_CLASS.segment,
       },
       {
         type: "mdxJsxAttribute",
         name: "style",
-        value: `flex: ${Math.max(1, seg.end - seg.start)} 1 0`,
+        value: `flex: ${segmentFlex(seg)}`,
       },
     ];
     if (seg.slideName) {
@@ -387,14 +412,14 @@ function createStaticSlideControls(
           type: "mdxJsxFlowElement",
           name: "div",
           attributes: [
-            { type: "mdxJsxAttribute", name: "class", value: "mc-segment-rail" },
+            { type: "mdxJsxAttribute", name: "class", value: MC_CLASS.segmentRail },
           ],
           children: [
             {
               type: "mdxJsxFlowElement",
               name: "div",
               attributes: [
-                { type: "mdxJsxAttribute", name: "class", value: "mc-segment-fill" },
+                { type: "mdxJsxAttribute", name: "class", value: MC_CLASS.segmentFill },
                 {
                   type: "mdxJsxAttribute",
                   name: "style",
@@ -414,7 +439,9 @@ function createStaticSlideControls(
     {
       type: "mdxJsxFlowElement",
       name: "div",
-      attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-progress-bar" }],
+      attributes: [
+        { type: "mdxJsxAttribute", name: "class", value: MC_CLASS.progressBar },
+      ],
       children: segmentNodes,
     },
   ];
@@ -422,23 +449,23 @@ function createStaticSlideControls(
     progressWrapperChildren.push({
       type: "mdxJsxFlowElement",
       name: "div",
-      attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-label-row" }],
-      // Same duration-weighted flex as the corresponding segment above, so
-      // each label stays centered under its segment instead of a plain
-      // equal split.
+      attributes: [{ type: "mdxJsxAttribute", name: "class", value: MC_CLASS.labelRow }],
       children: segments.map((seg, index) => ({
         type: "mdxJsxFlowElement",
         name: "span",
         attributes: [
-          { type: "mdxJsxAttribute", name: "class", value: "mc-segment-label" },
+          { type: "mdxJsxAttribute", name: "class", value: MC_CLASS.segmentLabel },
           {
             type: "mdxJsxAttribute",
             name: "style",
-            value: `flex: ${Math.max(1, seg.end - seg.start)} 1 0`,
+            value: `flex: ${segmentFlex(seg)}`,
           },
         ],
         children: [
-          { type: "text", value: index === 0 ? "Start" : (seg.slideName ?? "") },
+          {
+            type: "text",
+            value: index === 0 ? MC_FIRST_SEGMENT_LABEL : (seg.slideName ?? ""),
+          },
         ],
       })),
     });
@@ -448,47 +475,25 @@ function createStaticSlideControls(
     type: "mdxJsxFlowElement",
     name: "div",
     attributes: [
-      { type: "mdxJsxAttribute", name: "class", value: "mc-controls" },
+      { type: "mdxJsxAttribute", name: "class", value: MC_CLASS.controls },
       { type: "mdxJsxAttribute", name: "data-mc-static", value: "true" },
     ],
     children: [
-      {
-        type: "mdxJsxFlowElement",
-        name: "button",
-        attributes: [
-          { type: "mdxJsxAttribute", name: "class", value: "mc-ctrl-btn" },
-          { type: "mdxJsxAttribute", name: "type", value: "button" },
-          { type: "mdxJsxAttribute", name: "disabled", value: null },
-          { type: "mdxJsxAttribute", name: "aria-label", value: "Previous slide" },
-        ],
-        children: [{ type: "text", value: "«" }],
-      },
+      controlButton(MC_CLASS.button, "previous", icons, true),
       {
         type: "mdxJsxFlowElement",
         name: "div",
         attributes: [
-          { type: "mdxJsxAttribute", name: "class", value: "mc-progress-wrapper" },
+          { type: "mdxJsxAttribute", name: "class", value: MC_CLASS.progressWrapper },
         ],
         children: progressWrapperChildren,
       },
-      {
-        type: "mdxJsxFlowElement",
-        name: "button",
-        attributes: [
-          { type: "mdxJsxAttribute", name: "class", value: "mc-ctrl-btn" },
-          { type: "mdxJsxAttribute", name: "type", value: "button" },
-          ...(segments.length <= 1
-            ? [{ type: "mdxJsxAttribute" as const, name: "disabled", value: null }]
-            : []),
-          { type: "mdxJsxAttribute", name: "aria-label", value: "Next slide" },
-        ],
-        children: [{ type: "text", value: "»" }],
-      },
+      controlButton(MC_CLASS.button, "next", icons, segments.length <= 1),
       {
         type: "mdxJsxFlowElement",
         name: "span",
-        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-time" }],
-        children: [{ type: "text", value: `0:00 / ${durationLabel}` }],
+        attributes: [{ type: "mdxJsxAttribute", name: "class", value: MC_CLASS.time }],
+        children: [{ type: "text", value: timeReadout(0, durationFrames, fps) }],
       },
     ],
   };
@@ -497,32 +502,29 @@ function createStaticSlideControls(
 function createControlsNode(
   block: MotionCanvasBlock,
   poster: PosterManifestEntry | null,
+  icons: McIcons | undefined,
 ): MdxJsxFlowElement {
   return block.hasSlides
-    ? createStaticSlideControls(poster)
-    : createStaticPlayerControls(poster);
+    ? createStaticSlideControls(poster, icons)
+    : createStaticPlayerControls(poster, icons);
 }
 
 // A standalone player has no header, so fullscreen rides the control bar
 // as one more square button. Wired up by BaseLayout.astro's page-chrome
 // click delegate rather than the lazy motion-canvas runtime chunk, so it
 // works pre-activation.
-function createFullscreenButton(): MdxJsxFlowElement {
-  return {
-    type: "mdxJsxFlowElement",
-    name: "button",
-    attributes: [
-      {
-        type: "mdxJsxAttribute",
-        name: "class",
-        value: "mc-ctrl-btn mc-frame__fullscreen",
-      },
-      { type: "mdxJsxAttribute", name: "type", value: "button" },
-      { type: "mdxJsxAttribute", name: "aria-pressed", value: "false" },
-      { type: "mdxJsxAttribute", name: "aria-label", value: "Fullscreen" },
-    ],
-    children: [{ type: "text", value: "⛶" }],
-  };
+function createFullscreenButton(icons: McIcons | undefined): MdxJsxFlowElement {
+  const button = controlButton(
+    `${MC_CLASS.button} mc-frame__fullscreen`,
+    "fullscreen",
+    icons,
+  );
+  button.attributes.push({
+    type: "mdxJsxAttribute",
+    name: "aria-pressed",
+    value: "false",
+  });
+  return button;
 }
 
 // The wrapper exists because activation REPLACES `.mc-controls` wholesale
@@ -530,12 +532,13 @@ function createFullscreenButton(): MdxJsxFlowElement {
 function createControlBar(
   block: MotionCanvasBlock,
   poster: PosterManifestEntry | null,
+  icons: McIcons | undefined,
 ): MdxJsxFlowElement {
   return {
     type: "mdxJsxFlowElement",
     name: "div",
     attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-controlbar" }],
-    children: [createControlsNode(block, poster), createFullscreenButton()],
+    children: [createControlsNode(block, poster, icons), createFullscreenButton(icons)],
   };
 }
 
@@ -588,6 +591,7 @@ function createPlayerCanvasBox(
 export function createPlayerNode(
   block: MotionCanvasBlock,
   poster?: PosterManifestEntry | null,
+  icons?: McIcons,
 ): MdxJsxFlowElement {
   const w = block.width || 1920;
   const h = block.height || 1080;
@@ -663,7 +667,7 @@ export function createPlayerNode(
         attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-body" }],
         children: [createPlayerCanvasBox(block, posterEntry)],
       },
-      createControlBar(block, posterEntry),
+      createControlBar(block, posterEntry, icons),
     ],
   };
 
@@ -956,7 +960,7 @@ function createFiddleFullscreenChip(): MdxJsxFlowElement {
 // The output drawer's header strip ships collapsed and empty in the static
 // markup — activation only ever appends lines and flips data-open, it
 // never builds this chrome, so the strip can't shift when JS takes over.
-function createFiddleDrawer(block: MotionCanvasBlock): MdxJsxFlowElement {
+function createFiddleDrawer(block: MotionCanvasBlock, foldIcon: string): MdxJsxFlowElement {
   const bodyId = `fiddle-drawer-${blockKey(block)}`;
   return {
     type: "mdxJsxFlowElement",
@@ -996,7 +1000,23 @@ function createFiddleDrawer(block: MotionCanvasBlock): MdxJsxFlowElement {
               { type: "mdxJsxAttribute", name: "aria-expanded", value: "false" },
               { type: "mdxJsxAttribute", name: "aria-controls", value: bodyId },
             ],
-            children: [{ type: "text", value: "▸ Expand" }],
+            children: [
+              foldIcon.startsWith("<")
+                ? { type: "html", value: foldIcon }
+                : { type: "text", value: foldIcon },
+              {
+                type: "mdxJsxFlowElement",
+                name: "span",
+                attributes: [
+                  {
+                    type: "mdxJsxAttribute",
+                    name: "class",
+                    value: "fiddle-drawer__toggle-label",
+                  },
+                ],
+                children: [{ type: "text", value: "Expand" }],
+              },
+            ],
           },
         ],
       },
@@ -1049,6 +1069,8 @@ export function createFiddleNode(
   block: MotionCanvasBlock,
   codeNode: Code,
   poster?: PosterManifestEntry | null,
+  icons?: McIcons,
+  foldIcon?: string,
 ): MdxJsxFlowElement {
   const w = block.width || 1920;
   const h = block.height || 1080;
@@ -1124,12 +1146,12 @@ export function createFiddleNode(
             ],
             children: [
               createFiddleCanvasBox(block, posterEntry),
-              createStaticPlayerControls(posterEntry),
+              createStaticPlayerControls(posterEntry, icons),
             ],
           },
         ],
       },
-      createFiddleDrawer(block),
+      createFiddleDrawer(block, foldIcon ?? "▸"),
     ],
   };
 
@@ -1254,9 +1276,9 @@ export const remarkMotionCanvas: Plugin<[MotionCanvasOptions?], Root> = (
           meta: stripFiddleKeyword(node.meta),
           value: code,
         };
-        parent.children[index] = createFiddleNode(block, codeNode, posterEntry);
+        parent.children[index] = createFiddleNode(block, codeNode, posterEntry, options.icons, options.foldIcon);
       } else {
-        parent.children[index] = createPlayerNode(block, posterEntry);
+        parent.children[index] = createPlayerNode(block, posterEntry, options.icons);
       }
     }
 
