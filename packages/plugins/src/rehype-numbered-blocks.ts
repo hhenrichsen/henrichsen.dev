@@ -54,6 +54,13 @@ interface FigureKind {
 const KINDS: FigureKind[] = [
   { match: "prose-figure", label: "FIG", prefix: "fig", placement: "caption" },
   { match: "table-wrap", label: "TABLE", prefix: "table", placement: "wrap" },
+  {
+    match: "prose-diagram",
+    label: "DIA",
+    prefix: "dia",
+    placement: "figure",
+    caption: "prose-diagram__caption",
+  },
   { match: "mc-figure", label: "ANIM", prefix: "anim", placement: "figure", caption: "mc-caption" },
   {
     match: "fiddle-figure",

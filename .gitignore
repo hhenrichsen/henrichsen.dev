@@ -46,5 +46,10 @@ packages/site/public/animations
 # The manifest stays ignored (render-posters regenerates it from the cached
 # files on every build, browser-free).
 packages/site/public/posters/manifest.json
+# Rendered diagram SVGs ARE committed, for the same reason: the CF Pages build
+# image has no Playwright Chromium, and render-diagrams only launches a browser
+# on a cache MISS. The manifest stays ignored — the render stage regenerates it
+# from the cached files on every build, browser-free.
+packages/site/src/generated/diagrams/manifest.json
 packages/site/public/fiddle
 packages/site/src/fiddle/vendor-stamp.generated.ts

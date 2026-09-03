@@ -6,6 +6,7 @@
     "./remark": "./src/remark-motion-canvas.ts",
     "./remark-prose": "./src/remark-prose.ts",
     "./remark-garden": "./src/remark-garden.ts",
+    "./remark-mermaid": "./src/remark-mermaid.ts",
     "./mc-controls": "./src/mc-controls.ts",
     "./wikilink": "./src/wikilink.ts",
     "./markdown-scan": "./src/markdown-scan.ts",
@@ -18,7 +19,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "render-posters": "bun scripts/render-posters.ts"
+    "render-posters": "bun scripts/render-posters.ts",
+    "render-diagrams": "bun scripts/render-diagrams.ts"
   },
   "dependencies": {
     "@henrichsen.dev/code-shell": "workspace:*",
@@ -28,25 +30,26 @@
     "unist-util-visit": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.52.0",
     "@types/katex": "^0.16.0",
     "@types/mdast": "^4.0.4",
     "@types/node": "^22.10.2",
     "esbuild": "0.25.12",
     "mdast-util-directive": "^3.0.0",
     "mdast-util-to-hast": "^13.2.0",
+    "mermaid": "11.17.2",
     "playwright": "1.58.2",
-    "sharp": "0.34.5",
     "rehype-stringify": "^10.0.1",
     "remark-directive": "^3.0.0",
     "remark-gfm": "^4.0.0",
     "remark-math": "^6.0.0",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
+    "sharp": "0.34.5",
     "typescript": "^5.7.3",
     "unified": "^11.0.5",
     "vfile": "^6.0.3",
     "vite": "^6.3.5",
-    "@playwright/test": "^1.52.0",
     "vitest": "^3.1.4"
   },
   "peerDependencies": {

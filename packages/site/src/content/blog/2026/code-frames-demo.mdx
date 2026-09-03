@@ -688,3 +688,44 @@ $$
 \text{The naïve estimate } \hat{\theta}_{\text{MLE}} \ne \tilde{\theta} \text{ when } \textcolor{red}{\sigma^2 \to \infty}
 $$
 
+## Diagrams
+
+Every diagram here is a `mermaid` fence the render stage turned into an inline
+SVG before Astro ever ran. Nothing on this page loads a diagram runtime.
+
+The `hot` class is the one per-diagram styling API: mark the node the prose is
+about with `:::hot` and it takes the peach border and tinted fill.
+
+```mermaid title="Request path" caption="The backend is the piece under discussion."
+flowchart LR
+  frontend --> auth
+  frontend --> backend:::hot
+  frontend --> jobs
+  backend --> database
+  backend --> email
+```
+
+A sequence diagram carries the same chrome:
+
+```mermaid title="Publish handshake"
+sequenceDiagram
+  autonumber
+  participant Author
+  participant Build
+  participant Reader
+  Author->>Build: mermaid fence
+  Build->>Build: render once, cache by content
+  Build->>Reader: inline SVG
+  Reader-->>Author: no runtime
+```
+
+Element ids are namespaced per occurrence, so a second flowchart on the same
+page cannot borrow the first one's markers.
+
+```mermaid caption="A second flowchart, isolated from the first."
+flowchart TD
+  scan --> hash
+  hash --> cache
+  cache --> render
+  cache --> reuse
+```

@@ -5,9 +5,10 @@
   "scripts": {
     "dev": "bun run fiddle-vendor && astro dev --host",
     "posters": "bun ../plugins/scripts/render-posters.ts .",
+    "diagrams": "bun ../plugins/scripts/render-diagrams.ts .",
     "garden-fetch": "bun scripts/garden-fetch.ts",
     "fiddle-vendor": "bun ../fiddle/scripts/build-vendor.ts .",
-    "build": "MC_POSTERS_REQUIRED=1 bun run posters && bun run fiddle-vendor && astro build",
+    "build": "MC_POSTERS_REQUIRED=1 bun run posters && bun run diagrams && bun run fiddle-vendor && astro build",
     "preview": "astro preview",
     "astro": "astro",
     "icons": "bun scripts/build-icons.ts",

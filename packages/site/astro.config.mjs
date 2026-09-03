@@ -24,6 +24,7 @@ import {
   MATH_ERROR_COLOR,
 } from "@henrichsen.dev/plugins/remark-prose";
 import { remarkWikilink, remarkTransclude } from "@henrichsen.dev/plugins/remark-garden";
+import { remarkMermaid } from "@henrichsen.dev/plugins/remark-mermaid";
 import { remarkMathFlag } from "./src/util/RemarkMathFlag.ts";
 import {
   contentFrontmatter,
@@ -199,6 +200,7 @@ export default defineConfig({
       [remarkTransclude, { resolveSection, formatDate: formatDotDate }],
       [remarkWikilink, { resolve: resolveWikilink }],
       [remarkMotionCanvas, { icons: MC_ICONS, foldIcon: iconMarkup(caretRight) }],
+      remarkMermaid,
       [remarkCodeShell, { icons: { fold: iconMarkup(caretRight) } }],
       remarkQuoteAttribution,
       remarkFigure,

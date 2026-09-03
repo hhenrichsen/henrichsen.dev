@@ -135,6 +135,19 @@ describe("rehypeNumberedBlocks — captions", () => {
     expect(html.indexOf("figure-number-line")).toBeLessThan(html.indexOf("mc-caption"));
   });
 
+  it("numbers a diagram as DIA and absorbs its caption", () => {
+    const html = transform(
+      `<figure class="prose-diagram"><div class="prose-diagram__canvas"><svg></svg></div>` +
+        `<figcaption class="prose-diagram__caption">How it flows</figcaption></figure>`,
+    );
+    expect(html).toContain('<figure class="prose-diagram" id="dia-01">');
+    expect(html).toContain(
+      `<span class="prose-diagram__caption figure-number-line__caption">How it flows</span>`,
+    );
+    expect(html).toContain('href="#dia-01"');
+    expect(html).not.toContain("<figcaption");
+  });
+
   it("renders a captionless kind as just the number and the rule", () => {
     const html = transform(`<figure class="fiddle-figure"><div class="fiddle-frame"></div></figure>`);
     expect(html).toContain(line("fiddle-01", "FIDDLE 01"));

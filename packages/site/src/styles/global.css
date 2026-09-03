@@ -931,6 +931,42 @@ tbody tr:last-child {
   color: var(--subtext);
 }
 
+/* ---- diagrams — a ```mermaid fence, rendered to SVG by the build stage
+   (packages/plugins/scripts/render-diagrams.ts) ----
+   The artifact carries `var(--dia-*)` in place of every color mermaid baked
+   in, so one file follows the mocha/latte toggle live. These are the
+   definitions those references resolve against; the plate vocabulary is 2px
+   strokes, square corners, crust node fills, mono labels, and a peach `hot`
+   node for whatever the prose is discussing. */
+.prose-diagram {
+  --dia-node-fill: var(--crust);
+  --dia-alt-fill: var(--mantle);
+  --dia-ground: var(--mantle);
+  --dia-stroke: var(--ctp-mocha-surface2);
+  --dia-line: var(--ctp-mocha-surface2);
+  --dia-label: var(--text);
+  --dia-label-muted: var(--subtext);
+  --dia-hot-stroke: var(--peach);
+  --dia-hot-fill: rgb(var(--peach-rgb) / 0.07);
+  --dia-hot-label: var(--peach-text);
+  --dia-font: "Ellograph CF", monospace;
+
+  margin: 1.8em 0;
+}
+:root.light .prose-diagram {
+  --dia-stroke: var(--ctp-latte-surface2);
+  --dia-line: var(--ctp-latte-surface2);
+}
+.prose-diagram__canvas {
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+}
+.prose-diagram__canvas svg {
+  max-width: 100%;
+  height: auto;
+}
+
 /* ============================================================
    MATH — KaTeX build-time output (remark-math + rehype-katex; the CSS
    itself only ships on pages RemarkMathFlag.ts flags, see MathStyles.astro).
