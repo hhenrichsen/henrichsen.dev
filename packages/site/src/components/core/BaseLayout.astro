@@ -806,6 +806,7 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
   // hydrates immediately instead of waiting for a click.
   function initEagerMotionCanvas() {
     if (isPresenterWindow()) return;
+    if (!document.querySelector("[data-motion-canvas]")) return;
     let stored: string | null = null;
     try {
       stored = localStorage.getItem("mc-engine");
