@@ -238,6 +238,13 @@ const hero = frontmatter.hero ?? heroImage;
     color: var(--peach);
   }
 
+  /* The plate prints the whole URL, and a URL has no break opportunity of
+     its own — it breaks inside the measure the way a bare URL in prose
+     does (global.css, `.e-content`). */
+  .external-link {
+    overflow-wrap: break-word;
+  }
+
   .post-plate__title {
     margin-top: 16px;
     max-width: 26ch;

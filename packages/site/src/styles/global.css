@@ -897,18 +897,45 @@ tbody tr:last-child {
    paints, which is exactly the escaping-bar bug this fixes. inline-block
    also makes the formula a single atomic box (no line-wrap risk for a
    short inline formula), so box-decoration-break isn't needed here. */
+/* max-width keeps the chip inside the measure at phone widths: an inline
+   formula is one shrink-to-fit box, and without a ceiling a long one pushes
+   the page sideways instead of wrapping. Bounded, the box wraps between
+   KaTeX's own `.base` runs (its break opportunities at relations and
+   operators) and the page holds the viewport. */
 .e-content .katex {
   display: inline-block;
+  max-width: 100%;
   vertical-align: -0.05em;
   background: var(--surface);
   padding: 0.15em 0.35em;
 }
+/* Display math already pans inside its own band (.katex-display below), so
+   the inline ceiling is lifted here — capped, the formula would wrap inside
+   the band instead of scrolling against it. */
 .e-content .katex-display .katex {
   display: block;
+  max-width: none;
   vertical-align: baseline;
   background: none;
   padding: 0;
 }
+/* Below the phone breakpoint the measure is narrow enough that one inline
+   formula can exceed it, and KaTeX's `.base` runs are nowrap — a `\text{…}`
+   sentence inside math is a single unbreakable box. It pans inside its own
+   chip there, the same ruling display math takes, rather than pushing the
+   page sideways. A scroll container takes its bottom margin edge as its
+   baseline, which is why this is scoped to the widths that need it. */
+@media (max-width: 720px) {
+  .e-content .katex {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .e-content .katex-display .katex,
+  .e-content .derivation__cell .katex {
+    overflow: visible;
+  }
+}
+
 /* A derivation's cells are inline KaTeX fragments by construction
    (remark-derivation.ts renders each one standalone), but they aren't
    inline math in prose — the frame owns their presentation, and a chip
@@ -919,6 +946,9 @@ tbody tr:last-child {
 .e-content .derivation__cell .katex {
   background: none;
   padding: 0;
+  /* A cell is one step of an alignment and pans with the grid it sits in
+     (.derivation__rows), so it takes no inline ceiling of its own. */
+  max-width: none;
 }
 
 /* ---- figures — a paragraph that's just one image (remark-figure.ts) ----
