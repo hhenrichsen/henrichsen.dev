@@ -42,6 +42,24 @@ All commands are run from the root of the project, from a terminal:
 | `bun astro ...`       | Run CLI commands like `astro add`, `astro check` |
 | `bun astro -- --help` | Get help using the Astro CLI                     |
 
+## Environment
+
+Every variable is optional. A build with none of them ships no third-party
+bytes at all.
+
+| Variable                | Kind                | Effect when set                                                                              |
+| :---------------------- | :------------------ | :------------------------------------------------------------------------------------------- |
+| `PUBLIC_POSTHOG_KEY`    | public, build-time  | Emits the PostHog snippet (`src/components/core/PostHog.astro`).                              |
+| `PUBLIC_POSTHOG_HOST`   | public, build-time  | PostHog ingest host. Defaults to `https://us.i.posthog.com`.                                  |
+| `PUBLIC_SENTRY_DSN`     | public, build-time  | Emits the inline error queue and the lazy `@sentry/browser` chunk it loads on a first error.  |
+| `SENTRY_AUTH_TOKEN`     | secret, build-time  | Generates hidden source maps, uploads them, then deletes them. Never shipped, never committed. |
+| `SENTRY_RELEASE`        | build-time          | Release name for both the upload and the client. Falls back to `CF_PAGES_COMMIT_SHA`, then `local`. |
+| `SENTRY_ENVIRONMENT`    | build-time          | Sentry environment. Defaults to `production`.                                                 |
+
+Without `SENTRY_AUTH_TOKEN` the build generates no source maps and makes no
+network call; the upload is skipped. With an invalid token the upload fails,
+the build warns, and it still completes.
+
 ## 👀 Want to learn more?
 
 Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).

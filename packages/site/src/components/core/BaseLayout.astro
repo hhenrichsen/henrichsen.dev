@@ -4,6 +4,7 @@ import Footer from "./Footer.astro";
 import CodeFold from "./CodeFold.astro";
 import CopyCode from "./CopyCode.astro";
 import PostHog from "./PostHog.astro";
+import Sentry from "./Sentry.astro";
 
 import "../../styles/catppuccin.css";
 import "../../styles/global.css";
@@ -133,6 +134,7 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
     }
     <ClientRouter />
     <PostHog />
+    <Sentry />
     <noscript>
       <style>
         /* No JS: folded code has to be reachable, and copy buttons don't work. */
@@ -238,6 +240,24 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
       new URLSearchParams(location.search).has("presenter") &&
       document.querySelector(".deck[data-deck]") !== null
     );
+  }
+
+  // Rollup drops this block, and with it the only reference to the Sentry
+  // chunk, on a build with no PUBLIC_SENTRY_DSN. Sentry.astro's inline
+  // snippet queues errors from first paint; the SDK arrives here.
+  if (import.meta.env.PUBLIC_SENTRY_DSN) {
+    const sentry = window.__sentry;
+    if (sentry) {
+      let started: Promise<void> | null = null;
+      sentry.load = () => {
+        started ??= import("../../sentry/lazy")
+          .then((module) => module.start(sentry))
+          .catch(() => {
+            started = null;
+          });
+      };
+      if (sentry.events.length > 0) sentry.load();
+    }
   }
 
   document.addEventListener("astro:before-swap", (e) => {

@@ -1,0 +1,41 @@
+---
+// Emitted only when PUBLIC_SENTRY_DSN is set, so dev, tests, and fixture
+// builds carry no error reporting at all. This snippet only queues; the SDK
+// itself arrives in a lazy chunk BaseLayout's boot script imports on the
+// first captured error.
+import { SENTRY_ENVIRONMENT, SENTRY_RELEASE } from "../../sentry/release";
+
+const dsn = import.meta.env.PUBLIC_SENTRY_DSN;
+const release = SENTRY_RELEASE;
+const environment = SENTRY_ENVIRONMENT;
+---
+
+{
+  dsn && (
+    <script is:inline define:vars={{ dsn, release, environment }}>
+      // ClientRouter re-runs head scripts on every swap; these handlers live on
+      // window and outlast the document, so one registration covers the session.
+      (function () {
+        if (window.__sentry) return;
+        var events = [];
+        var api = {
+          dsn: dsn,
+          release: release,
+          environment: environment,
+          events: events,
+          capture: function (error) {
+            if (events.length < 20) events.push(error);
+            if (api.load) api.load();
+          },
+        };
+        window.__sentry = api;
+        window.addEventListener("error", function (event) {
+          api.capture(event.error || event.message);
+        });
+        window.addEventListener("unhandledrejection", function (event) {
+          api.capture(event.reason);
+        });
+      })();
+    </script>
+  )
+}

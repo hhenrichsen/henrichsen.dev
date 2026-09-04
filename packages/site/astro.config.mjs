@@ -1,6 +1,7 @@
 // @ts-check
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 import rehypeSlug from "rehype-slug";
@@ -39,6 +40,7 @@ import { gatesDrafts, listsDrafts } from "./src/util/draftMode.ts";
 import { CACHE_DIR, CONTENT_DIR, OUT_DIR } from "./src/util/contentRoot.ts";
 import { assertNoReservedRoutes } from "./src/draft/reservedRoutes.ts";
 import { buildVocabulary } from "./src/search/vocabulary.ts";
+import { SENTRY_RELEASE } from "./src/sentry/release.ts";
 import { caretRight, chevronLeft, chevronRight } from "./src/icons/index.ts";
 import { iconMarkup } from "./src/icons/markup.ts";
 import { MC_ICONS } from "./src/icons/controls.ts";
@@ -104,6 +106,35 @@ function searchVocabularyPlugin() {
   };
 }
 
+// Source maps exist for the upload and never for the reader: `hidden` leaves
+// no sourceMappingURL comment behind, and `filesToDeleteAfterUpload` removes
+// the maps themselves once the plugin is done with them (it runs that step
+// whether or not the upload happened). Without a token the plugin is absent
+// entirely, so a local or CI build emits no maps and no Sentry bytes.
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
+
+/** @returns {import('vite').PluginOption[]} */
+function sourceMapUploadPlugins() {
+  if (!sentryAuthToken) return [];
+  return [
+    ...sentryVitePlugin({
+      org: "hunter-henrichsen",
+      project: "henrichsen-dev",
+      authToken: sentryAuthToken,
+      telemetry: false,
+      release: { name: SENTRY_RELEASE, setCommits: false },
+      sourcemaps: {
+        assets: [`./${OUT_DIR}/**/*.js`, `./${OUT_DIR}/**/*.js.map`],
+        filesToDeleteAfterUpload: [`./${OUT_DIR}/**/*.map`],
+      },
+      // A network step must never fail a build.
+      errorHandler: (error) => {
+        console.warn("[sentry] Source map upload skipped:", error.message);
+      },
+    }),
+  ];
+}
+
 /** Routes a DRAFT_SERVE build renders but keeps out of every public surface. */
 const gatedRoutes = new Set(gatesDrafts() ? draftRoutes() : []);
 
@@ -157,6 +188,7 @@ export default defineConfig({
           scanRegistryBlocks(fileURLToPath(new URL(`./${CONTENT_DIR}`, import.meta.url))),
       }),
       searchVocabularyPlugin(),
+      ...sourceMapUploadPlugins(),
     ],
     resolve: {
       // The fiddle's ts-worker needs the runtime typescript@5.9.3 hoisted at
@@ -194,6 +226,7 @@ export default defineConfig({
       ],
     },
     build: {
+      sourcemap: sentryAuthToken ? "hidden" : false,
       rollupOptions: {
         output: {
           // Isolates the engine into its own chunk so its content hash only
