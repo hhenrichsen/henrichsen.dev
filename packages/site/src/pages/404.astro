@@ -1,0 +1,160 @@
+---
+import BaseLayout from "../components/core/BaseLayout.astro";
+
+// The Worker serves this page for a denied draft as well as a missing path,
+// so it reads nothing from the content graph: the same bytes for both, and
+// no count that could say a draft exists.
+const DOORS = [
+  { num: "01", title: "Blog", desc: "Opinionated and temporal personal thoughts.", href: "/blog" },
+  {
+    num: "02",
+    title: "Guides",
+    desc: "Guides and tutorials. Normally not very opinionated.",
+    href: "/guide",
+  },
+  {
+    num: "03",
+    title: "Snippets",
+    desc: "Stream of consciousness and links to elsewhere.",
+    href: "/snippets",
+  },
+  {
+    num: "04",
+    title: "Lecture",
+    desc: "Archived and current course material.",
+    href: "/lecture",
+  },
+];
+---
+
+<BaseLayout title="Not found" command="cat 404" noindex wide>
+  <div class="notfound-plate">
+    <div class="notfound-plate__inner">
+      <p class="notfound-plate__kicker">404 ⋄ not found</p>
+      <h1 class="notfound-plate__title">Not found</h1>
+      <p class="notfound-plate__lede">There is no page at this address.</p>
+    </div>
+  </div>
+
+  <div class="notfound-doors">
+    {
+      DOORS.map((door) => (
+        <a class="notfound-door" href={door.href}>
+          <span class="notfound-door__head">
+            <span class="notfound-door__num">{door.num}</span>
+            <span class="notfound-door__title">{door.title}</span>
+          </span>
+          <span class="notfound-door__desc">{door.desc}</span>
+        </a>
+      ))
+    }
+  </div>
+</BaseLayout>
+
+<style>
+  .notfound-plate {
+    width: 100%;
+    box-sizing: border-box;
+    background-color: var(--crust);
+    background-image: repeating-linear-gradient(
+      180deg,
+      var(--crt-line, rgb(0 0 0 / 0.28)) 0 1px,
+      transparent 1px 3px
+    );
+    border-bottom: 1px solid var(--surface);
+  }
+
+  .notfound-plate__inner {
+    width: 100%;
+    max-width: var(--container-max);
+    margin: 0 auto;
+    box-sizing: border-box;
+    padding: 34px 40px 28px;
+  }
+
+  .notfound-plate__kicker {
+    font: 500 10.5px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--peach);
+  }
+
+  .notfound-plate__title {
+    margin-top: 16px;
+    font: 600 34px/1.2 "Addington CF", Georgia, serif;
+    color: var(--text);
+  }
+
+  .notfound-plate__lede {
+    margin: 14px 0 0;
+    max-width: 54ch;
+    font: 400 13px/1.7 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  .notfound-doors {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--surface);
+  }
+
+  .notfound-door {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--mantle);
+    padding: 22px 34px 26px;
+    border-left: 2px solid var(--surface);
+    color: inherit;
+  }
+
+  .notfound-door:first-child {
+    border-left-color: var(--peach);
+  }
+
+  .notfound-door__head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .notfound-door__num {
+    font: 500 10px/1 "Ellograph CF", monospace;
+    letter-spacing: 0.16em;
+    color: var(--subtext);
+  }
+
+  .notfound-door__title {
+    font: 600 22px/1.2 "Addington CF", Georgia, serif;
+    color: var(--text);
+    transition: color 150ms ease;
+  }
+
+  .notfound-door:hover .notfound-door__title,
+  .notfound-door:focus-visible .notfound-door__title {
+    color: var(--yellow-text);
+  }
+
+  .notfound-door__desc {
+    max-width: 46ch;
+    font: 400 12.5px/1.6 "Ellograph CF", monospace;
+    color: var(--subtext);
+  }
+
+  @media (max-width: 720px) {
+    .notfound-plate__inner {
+      padding: 20px 18px 18px;
+    }
+    .notfound-plate__title {
+      font-size: 1.75rem;
+    }
+    .notfound-doors {
+      grid-template-columns: 1fr;
+    }
+    .notfound-door {
+      padding: 16px 14px;
+    }
+  }
+</style>

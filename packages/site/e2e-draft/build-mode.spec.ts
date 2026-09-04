@@ -21,6 +21,7 @@ const DRAFT_PAGES = [
 
 interface DraftManifest {
   version: number;
+  mode: string;
   drafts: Record<string, { assets: string[] }>;
 }
 
@@ -65,7 +66,7 @@ test.describe("draft-serve build", () => {
   });
 
   test("no public page names a draft", () => {
-    expect(publicHtml).toHaveLength(35);
+    expect(publicHtml).toHaveLength(36);
     for (const file of publicHtml) {
       const html = readFileSync(file, "utf8");
       for (const draft of draftPaths) {
@@ -105,6 +106,7 @@ test.describe("draft-serve build", () => {
 
   test("the manifest gates every draft, its assets, and the drafts it embeds", () => {
     expect(manifest.version).toBe(1);
+    expect(manifest.mode).toBe("serve");
     for (const [draft, { assets }] of Object.entries(manifest.drafts)) {
       expect(assets).toContain(`/og${draft}.png`);
       for (const asset of assets) {
