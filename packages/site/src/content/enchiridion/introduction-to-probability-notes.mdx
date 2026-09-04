@@ -1,0 +1,243 @@
+---
+title: "Introduction to Probability Notes"
+date: 2021-01-17T00:00:00-07:00
+type: "note"
+tags: ["math", "probability"]
+---
+
+## Sample Spaces and Events
+
+- We only care about long run data / frequency
+    When we don't do long-run trials, sometimes we rely on other things
+
+### Sample Spaces
+
+**Sample Space**: The set of all possible outcomes of a chance experiment.
+
+$$\Omega = S = \left\{\textrm{All possible outcomes of a chance experiment}\right\}$$
+
+Sample spaces can be finite, countably infinite, or uncountably infinite.
+
+#### Examples
+
+Roll a standard d6 and record the face that shows.
+
+$$\Omega = \left\{1, 2, 3, 4, 5, 6\right\}$$
+
+Roll a standard d6 and record odd or even.
+
+$$\Omega = \left\{\textrm{odd}, \textrm{even}\right\}$$
+
+Toss a coin until a head occurs. Record number of tosses needed.
+
+$$\Omega = \left\{1, 2, 3, \ldots\right\} = \mathbb{N}$$
+
+Time until my PC fails.
+
+$$\Omega = \left\{t | t \geq 0\right\}$$ (uncountably infinite)
+
+### Events
+
+**Event**: any measurable (reasonable) subset of $$\Omega$$.
+
+#### Examples
+
+Roll a d6 and record the face that shows.
+
+$$E = \left\{1, 2, 3\right\}$$
+
+Roll a d6 and record odd or even.
+
+$$E = \left\{\textrm{odd}\right\}$$
+
+Toss a coin until a head occurs. Record number of tosses needed.
+
+$$E = \left\{1, \ldots, 4\right\}, \left\{5, 6, \ldots\right\}$$
+
+Time until my PC fails.
+
+$$E = \left\{t | t \leq 10 \textrm{ years}\right\}$$
+
+#### Example
+
+Goal: Assign a probability measure to each of these events and any 
+complement or countable union or intersection of those subsets.
+
+$$
+\begin{align}
+\Omega &= \left\{0, 1\right\} \\
+P(\emptyset) &= 0 \\
+P(0) &= q ; 0 \leq q \leq 1 \\
+P(1) &= 1 - q \\
+P(\Omega) &= 1 \\
+\end{align}
+$$
+
+This is a **Sigma Field**: the collection of sets and those closed under
+countable union/intersections and complement.
+
+The difference between "countably infinite" and "uncountably infinite" is
+quantifiability. I can count whole numbers $$0$$ through $$\infty$$, but not _all_ numbers
+between $$0$$ and $$\infty$$.
+
+$$E_1 \cup E_2$$ is the union, "or", that the outcome in $$E_1$$ or $$E_2$$ or
+both occurs.
+
+$$E_1 \cap E_2$$ is the intersection, "and", that the outcome in both $$E_1$$
+and $$E_2$$ occurs.
+
+$$\overline{E_1}$$ is the complement, "not", that the outcome is not in $$E_1$$.
+
+The empty set $$\emptyset$$ and sample space $$\Omega$$ are both valid events.
+
+```motion-canvas
+import { makeScene2D, Circle, Layout, Latex, Rect, Grid } from "@canvas-commons/2d";
+import { createSignal, createComputed } from "@canvas-commons/core";
+import { getColors } from "virtual:motion-canvas-colors";
+
+export default makeScene2D(function* (view) {
+  const colors = getColors();
+  const diameter = createSignal(320);
+  const leftCircle = createSignal(-400);
+  const rightCircle = createSignal(-200);
+  const legendLeft = createSignal(() => rightCircle() + 300);
+  const centerDistance = createComputed(() => Math.abs(leftCircle() - rightCircle()));
+  const spacePadding = createSignal(() => diameter() + centerDistance() + 100);
+  
+  view.add(
+    <>
+      <Layout cache>
+        <Grid stroke={colors["--text"]} spacing={20} lineWidth={1} size={spacePadding()} x={leftCircle() + centerDistance() / 2} layout={false}/>
+        <Circle x={leftCircle()} fill={colors["--text"]} size={diameter()} compositeOperation={"destination-out"} />
+        <Circle x={rightCircle()} fill={colors["--text"]} size={diameter()} compositeOperation={"destination-out"} />
+      </Layout>
+      <Layout cache>
+        <Circle x={leftCircle()} fill={colors["--text"]} size={diameter()} />
+        <Circle x={rightCircle()} fill={colors["--text"]} size={diameter()} compositeOperation={"destination-out"} />
+        <Grid x={leftCircle()} stroke={colors["--yellow"]} size={diameter()} spacing={20} lineWidth={2} compositeOperation={"source-in"} />
+      </Layout>
+      <Layout cache>
+        <Circle x={rightCircle()} fill={colors["--text"]} size={diameter()} />
+        <Circle x={leftCircle()} fill={colors["--text"]} size={diameter()} compositeOperation={"destination-out"} />
+        <Grid x={rightCircle()} stroke={colors["--blue"]} size={diameter()} spacing={20} lineWidth={2} compositeOperation={"source-in"} />
+      </Layout>
+      <Layout cache>
+        <Circle x={leftCircle()} fill={colors["--text"]} size={diameter()} />
+        <Circle x={rightCircle()} fill={colors["--text"]} size={diameter()} compositeOperation={"source-in"} />
+        <Grid x={leftCircle() + centerDistance() / 2} stroke={colors["--green"]} size={320} spacing={20} lineWidth={2} compositeOperation={"source-in"} rotation={45} />
+      </Layout>
+      <Circle x={leftCircle()} stroke={colors["--yellow"]} lineWidth={10} size={diameter()} />
+      <Circle x={rightCircle()} stroke={colors["--blue"]} lineWidth={10} size={diameter()} />
+      <Layout layout gap={20} direction="column" x={legendLeft()} anchor={[-1, 0]}>
+        <Layout layout direction="row" gap={10} justify="center" alignItems="center">
+            <Layout cache>
+              <Rect fill={colors["--text"]} size={32} />
+              <Grid stroke={colors["--text"]} spacing={10} lineWidth={2} size={100} compositeOperation={"source-in"} layout={false}/>
+            </Layout>
+            <Latex tex={"\\emptyset"} fill={colors["--text"]}/>
+        </Layout>
+        <Layout layout direction="row" gap={10} justify="center" alignItems="center">
+            <Layout cache>
+              <Rect fill={colors["--yellow"]} size={32} />
+            </Layout>
+            <Latex tex={"E_1"} fill={colors["--text"]}/>
+        </Layout>
+        <Layout layout direction="row" gap={10} justify="center" alignItems="center">
+            <Layout cache>
+              <Rect fill={colors["--blue"]} size={32} />
+            </Layout>
+            <Latex tex={"E_2"} fill={colors["--text"]}/>
+        </Layout>
+        <Layout layout direction="row" gap={10} justify="center" alignItems="center">
+            <Layout cache>
+              <Rect fill={colors["--text"]} size={32} radius={4} />
+              <Grid stroke={colors["--green"]} spacing={10} lineWidth={2} size={100} compositeOperation={"source-in"} layout={false} rotation={45}/>
+            </Layout>
+            <Latex tex={"E_1 \\cap E_2"} fill={colors["--text"]}/>
+        </Layout>
+        <Layout layout direction="row" gap={10} justify="center" alignItems="center">
+            <Layout cache>
+              <Rect fill={colors["--text"]} size={32} radius={4} />
+              <Grid stroke={colors["--yellow"]} spacing={10} lineWidth={2} size={100} compositeOperation={"source-in"} layout={false}/>
+            </Layout>
+            <Latex tex={"+"} fill={colors["--text"]}/>
+            <Layout cache>
+              <Rect fill={colors["--text"]} size={32} radius={4} />
+              <Grid stroke={colors["--blue"]} spacing={10} lineWidth={2} size={100} compositeOperation={"source-in"} layout={false}/>
+            </Layout>
+            <Latex tex={"+"} fill={colors["--text"]}/>
+            <Layout cache>
+              <Rect fill={colors["--text"]} size={32} radius={4} />
+              <Grid stroke={colors["--green"]} spacing={10} lineWidth={2} size={100} compositeOperation={"source-in"} layout={false} rotation={45}/>
+            </Layout>
+            <Latex tex={"= E_1 \\cup E_2"} fill={colors["--text"]}/>
+        </Layout>
+      </Layout>
+    </>
+  );
+});
+```
+
+In a diagram like this, area equals probability.
+
+**Mutually Exclusive** (MEx) means that $$A \cap B = \emptyset$$. E is MEx if
+$$\forall a, b \in E, a \cap b = \emptyset$$^[For every pair of events in E,
+the intersection is the empty set. Or in other words, none of the events in E
+can happen at the same time.]
+
+#### Example
+
+Toss a coin 3 times. Let $$\Omega$$ be all possible outcome sequences of Heads =
+h, Tails = t.
+
+$$
+\begin{align}
+\Omega &= \left\{hhh, hht, hth, htt, thh, tht, tth, ttt\right\} \\
+A &= \left\{\textrm{more h than t}\right\} = \left\{hhh, hht, hth, thh\right\} \\
+B &= \left\{\textrm{only t}\right\} = \left\{ttt\right\} \\
+C &= \left\{\textrm{at least one tails}\right\} = \Omega - \left\{hhh\right\}
+\end{align}
+$$
+
+Union and intersection follow the usual communitive, associative, and
+distributive laws. Thus, deMorgan's laws hold:
+
+$$
+\left(\bigcup^n_{i=1} A_i\right)^c = \bigcup^n_{i=1} A_i^c
+$$
+
+### Probability Function, Mass, Measure
+
+A **Probability Function** (also called a Mass or Measure) on $$\Omega$$ is a
+function that maps from $$\Omega$$ (or its sigma field) to the real line.
+
+$$
+P: \Omega \to \mathbb{R}
+$$
+
+P satisfies 3 Kolmogorov axioms:
+
+I. $$P(\Omega) = 1 \to$$ Every outcome is accounted
+
+II. $$A \subseteq \Omega, P(A) \geq 0 \to$$ Every outcome can happen or is known to not happen
+
+III. Countable Additivity (see below)
+
+#### Countable Additivity
+
+If events $A_1, A_2, \ldots$ in $$\Omega$$ are countable, MEx events, then:
+
+$$
+P\left(\bigcup^\infty_{i=1} A_i\right) = \sum^n_{i=1} P(A_i)
+$$
+
+:::aside
+Or in other words, since these outcomes do not influence the others, the
+probability of any of them (or any combination of them) is the probability that
+any one of them happens.
+:::
+
+#### Example
+
+Suppose $$\Omega$$ is finite with outcomes $${\omega_1, \omega_2, \ldots,
+\omega_n}$$. 
