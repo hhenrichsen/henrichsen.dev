@@ -96,6 +96,15 @@ describe("a denied path and a path that was never built", () => {
     expect(await snapshot(await serve("/draft-manifest.json", KEY_A))).toEqual(missing);
   });
 
+  it("both serve the site's 404 page", async () => {
+    const denied = await serve(DRAFT_A);
+    const missing = await serve("/guide/never-written");
+    const page = await missing.clone().text();
+    expect(denied.status).toBe(404);
+    expect(await snapshot(denied)).toEqual(await snapshot(missing));
+    expect(page).toContain("There is no page at this address.");
+  });
+
   it("say nothing about the draft in the body", async () => {
     const denied = await serve(DRAFT_A);
     expect(denied.status).toBe(404);
@@ -255,13 +264,16 @@ function keyStoreThatMustNotBeRead(): KVNamespace {
 
 /** The same env, with the manifest read failing the given way. */
 function withManifest(fault: "reject" | "missing"): Env {
-  const assets: Fetcher = Object.create(env.ASSETS);
-  assets.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input instanceof Request ? input.url : String(input);
-    if (!url.endsWith("/draft-manifest.json")) return env.ASSETS.fetch(input, init);
-    return fault === "reject"
-      ? Promise.reject(new Error("assets unavailable"))
-      : Promise.resolve(new Response(null, { status: 404 }));
+  const assets: Fetcher = {
+    fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!url.endsWith("/draft-manifest.json")) return env.ASSETS.fetch(input, init);
+      return fault === "reject"
+        ? Promise.reject(new Error("assets unavailable"))
+        : Promise.resolve(new Response(null, { status: 404 }));
+    },
+    connect: (address: SocketAddress | string, options?: SocketOptions) =>
+      env.ASSETS.connect(address, options),
   };
   return { ...env, ASSETS: assets };
 }

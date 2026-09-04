@@ -1,19 +1,24 @@
-// Staging only. The production domain stays on Pages until D4.
+// Top level is staging on workers.dev; `env.production` carries the domain.
+// `wrangler deploy` publishes staging, `wrangler deploy --env production`
+// publishes the site — the safe one is the default. See DEPLOY.md.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "henrichsen-dev-drafts",
   "main": "src/index.ts",
   "compatibility_date": "2025-10-11",
+  // @sentry/cloudflare keeps its scopes in an AsyncLocalStorage.
+  "compatibility_flags": ["nodejs_als"],
   "workers_dev": true,
 
   // The gate must see every request, or the assets pipeline serves a draft
-  // before the Worker runs.
+  // before the Worker runs. A miss serves the site's own 404 page, and a
+  // denial follows it because the denial IS a miss on a canary path.
   "assets": {
     "directory": "../site/dist",
     "binding": "ASSETS",
     "run_worker_first": true,
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "none"
+    "not_found_handling": "404-page"
   },
 
   // `wrangler kv namespace create draft-keys` fills the id in; the preview id
@@ -28,14 +33,55 @@
 
   // Public values only. GITHUB_CLIENT_SECRET and SESSION_SECRET are
   // `wrangler secret put`, and `.dev.vars` locally — never a file in git.
+  //
+  // PUBLIC_ORIGIN pins the OAuth callback the Worker sends GitHub. Leave it
+  // empty to derive the callback from the request.
+  // SENTRY_DSN empty is Sentry off. SENTRY_RELEASE must match the site
+  // build's, or the uploaded source maps belong to another release.
   "vars": {
     "GITHUB_CLIENT_ID": "REPLACE_WITH_GITHUB_OAUTH_CLIENT_ID",
-    "OWNER_SUBS": "github:REPLACE_WITH_GITHUB_USER_ID"
+    "OWNER_SUBS": "github:REPLACE_WITH_GITHUB_USER_ID",
+    "PUBLIC_ORIGIN": "",
+    "SENTRY_DSN": "",
+    "SENTRY_ENVIRONMENT": "staging",
+    "SENTRY_RELEASE": ""
   },
 
-  // A staging hostname goes here when the owner has one. Leaving it out keeps
-  // the Worker on its workers.dev subdomain and off every custom domain.
-  // "routes": [{ "pattern": "drafts.henrichsen.dev", "custom_domain": true }],
+  "observability": { "enabled": true },
 
-  "observability": { "enabled": true }
+  // wrangler inherits `main`, `assets`, `compatibility_*` and `observability`
+  // into a named environment, and NOTHING else — `vars`, `kv_namespaces` and
+  // `routes` are per-environment and are repeated here on purpose.
+  "env": {
+    "production": {
+      "name": "henrichsen-dev",
+      "workers_dev": false,
+
+      // Uncomment once the henrichsen.dev zone is on this account and the
+      // Pages project no longer owns the route (dashboard: Workers Routes,
+      // or Pages custom domain removed). Until then this Worker has no
+      // custom domain and production stays on Pages.
+      // "routes": [
+      //   { "pattern": "henrichsen.dev/*", "zone_name": "henrichsen.dev" },
+      //   { "pattern": "www.henrichsen.dev/*", "zone_name": "henrichsen.dev" }
+      // ],
+
+      "kv_namespaces": [
+        {
+          "binding": "DRAFT_KEYS",
+          "id": "REPLACE_WITH_KV_NAMESPACE_ID",
+          "preview_id": "REPLACE_WITH_PREVIEW_KV_NAMESPACE_ID"
+        }
+      ],
+
+      "vars": {
+        "GITHUB_CLIENT_ID": "REPLACE_WITH_GITHUB_OAUTH_CLIENT_ID",
+        "OWNER_SUBS": "github:REPLACE_WITH_GITHUB_USER_ID",
+        "PUBLIC_ORIGIN": "https://henrichsen.dev",
+        "SENTRY_DSN": "",
+        "SENTRY_ENVIRONMENT": "production",
+        "SENTRY_RELEASE": ""
+      }
+    }
+  }
 }

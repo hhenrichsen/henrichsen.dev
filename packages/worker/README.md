@@ -4,7 +4,9 @@ The draft gate: a Workers static-assets deployment of `packages/site/dist`
 that serves draft pages only to a visitor holding a key for them, and answers
 every other request the way the bare asset host does.
 
-Staging only. Production stays on Pages until the D4 cutover.
+`wrangler deploy` publishes staging on workers.dev; `--env production` carries
+the henrichsen.dev route. Production stays on Pages until the owner runs the
+cutover in [DEPLOY.md](./DEPLOY.md).
 
 ## The gate
 
@@ -16,16 +18,21 @@ is the wrong build, and every request is denied rather than guessed at.
 
 Only a `DRAFT_SERVE=1` build belongs here. An `INCLUDE_DRAFTS=1` build has the
 draft pages and the empty manifest, so the gate would find nothing to gate;
-`worker:dev` builds the right mode for that reason, and a deploy must too.
+`worker:dev` builds the right mode for that reason, and a deploy must too. The
+manifest's `"mode"` is what says so — an empty `drafts` map is legal when the
+corpus has no drafts, so the mode is the only thing that tells the right build
+from the wrong one, and `deploy:check` reads it.
 
 - **Gated**: every draft page, every asset of one, and the manifest itself.
   The manifest names all the drafts, so no key ever serves it.
 - **Authorized**: a key for draft A serves A, A's assets, and the same for
   every draft page among them, transitively.
 - **Denied**: the response the asset host gives for a path that was never
-  built — same status, same (empty) body, same `_headers` treatment. The
-  Worker gets it by asking the assets binding for a sibling path that no
-  build contains, so the parity holds by construction rather than by copy.
+  built — same status, same body, same `_headers` treatment. The Worker gets
+  it by asking the assets binding for a sibling path that no build contains,
+  so the parity holds by construction rather than by copy. With
+  `not_found_handling: "404-page"` that response is the site's own 404 page,
+  and the denial follows it for free.
 - **Normalized**: `/x`, `/x.html`, `/x/`, `/x` percent-encoded and any dot
   segments are one identity, because `build.format: "file"` serves `/x` from
   `x.html`. Malformed encoding has no identity and is denied.
@@ -91,6 +98,11 @@ signed with `SESSION_SECRET`, `HttpOnly; Secure; SameSite=Lax`, 30 days. A
 session whose signature, age, or shape does not hold up is no session.
 `/auth/logout` clears it.
 
+The callback the Worker sends GitHub comes from the request, which is the
+origin the visitor typed — until a plain-http request or a proxy in front
+makes it something else. `PUBLIC_ORIGIN` pins it when that happens, and
+production sets it, because GitHub matches the callback exactly.
+
 `github:` is the only place the provider is named. A second issuer — another
 identity provider, or a paid entitlement — is a new `sub` prefix and the same
 session, which is the seam the gate grows along:
@@ -119,8 +131,9 @@ wrangler kv namespace create draft-keys
 wrangler kv namespace create draft-keys --preview
 ```
 
-Put the two ids in `wrangler.jsonc`, and the OAuth app's client id and your
-`OWNER_SUBS` in its `vars`. The two secrets never live in a file:
+Put the two ids in `wrangler.jsonc` — top level and `env.production`, which
+inherits neither — and the OAuth app's client id and your `OWNER_SUBS` in its
+`vars`. The two secrets never live in a file:
 
 ```
 wrangler secret put GITHUB_CLIENT_SECRET
@@ -129,6 +142,29 @@ wrangler secret put SESSION_SECRET
 
 For `wrangler dev`, copy `.dev.vars.example` to `.dev.vars` (gitignored) and
 fill it in. The OAuth app's callback URL is `<origin>/auth/callback`.
+
+## Errors
+
+`@sentry/cloudflare` wraps the handler and reports what throws. Errors only —
+`tracesSampleRate` is 0 — and `sendDefaultPii` is false, because this Worker
+sees the things the gate is made of. `beforeSend` drops what is left:
+
+| Carrier | Treatment |
+| --- | --- |
+| `Cookie` / `Set-Cookie` headers | removed (the session and the keys) |
+| `Authorization` header | removed (the GitHub token) |
+| `request.cookies` | removed |
+| `/d/<uuid>` in the request url | rewritten to `/d/[key]` |
+
+`SENTRY_DSN` unset or empty is Sentry off. Sentry never touches a response, so
+the gate's parity does not turn on whether it is configured —
+`tests/sentry.test.ts` asserts both.
+
+## Deploying
+
+`deploy:check` reads the built manifest and `wrangler.jsonc` and refuses a
+deploy that would publish the wrong thing. `deploy` runs it first.
+[DEPLOY.md](./DEPLOY.md) is the cutover runbook.
 
 ## Running it
 
@@ -148,6 +184,4 @@ no `astro build`.
 
 ## Next
 
-- **D4**: the production domain moves here from Pages. The site has no 404
-  page today, so a miss is an empty 404; when one lands, set
-  `not_found_handling: "404-page"` and the denial follows it for free.
+- The production cutover itself, which is the owner's to run: DEPLOY.md.

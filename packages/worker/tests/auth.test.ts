@@ -98,6 +98,24 @@ describe("/auth/login", () => {
     expect(cookie).toContain("Secure");
     expect(cookie).toContain("SameSite=Lax");
   });
+
+  it("pins the callback to PUBLIC_ORIGIN, and derives it from the request without one", async () => {
+    const pinned = await worker.fetch(new Request(`${ORIGIN}/auth/login`), {
+      ...env,
+      PUBLIC_ORIGIN: "https://henrichsen.dev",
+    });
+    expect(
+      new URL(pinned.headers.get("Location") ?? "").searchParams.get("redirect_uri"),
+    ).toBe("https://henrichsen.dev/auth/callback");
+
+    const derived = await worker.fetch(new Request(`${ORIGIN}/auth/login`), {
+      ...env,
+      PUBLIC_ORIGIN: "",
+    });
+    expect(
+      new URL(derived.headers.get("Location") ?? "").searchParams.get("redirect_uri"),
+    ).toBe(`${ORIGIN}/auth/callback`);
+  });
 });
 
 describe("/auth/callback", () => {
@@ -231,7 +249,6 @@ describe("minting from the admin surface", () => {
     body.set("action", "mint");
     const missing = await fetchWith("/guide/never-written", undefined, { method: "POST", body });
     expect(await snapshot(denied)).toEqual(await snapshot(missing));
-    expect(denied.status).toBe(404);
     expect(await listKeys(env.DRAFT_KEYS, DRAFT_A)).toEqual([]);
   });
 

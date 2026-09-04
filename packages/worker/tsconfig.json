@@ -11,5 +11,7 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true
   },
+  // `scripts/deployCheck.ts` runs on bun, not on the Worker runtime this
+  // program types; the suite reaches its rules module and types that.
   "include": ["src", "tests", "vitest.config.ts"]
 }

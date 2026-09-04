@@ -25,9 +25,20 @@ function refused(): Response {
   });
 }
 
+/**
+ * GitHub matches the callback against the one the OAuth app registers, so the
+ * two sides must agree on scheme and host. The request URL is that host on
+ * Workers, until something in front of the Worker changes it — a plain-http
+ * request, or a proxy — and `PUBLIC_ORIGIN` is the answer when it does.
+ */
+export function callbackUrl(env: Env, url: URL): string {
+  const origin = env.PUBLIC_ORIGIN;
+  return new URL(CALLBACK_PATH, origin === undefined || origin === "" ? url : origin).toString();
+}
+
 function login(env: Env, url: URL): Response {
   const state = crypto.randomUUID();
-  return redirect(authorizeUrl(env.GITHUB_CLIENT_ID, new URL(CALLBACK_PATH, url).toString(), state), [
+  return redirect(authorizeUrl(env.GITHUB_CLIENT_ID, callbackUrl(env, url), state), [
     setCookie(STATE_COOKIE, state, { maxAge: STATE_MAX_AGE, path: AUTH_PREFIX }),
   ]);
 }
@@ -43,7 +54,7 @@ async function callback(request: Request, env: Env, url: URL): Promise<Response>
     env.GITHUB_CLIENT_ID,
     env.GITHUB_CLIENT_SECRET,
     code,
-    new URL(CALLBACK_PATH, url).toString(),
+    callbackUrl(env, url),
   );
   if (sub === null) return refused();
 
