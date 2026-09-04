@@ -29,6 +29,8 @@ export const CONTENT_COLLECTIONS: ContentCollection[] = [
   { base: "guides", extensions: [".mdx"] },
   { base: "snippets", extensions: [".mdx"] },
   { base: "lecture", extensions: [".md"] },
+  { base: "enchiridion", extensions: [".mdx"] },
+  { base: "recipes", extensions: [".mdx"] },
 ];
 
 // The loader globs constrain only the FILENAME's first character — `**/`
