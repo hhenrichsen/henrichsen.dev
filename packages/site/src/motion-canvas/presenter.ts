@@ -628,6 +628,11 @@ export class MotionCanvasPresenter {
     for (const scene of playback.onScenesRecalculated.current) {
       scene.variables.updateSignals(colors);
     }
+
+    // A paused Player dispatches no render, so new signal values would sit
+    // behind the frame already on the canvas. A Presenter renders every tick
+    // of its own loop and needs nothing.
+    this.player?.requestRender();
   }
 
   dispose(): void {
