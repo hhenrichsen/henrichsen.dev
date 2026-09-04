@@ -117,6 +117,9 @@ const FLOW_PARENTS = new Set([
 // the collected section. Neither subtree is descended into.
 const SKIPPED_SUBTREES = new Set(["footnote-note", "footnotes"]);
 
+/** remark-margin-footnotes' carrier for a marker that rides a caption line. */
+const HOST_MARKER = "footnote-host-marker";
+
 function isElementLike(node: GenericNode): boolean {
   return (
     node.type === "element" ||
@@ -217,10 +220,16 @@ function captionRule(): GenericNode {
   };
 }
 
-// The caption line: `KIND NN` self-link, the authored caption when the
-// kind has one, then the rule. One anatomy for every kind.
-function captionLine(id: string, text: string, caption?: GenericNode): GenericNode {
-  const children: GenericNode[] = [chip(text, `#${id}`, "frame-number")];
+// The caption line: `KIND NN` self-link, any footnote markers the block
+// hosts, the authored caption when the kind has one, then the rule. One
+// anatomy for every kind.
+function captionLine(
+  id: string,
+  text: string,
+  markers: GenericNode[],
+  caption?: GenericNode,
+): GenericNode {
+  const children: GenericNode[] = [chip(text, `#${id}`, "frame-number"), ...markers];
   if (caption) children.push(caption);
   children.push(captionRule());
   return {
@@ -303,7 +312,12 @@ function decorateDerivation(node: GenericNode, counters: Counters): void {
 }
 
 // Numbers one recognized figure and returns its replacement node.
-function decorate(node: GenericNode, kind: FigureKind, counters: Counters): GenericNode {
+function decorate(
+  node: GenericNode,
+  kind: FigureKind,
+  counters: Counters,
+  markers: GenericNode[],
+): GenericNode {
   const { id, text } = nextId(counters, kind);
 
   if (kind.placement === "wrap") {
@@ -313,7 +327,7 @@ function decorate(node: GenericNode, kind: FigureKind, counters: Counters): Gene
       type: "element",
       tagName: "figure",
       properties: { className: ["figure-block", `figure-block--${kind.prefix}`], id },
-      children: [node, captionLine(id, text)],
+      children: [node, captionLine(id, text, markers)],
     };
   }
 
@@ -329,7 +343,7 @@ function decorate(node: GenericNode, kind: FigureKind, counters: Counters): Gene
       retag(caption, "span");
       addClass(caption, "figure-number-line__caption");
     }
-    (node.children ??= []).push(captionLine(id, text, caption));
+    (node.children ??= []).push(captionLine(id, text, markers, caption));
     return node;
   }
 
@@ -348,9 +362,34 @@ function decorate(node: GenericNode, kind: FigureKind, counters: Counters): Gene
   const line = findByClass(node, "prose-figure__caption");
   if (line) {
     addClass(line, "figure-number-line");
-    (line.children ??= []).push(captionRule());
+    const children = (line.children ??= []);
+    children.splice(1, 0, ...markers);
+    children.push(captionRule());
   }
   return node;
+}
+
+// remark-margin-footnotes leaves a block-hosted marker in a carrier span
+// directly after the block it annotates: the caption line the marker rides
+// only exists here. Every carrier following `index` is taken, so a block
+// that hosts two notes carries both markers.
+function takeHostedMarkers(children: unknown[], index: number): GenericNode[] {
+  const markers: GenericNode[] = [];
+  let at = index + 1;
+  for (;;) {
+    while (at < children.length && isBlankText(children[at] as GenericNode)) at++;
+    const next = children[at] as GenericNode;
+    if (!next || typeof next !== "object" || !isElementLike(next)) break;
+    if (!classListOf(next).includes(HOST_MARKER)) break;
+    markers.push(...((next.children ?? []) as GenericNode[]));
+    children.splice(at, 1);
+  }
+  return markers;
+}
+
+// The newlines mdast-util-to-hast leaves between block siblings.
+function isBlankText(node: GenericNode): boolean {
+  return node?.type === "text" && typeof node.value === "string" && node.value.trim() === "";
 }
 
 function walk(parent: GenericNode, counters: Counters): void {
@@ -378,11 +417,30 @@ function walk(parent: GenericNode, counters: Counters): void {
       // A matched figure is never descended into: the code pane inside a
       // fiddle is a real `.code-shell`, and it belongs to the fiddle's
       // number rather than claiming a CODE ordinal of its own.
-      children[i] = decorate(child, kind, counters);
+      children[i] = decorate(child, kind, counters, takeHostedMarkers(children, i));
       continue;
     }
 
     walk(child, counters);
+  }
+}
+
+// A block the numbering pass never recognized (an unrendered diagram, say)
+// mints no caption line for its marker to ride. The marker still stands in
+// flow, so the note keeps a return target.
+function unwrapStrayCarriers(parent: GenericNode): void {
+  const children = parent.children;
+  if (!Array.isArray(children)) return;
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i] as GenericNode;
+    if (!child || typeof child !== "object" || !isElementLike(child)) continue;
+    if (classListOf(child).includes(HOST_MARKER)) {
+      const inner = (child.children ?? []) as unknown[];
+      children.splice(i, 1, ...inner);
+      i += inner.length - 1;
+      continue;
+    }
+    unwrapStrayCarriers(child);
   }
 }
 
@@ -402,6 +460,7 @@ export const rehypeNumberedBlocks: Plugin<[], Root> = () => {
       derivations: 0,
       derivationIds: new Set(),
     });
+    unwrapStrayCarriers(tree as unknown as GenericNode);
   };
 };
 

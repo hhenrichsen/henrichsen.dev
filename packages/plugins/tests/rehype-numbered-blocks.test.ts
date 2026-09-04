@@ -348,3 +348,50 @@ describe("rehypeNumberedBlocks — MDX node shapes", () => {
     expect(caption.name).toBe("span");
   });
 });
+
+// remark-margin-footnotes leaves a block-hosted marker in a carrier span
+// directly after its block; the caption line it rides is minted here.
+const carrier = (n: number) =>
+  `<span class="footnote-host-marker" data-footnote-host="${n}">` +
+  `<sup class="footnote-marker"><a class="footnote-marker__link" id="footnote-ref-${n}" ` +
+  `href="#footnote-${n}" data-footnote="${n}">${n}</a></sup></span>`;
+
+const hostedMarker = (n: number) =>
+  `<sup class="footnote-marker"><a class="footnote-marker__link" id="footnote-ref-${n}" ` +
+  `href="#footnote-${n}" data-footnote="${n}">${n}</a></sup>`;
+
+describe("rehypeNumberedBlocks — hosted footnote markers", () => {
+  it("puts an equation's marker in its caption line, beside the chip", () => {
+    const html = transform(`${mathDisplay()}${carrier(1)}`);
+    expect(html).toContain(`>EQ 01</a>${hostedMarker(1)}<span class="figure-number-line__rule"`);
+    expect(html).not.toContain("footnote-host-marker");
+  });
+
+  it("puts a figure's marker after its number, ahead of the authored caption", () => {
+    const html = transform(`${proseFigure()}${carrier(2)}`);
+    expect(html).toContain(
+      `>FIG 01</a>${hostedMarker(2)}<span class="prose-figure__caption-text">`,
+    );
+  });
+
+  it("puts a table's marker in the caption line the wrapper gains", () => {
+    const html = transform(`${tableWrap()}${carrier(3)}`);
+    expect(html).toContain(`>TABLE 01</a>${hostedMarker(3)}`);
+  });
+
+  it("carries every marker a block hosts, in order", () => {
+    const html = transform(`${mathDisplay()}${carrier(1)}${carrier(2)}`);
+    expect(html).toContain(`>EQ 01</a>${hostedMarker(1)}${hostedMarker(2)}`);
+  });
+
+  it("reads past the newlines between block siblings", () => {
+    const html = transform(`${mathDisplay()}\n${carrier(1)}\n`);
+    expect(html).toContain(`>EQ 01</a>${hostedMarker(1)}`);
+  });
+
+  it("leaves the marker standing when the block ahead never gets numbered", () => {
+    const html = transform(`<p>Prose.</p>${carrier(4)}`);
+    expect(html).not.toContain("footnote-host-marker");
+    expect(html).toContain(hostedMarker(4));
+  });
+});

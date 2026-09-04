@@ -1,10 +1,15 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkDirective from "remark-directive";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 import remarkRehype from "remark-rehype";
 import rehypeStringify from "rehype-stringify";
 import { remarkMarginFootnotes } from "../src/remark-margin-footnotes";
+import { remarkFigure } from "../src/remark-figure";
+import { remarkTableWrap } from "../src/remark-table-wrap";
+import { rehypeNumberedBlocks } from "../src/rehype-numbered-blocks";
 import { rehypeTypeset } from "../src/rehype-typeset";
 
 function processor(withTypeset = false) {
@@ -15,6 +20,41 @@ function processor(withTypeset = false) {
 async function renderHtml(source: string, withTypeset = false): Promise<string> {
   return String(await processor(withTypeset).process(source));
 }
+
+// The site's own ordering around this plugin: GFM and math are parser
+// extensions, so their nodes are already in the tree; the figure and table
+// transforms and the numbering pass all run downstream.
+async function renderPage(source: string): Promise<string> {
+  return String(
+    await unified()
+      .use(remarkParse)
+      .use(remarkGfm)
+      .use(remarkMath)
+      .use(remarkDirective)
+      .use(remarkMarginFootnotes)
+      .use(remarkFigure)
+      .use(remarkTableWrap)
+      .use(remarkRehype)
+      .use(rehypeNumberedBlocks)
+      .use(rehypeStringify)
+      .process(source),
+  );
+}
+
+async function warningsFrom(source: string): Promise<string[]> {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    await renderPage(source);
+    return warn.mock.calls.map((call) => String(call[0]));
+  } finally {
+    warn.mockRestore();
+  }
+}
+
+const markerFor = (n: number, occurrence = 1) =>
+  '<sup class="footnote-marker" data-typeset-ignore="true">' +
+  `<a class="footnote-marker__link" id="footnote-ref-${n}${occurrence > 1 ? `-${occurrence}` : ""}"` +
+  ` href="#footnote-${n}" data-footnote="${n}">${n}</a></sup>`;
 
 const ASIDE = [
   "The paragraph the note annotates.",
@@ -75,11 +115,13 @@ describe("remarkMarginFootnotes — inline marker", () => {
     );
   });
 
-  it("skips a lone-image paragraph (remark-figure's input shape) when picking a host", async () => {
+  it("skips a lone-image paragraph (remark-figure's input shape) when picking a paragraph host", async () => {
     const html = await renderHtml(
-      ["Real prose.", "", "![alt](/a.png)", "", ":::aside", "A note.", ":::"].join("\n"),
+      ["Real prose.", "", "![alt](/a.png)", "", "Then more.", "", ":::aside", "A note.", ":::"].join(
+        "\n",
+      ),
     );
-    expect(html).toContain("Real prose.<sup class=\"footnote-marker\"");
+    expect(html).toContain('Then more.<sup class="footnote-marker"');
     expect(html).toContain('<p><img src="/a.png" alt="alt"></p>');
   });
 
@@ -229,6 +271,158 @@ describe("remarkMarginFootnotes — nested asides", () => {
     expect((html.match(/Inner body\./g) ?? []).length).toBe(2);
     expect((html.match(/Outer body\./g) ?? []).length).toBe(2);
     expect((html.match(/footnote-note__header/g) ?? []).length).toBe(1);
+  });
+});
+
+describe("remarkMarginFootnotes — inline `^[…]` notes", () => {
+  it("marks the exact position the note was typed, not the end of the line", async () => {
+    const html = await renderPage("Before^[the note] after.");
+    expect(html).toContain(`<p>Before${markerFor(1)} after.</p>`);
+  });
+
+  it("renders the body as the margin note that follows the paragraph", async () => {
+    const html = await renderPage("A claim^[why it holds] stands.");
+    expect(html).toContain(
+      '<aside class="footnote-note" id="footnote-note-1" data-footnote-note="1" data-pagefind-ignore>',
+    );
+    expect((html.match(/why it holds/g) ?? []).length).toBe(2);
+  });
+
+  it("reads a `Name: ` kicker the way a labelled aside does", async () => {
+    const html = await renderPage("A claim^[On sources: from the paper].");
+    expect(html).toContain('<span class="footnote-note__name">On sources</span>');
+    expect(html).toContain('<span class="footnote__name">On sources</span>');
+    expect(html).toContain("<p>from the paper</p>");
+  });
+
+  it("sits after inline math in the same sentence", async () => {
+    const html = await renderPage("The bound $n > 0$^[Strict: zero is excluded] is tight.");
+    expect(html).toMatch(/<\/code>[^<]*<sup class="footnote-marker"/);
+    expect(html).toContain('<span class="footnote-note__name">Strict</span>');
+  });
+
+  it("numbers inline notes and asides in one document-order sequence", async () => {
+    const html = await renderPage(
+      ["First^[one] here.", "", ":::aside", "two", ":::", "", "Then^[three] more."].join("\n"),
+    );
+    expect(html.indexOf("footnote-ref-1")).toBeLessThan(html.indexOf("footnote-ref-2"));
+    expect(html.indexOf("footnote-ref-2")).toBeLessThan(html.indexOf("footnote-ref-3"));
+    expect(html).toContain('<div class="footnote" id="footnote-3">');
+  });
+
+  it("takes two notes from one paragraph, each at its own position", async () => {
+    const html = await renderPage("a^[one] b^[two] c");
+    expect(html).toContain(`<p>a${markerFor(1)} b${markerFor(2)} c</p>`);
+  });
+});
+
+describe("remarkMarginFootnotes — reference `[^id]` notes", () => {
+  const REFERENCED = [
+    "Ref[^src] and again[^src].",
+    "",
+    "[^src]: Source: the definition body.",
+  ].join("\n");
+
+  it("resolves the definition into one note and takes it out of the flow", async () => {
+    const html = await renderPage(REFERENCED);
+    expect(html).toContain('<div class="footnote" id="footnote-1">');
+    expect(html).not.toContain('<div class="footnote" id="footnote-2">');
+    expect(html).not.toContain("data-footnotes");
+  });
+
+  it("gives a repeated reference a second marker on the same note", async () => {
+    const html = await renderPage(REFERENCED);
+    expect(html).toContain(`Ref${markerFor(1)} and again${markerFor(1, 2)}.`);
+    expect(html).toContain('<a class="footnote__back" href="#footnote-ref-1">');
+  });
+
+  it("renders one margin note for a note cited twice", async () => {
+    const html = await renderPage(REFERENCED);
+    expect((html.match(/data-footnote-note="1"/g) ?? []).length).toBe(1);
+  });
+
+  it("reads a kicker off the definition", async () => {
+    const html = await renderPage(REFERENCED);
+    expect(html).toContain('<span class="footnote-note__name">Source</span>');
+    expect(html).toContain("<p>the definition body.</p>");
+  });
+
+  it("keeps a multi-paragraph definition whole", async () => {
+    const html = await renderPage(
+      ["See[^a].", "", "[^a]: First block.", "", "    Second block."].join("\n"),
+    );
+    expect(html).toContain("First block.");
+    expect(html).toContain("Second block.");
+  });
+
+  // GFM only mints a reference node when a definition matches it, so an
+  // undefined reference reaches this plugin as ordinary text and can never
+  // crash a build.
+  it("renders an undefined reference as the text the author typed", async () => {
+    const html = await renderPage("A claim[^missing] stands.");
+    expect(html).toContain("A claim[^missing] stands.");
+    expect(html).not.toContain("footnote-marker");
+  });
+
+  it("warns about a definition nothing cites", async () => {
+    expect(await warningsFrom(["Prose.", "", "[^unused]: Never cited."].join("\n"))).toContainEqual(
+      expect.stringContaining("definition [^unused] is never referenced"),
+    );
+  });
+});
+
+describe("remarkMarginFootnotes — block hosts", () => {
+  const hosted = (block: string, note = ":::aside[Named]\nBody.\n:::") =>
+    [block, "", note].join("\n");
+
+  // rehype-katex is what turns the math node into the `.katex-display` the
+  // numbering pass recognizes; without it the marker has no caption line to
+  // ride and stands in flow beside the block instead.
+  it("carries a display equation's marker to the block, not to a paragraph", async () => {
+    const html = await renderPage(
+      ["Prose above.", "", "$$", "x = y", "$$", "", ":::aside", "Body.", ":::"].join("\n"),
+    );
+    expect(html).toContain("<p>Prose above.</p>");
+    expect(html).toMatch(/<\/pre>\s*<sup class="footnote-marker"/);
+  });
+
+  it("hands a figure's marker to the caption line, beside FIG", async () => {
+    const html = await renderPage(hosted('![alt](/a.png "A picture")'));
+    expect(html).toContain(`>FIG 01</a>${markerFor(1)}`);
+    expect(html).not.toContain("footnote-host-marker");
+  });
+
+  it("hands a table's marker to the caption line, beside TABLE", async () => {
+    const html = await renderPage(hosted(["| a | b |", "| - | - |", "| 1 | 2 |"].join("\n")));
+    expect(html).toContain(`>TABLE 01</a>${markerFor(1)}`);
+  });
+
+  it("hosts a bare `^[…]` paragraph and a bare `[^id]` paragraph the same way", async () => {
+    const inline = await renderPage(hosted('![alt](/a.png)', "^[A note]"));
+    expect(inline).toContain(`>FIG 01</a>${markerFor(1)}`);
+    const reference = await renderPage(
+      [hosted("![alt](/a.png)", "[^a]"), "", "[^a]: A note."].join("\n"),
+    );
+    expect(reference).toContain(`>FIG 01</a>${markerFor(1)}`);
+  });
+
+  it("chains two notes onto one block", async () => {
+    const html = await renderPage(
+      hosted("![alt](/a.png)", [":::aside", "One.", ":::", "", ":::aside", "Two.", ":::"].join("\n")),
+    );
+    expect(html).toContain(`>FIG 01</a>${markerFor(1)}${markerFor(2)}`);
+  });
+
+  it("takes the paragraph rule when a paragraph sits between note and block", async () => {
+    const html = await renderPage(
+      ["| a |", "| - |", "| 1 |", "", "Then prose.", "", ":::aside", "Body.", ":::"].join("\n"),
+    );
+    expect(html).toContain(`Then prose.${markerFor(1)}</p>`);
+  });
+
+  it("leaves a note inside a sentence inline, whatever block precedes it", async () => {
+    const html = await renderPage(["![alt](/a.png)", "", "Prose^[a note] here."].join("\n"));
+    expect(html).toContain(`<p>Prose${markerFor(1)} here.</p>`);
   });
 });
 

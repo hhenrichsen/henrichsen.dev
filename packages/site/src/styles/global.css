@@ -3798,3 +3798,10 @@ a.garden-link:focus-visible {
     opacity: 0;
   }
 }
+
+/* A note authored under a numbered block rides its caption line beside the
+   kind chip (remark-margin-footnotes.ts). The marker's prose line-height of
+   0 would collapse it to nothing as a flex item. */
+.figure-number-line > .footnote-marker {
+  line-height: 1;
+}

@@ -65,7 +65,7 @@ test.describe("draft-serve build", () => {
   });
 
   test("no public page names a draft", () => {
-    expect(publicHtml).toHaveLength(34);
+    expect(publicHtml).toHaveLength(35);
     for (const file of publicHtml) {
       const html = readFileSync(file, "utf8");
       for (const draft of draftPaths) {
