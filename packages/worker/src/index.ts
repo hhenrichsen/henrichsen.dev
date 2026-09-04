@@ -1,3 +1,4 @@
+import { withSentry } from "@sentry/cloudflare";
 import { adminPage, applyAction, draftsWithKeys } from "./admin";
 import { AUTH_PREFIX, LOGIN_PATH, authRoute } from "./auth";
 import type { Env } from "./env";
@@ -14,6 +15,7 @@ import {
 } from "./gate";
 import { readKey } from "./keys";
 import { loadManifest } from "./manifest";
+import { sentryOptions } from "./sentry";
 import { csrfHolds, csrfToken, isOwner, readSession, sessionValueOf } from "./session";
 
 export type { Env };
@@ -115,7 +117,7 @@ async function admin(
   });
 }
 
-export default {
+const handler = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
@@ -150,3 +152,7 @@ export default {
     return gated;
   },
 } satisfies ExportedHandler<Env>;
+
+// Sentry only watches: it reports what throws and hands the response back
+// untouched, so the gate's parity does not turn on whether a DSN is set.
+export default withSentry(sentryOptions, handler);
