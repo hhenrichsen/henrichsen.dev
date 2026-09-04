@@ -125,7 +125,11 @@ window.__renderPoster = (spec, width, height, fps) => {
         // render — wait one more tick before trusting it. A genuinely
         // zero-duration scene still resolves after that, and captures frame 0
         // instead of hanging until the timeout.
-        if (renderCount < 2 && duration <= 0) return;
+        // A static scene never re-renders on its own; ask for the tick.
+        if (renderCount < 2 && duration <= 0) {
+          player.requestRender();
+          return;
+        }
 
         const rawTarget =
           spec.kind === "seconds"
@@ -137,6 +141,8 @@ window.__renderPoster = (spec, width, height, fps) => {
       if (!seekRequested) {
         seekRequested = true;
         player.requestSeek(targetFrame);
+        // Seeking to the frame already shown is a no-op; force the render.
+        player.requestRender();
         return;
       }
 
