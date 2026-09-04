@@ -32,8 +32,10 @@ describe("buildDraftManifest", () => {
         draft(C, "Third.\n", `/og${C}.png`),
       ],
       ROUTES,
+      "serve",
     );
     expect(manifest.version).toBe(1);
+    expect(manifest.mode).toBe("serve");
     expect(manifest.drafts[A].assets).toEqual([`/og${A}.png`, B]);
     expect(manifest.drafts[B].assets).toEqual([`/og${B}.png`]);
   });
@@ -46,6 +48,7 @@ describe("buildDraftManifest", () => {
         draft(C, "![[draft-a]]\n"),
       ],
       ROUTES,
+      "serve",
     );
     expect(manifest.drafts[A].assets).toEqual([B, C]);
     expect(manifest.drafts[C].assets).toEqual([A, B]);
@@ -55,6 +58,7 @@ describe("buildDraftManifest", () => {
     const manifest = buildDraftManifest(
       [draft(A, "Nothing linked.\n", `${A}/slides`, `/og${A}.png`, `/garden${A}-abc.json`)],
       ROUTES,
+      "serve",
     );
     expect(manifest.drafts[A].assets).toEqual([
       `${A}/slides`,

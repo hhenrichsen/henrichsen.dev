@@ -1,5 +1,6 @@
 import { blankCode, isAssetRef, scanWikilinks } from "@henrichsen.dev/plugins/wikilink";
 import { slugKey } from "./contentIndex";
+import type { DraftMode } from "./draftMode";
 
 // The gate list a DRAFT_SERVE build hands the edge: every path that exists
 // only because a draft does. A draft's own deck, OG card, and hover-card
@@ -21,6 +22,11 @@ export interface DraftPage {
 
 export interface DraftManifest {
   version: number;
+  /**
+   * The build that wrote this file. Only a `serve` build gates anything, so
+   * this is what a deploy checks before it publishes an artifact to the gate.
+   */
+  mode: DraftMode;
   drafts: Record<string, { assets: string[] }>;
 }
 
@@ -42,11 +48,12 @@ function embedded(page: DraftPage, routes: Map<string, string>, drafts: Set<stri
 export function buildDraftManifest(
   pages: DraftPage[],
   routes: Map<string, string>,
+  mode: DraftMode,
 ): DraftManifest {
   const byPath = new Map(pages.map((page) => [page.path, page]));
   const drafts = new Set(byPath.keys());
 
-  const manifest: DraftManifest = { version: DRAFT_MANIFEST_VERSION, drafts: {} };
+  const manifest: DraftManifest = { version: DRAFT_MANIFEST_VERSION, mode, drafts: {} };
   for (const page of [...pages].sort((a, b) => (a.path < b.path ? -1 : 1))) {
     const reached = new Set<string>();
     const pending = embedded(page, routes, drafts);

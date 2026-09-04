@@ -10,5 +10,9 @@ import { expect, test } from "@playwright/test";
 const MANIFEST = fileURLToPath(new URL("../dist-fixtures/draft-manifest.json", import.meta.url));
 
 test("a build with nothing to gate still ships the empty manifest", () => {
-  expect(JSON.parse(readFileSync(MANIFEST, "utf8"))).toEqual({ version: 1, drafts: {} });
+  expect(JSON.parse(readFileSync(MANIFEST, "utf8"))).toEqual({
+    version: 1,
+    mode: "exclude",
+    drafts: {},
+  });
 });

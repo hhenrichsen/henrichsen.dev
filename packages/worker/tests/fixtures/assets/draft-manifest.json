@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "mode": "serve",
   "drafts": {
     "/blog/2026/code-frames-demo": {
       "assets": [
