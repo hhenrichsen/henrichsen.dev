@@ -31,31 +31,30 @@ async function renderWithAside(source: string): Promise<string> {
 }
 
 describe("remarkFigure", () => {
-  it("upgrades a lone image paragraph to a <figure> and numbers it FIG 01 with no caption text", async () => {
+  it("upgrades a lone image paragraph to a <figure> with an empty number slot and no caption text", async () => {
     const html = await renderHtml("![a circle](/img/circle.png)");
     expect(html).toContain('<figure class="prose-figure">');
     expect(html).toContain('<img src="/img/circle.png" alt="a circle">');
     expect(html).toContain('<figcaption class="prose-figure__caption">');
-    expect(html).toContain('<span class="prose-figure__number">FIG 01</span>');
+    expect(html).toContain('<span class="prose-figure__number"></span>');
     expect(html).not.toContain("prose-figure__caption-text");
   });
 
-  it("renders a title attribute as a serif-italic caption alongside the FIG number, alt text untouched", async () => {
+  it("renders a title attribute as a serif-italic caption after the number slot, alt text untouched", async () => {
     const html = await renderHtml('![a circle](/img/circle.png "A circle, for scale")');
     expect(html).toContain('<figure class="prose-figure">');
     expect(html).toContain('<img src="/img/circle.png" alt="a circle" title="A circle, for scale">');
-    expect(html).toContain('<span class="prose-figure__number">FIG 01</span>');
+    expect(html).toContain('<span class="prose-figure__number"></span>');
     expect(html).toContain(
       '<span class="prose-figure__caption-text">A circle, for scale</span>',
     );
   });
 
-  it("numbers multiple figures in document order", async () => {
+  it("gives every figure in document order its own number slot", async () => {
     const html = await renderHtml(
       ["![one](/img/a.png)", "", "text between", "", "![two](/img/b.png)"].join("\n"),
     );
-    const numbers = [...html.matchAll(/prose-figure__number">([^<]+)</g)].map((m) => m[1]);
-    expect(numbers).toEqual(["FIG 01", "FIG 02"]);
+    expect((html.match(/prose-figure__number/g) ?? []).length).toBe(2);
   });
 
   it("leaves an inline image mixed with text untouched", async () => {
@@ -108,13 +107,11 @@ describe("remarkFigure — inside an aside", () => {
     const html = await renderWithAside(SOURCE);
     expect((html.match(/note\.png/g) ?? []).length).toBe(2);
     expect(html).not.toContain('<figure class="prose-figure"><img src="/img/note.png"');
-    expect(html).not.toContain("FIG 02");
   });
 
-  it("keeps the page's real figures numbered from 01, unshifted by the note's images", async () => {
+  it("leaves the page's own figure as the only numbered plate", async () => {
     const html = await renderWithAside(SOURCE);
-    const numbers = [...html.matchAll(/prose-figure__number">([^<]+)</g)].map((m) => m[1]);
-    expect(numbers).toEqual(["FIG 01"]);
+    expect((html.match(/prose-figure__number/g) ?? []).length).toBe(1);
     expect(html).toContain('<figure class="prose-figure"><img src="/img/prose.png"');
   });
 });

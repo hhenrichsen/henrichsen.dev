@@ -82,16 +82,36 @@ function computeRendererFingerprint(): string {
   return createHash("sha256").update(JSON.stringify(fingerprint)).digest("hex").slice(0, 16);
 }
 
+interface PosterTheme {
+  /** What separates this theme's poster address from another theme's. */
+  id: string;
+  colors: Record<string, string>;
+}
+
+function palette(pick: (color: (typeof SITE_COLORS)[number]) => string): Record<string, string> {
+  return Object.fromEntries(SITE_COLORS.map((color) => [color.name, pick(color)]));
+}
+
+// The dark palette already sits inside the renderer fingerprint, so its id
+// is the bare name; the light palette rides in its own id instead.
+const DARK_THEME: PosterTheme = { id: "mocha", colors: palette((c) => c.fallback) };
+const LIGHT_THEME: PosterTheme = (() => {
+  const colors = palette((c) => c.light);
+  const digest = createHash("sha256").update(JSON.stringify(colors)).digest("hex").slice(0, 8);
+  return { id: `latte-${digest}`, colors };
+})();
+
 function paramsHash(
   width: number,
   height: number,
   block: MotionCanvasBlock,
   rendererFingerprint: string,
+  theme: PosterTheme,
 ): string {
   const input = JSON.stringify({
     width,
     height,
-    theme: "mocha",
+    theme: theme.id,
     posterFrame: posterSelector(block.poster),
     rendererFingerprint,
   });
@@ -104,10 +124,12 @@ function paramsHash(
 function prunePosterDir(outputDir: string, results: RenderResult[]): void {
   const referenced = new Set<string>(["manifest.json"]);
   for (const r of results) {
-    const fileName = r.entry.src.split("/").pop();
-    if (!fileName) continue;
-    referenced.add(fileName);
-    referenced.add(`${fileName}.meta.json`);
+    for (const src of [r.entry.src, r.entry.lightSrc]) {
+      const fileName = src?.split("/").pop();
+      if (!fileName) continue;
+      referenced.add(fileName);
+      referenced.add(`${fileName}.meta.json`);
+    }
   }
   for (const name of readdirSync(outputDir)) {
     if (!referenced.has(name)) {
@@ -117,8 +139,10 @@ function prunePosterDir(outputDir: string, results: RenderResult[]): void {
   }
 }
 
-function generatePosterColorsModule(): string {
-  const entries = SITE_COLORS.map((c) => `  "${c.name}": "${c.fallback}"`).join(",\n");
+function generatePosterColorsModule(theme: PosterTheme): string {
+  const entries = Object.entries(theme.colors)
+    .map(([name, value]) => `  "${name}": "${value}"`)
+    .join(",\n");
   return `
 import { Color, createSignal } from "@canvas-commons/core";
 
@@ -134,8 +158,8 @@ export function getColors() {
 `;
 }
 
-async function buildHarnessBundle(sceneCode: string): Promise<string> {
-  const colorsModule = generatePosterColorsModule();
+async function buildHarnessBundle(sceneCode: string, theme: PosterTheme): Promise<string> {
+  const colorsModule = generatePosterColorsModule(theme);
 
   const result = await esbuild.build({
     entryPoints: [HARNESS_ENTRY_PATH],
@@ -270,6 +294,57 @@ interface RenderResult {
   entry: PosterManifestEntry;
 }
 
+interface PosterMeta {
+  durationFrames: number;
+  fps: number;
+  slides: { name: string; time: number }[];
+}
+
+interface PosterArtifact {
+  fileName: string;
+  meta: PosterMeta;
+  fromCache: boolean;
+}
+
+/** One theme's poster file for one scene variant, rendered or reused. */
+async function posterArtifact(
+  block: MotionCanvasBlock,
+  sceneCode: () => Promise<string>,
+  width: number,
+  height: number,
+  theme: PosterTheme,
+  rendererFingerprint: string,
+  outputDir: string,
+): Promise<PosterArtifact> {
+  const fileName = `${block.hash}-${paramsHash(width, height, block, rendererFingerprint, theme)}.webp`;
+  const outputPath = join(outputDir, fileName);
+  const metaPath = `${outputPath}.meta.json`;
+
+  if (existsSync(outputPath) && existsSync(metaPath)) {
+    return {
+      fileName,
+      meta: JSON.parse(readFileSync(metaPath, "utf8")) as PosterMeta,
+      fromCache: true,
+    };
+  }
+
+  const bundle = await buildHarnessBundle(await sceneCode(), theme);
+  const { png, durationFrames, fps, slides } = await renderPosterPng(
+    bundle,
+    block,
+    width,
+    height,
+  );
+  const webp = await sharp(png)
+    .resize({ width: POSTER_MAX_WIDTH, withoutEnlargement: true })
+    .webp({ quality: POSTER_WEBP_QUALITY })
+    .toBuffer();
+  const meta: PosterMeta = { durationFrames, fps, slides };
+  writeFileSync(outputPath, webp);
+  writeFileSync(metaPath, JSON.stringify(meta));
+  return { fileName, meta, fromCache: false };
+}
+
 interface RenderFailure {
   hash: string;
   sourceFile: string;
@@ -299,51 +374,47 @@ async function main(): Promise<void> {
     const width = block.width || 1920;
     const height = block.height || 1080;
     const variantId = posterVariantId(block.hash, width, height, block.poster);
-    const hash = paramsHash(width, height, block, rendererFingerprint);
-    const fileName = `${block.hash}-${hash}.webp`;
-    const outputPath = join(outputDir, fileName);
     const relSource = relative(siteRoot, sourceFile);
 
-    const persistentMetaPath = `${outputPath}.meta.json`;
-
-    if (existsSync(outputPath) && existsSync(persistentMetaPath)) {
-      cached++;
-      const meta = JSON.parse(readFileSync(persistentMetaPath, "utf8")) as {
-        durationFrames: number;
-        fps: number;
-        slides: { name: string; time: number }[];
-      };
-      results.push({
-        variantId,
-        entry: { src: `/posters/${fileName}`, width, height, ...meta },
-      });
-      continue;
-    }
-
     try {
-      const compiled = await compileScene(block, PLUGINS_ROOT, registry);
-      const bundle = await buildHarnessBundle(compiled.code);
-      const { png, durationFrames, fps, slides } = await renderPosterPng(
-        bundle,
-        block,
-        width,
-        height,
-      );
-      const webp = await sharp(png)
-        .resize({ width: POSTER_MAX_WIDTH, withoutEnlargement: true })
-        .webp({ quality: POSTER_WEBP_QUALITY })
-        .toBuffer();
-      writeFileSync(outputPath, webp);
-      writeFileSync(
-        persistentMetaPath,
-        JSON.stringify({ durationFrames, fps, slides }),
-      );
-      rendered++;
+      // Lazy: a fully cached variant never needs its scene compiled.
+      let sceneCode: string | null = null;
+      const compile = async (): Promise<string> =>
+        (sceneCode ??= (await compileScene(block, PLUGINS_ROOT, registry)).code);
+      const render = async (theme: PosterTheme): Promise<PosterArtifact> => {
+        const artifact = await posterArtifact(
+          block,
+          compile,
+          width,
+          height,
+          theme,
+          rendererFingerprint,
+          outputDir,
+        );
+        if (artifact.fromCache) cached++;
+        else {
+          rendered++;
+          console.log(`[render-posters] Rendered ${artifact.fileName} (${relSource})`);
+        }
+        return artifact;
+      };
+
+      const dark = await render(DARK_THEME);
+      // A scene that never advances is published as a picture, so it needs
+      // one in each theme — nothing recolors it in the reader's browser.
+      const light =
+        dark.meta.durationFrames === 0 ? await render(LIGHT_THEME) : null;
+
       results.push({
         variantId,
-        entry: { src: `/posters/${fileName}`, width, height, durationFrames, fps, slides },
+        entry: {
+          src: `/posters/${dark.fileName}`,
+          ...(light ? { lightSrc: `/posters/${light.fileName}` } : {}),
+          width,
+          height,
+          ...dark.meta,
+        },
       });
-      console.log(`[render-posters] Rendered ${fileName} (${relSource})`);
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
       failures.push({ hash: block.hash, sourceFile: relSource, error: err });

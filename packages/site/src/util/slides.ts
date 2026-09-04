@@ -285,7 +285,7 @@ function leadingHeading(html: string): { heading: DeckHeading; rest: string } | 
 
 /** A slide carrying one embed and nothing else fills the stage edge to edge. */
 const BLEED_ONLY =
-  /^(?:<(?:figure|div)\b[^>]*class="[^"]*\b(?:mc-figure|fiddle-figure|prose-figure|prose-diagram)\b[^"]*"[\s\S]*<\/(?:figure|div)>)$/;
+  /^(?:<(?:figure|div)\b[^>]*class="[^"]*\b(?:mc-figure|mc-static-figure|fiddle-figure|prose-figure|prose-diagram)\b[^"]*"[\s\S]*<\/(?:figure|div)>)$/;
 
 const MC_FIGURE_OPEN = /^<figure\b[^>]*\bclass="[^"]*\bmc-figure\b[^"]*"[^>]*>/;
 

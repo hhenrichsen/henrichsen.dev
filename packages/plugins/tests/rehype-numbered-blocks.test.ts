@@ -32,6 +32,13 @@ const proseFigure = () =>
   `<span class="prose-figure__number">FIG 01</span>` +
   `<span class="prose-figure__caption-text">A caption</span></figcaption></figure>`;
 
+const mcStaticFigure = () =>
+  `<figure class="mc-static-figure"><div class="mc-frame"><div class="mc-body">` +
+  `<div class="mc-canvas-box"><div class="mc-canvas-media">` +
+  `<img class="mc-still mc-still--dark" src="/posters/a.webp" alt="">` +
+  `<img class="mc-still mc-still--light" src="/posters/b.webp" alt="">` +
+  `</div></div></div></div><figcaption class="mc-caption">A still</figcaption></figure>`;
+
 const derivation = (id?: string) =>
   `<figure class="derivation"${id ? ` data-derivation-id="${id}"` : ""}>` +
   `<div class="derivation__header"><span class="derivation__id">DERIVATION${id ? ` · ${id}` : ""}</span>` +
@@ -111,6 +118,18 @@ describe("rehypeNumberedBlocks — kind detection and per-kind ordinals", () => 
     );
     expect(html).toContain('<span class="figure-number-line__rule" aria-hidden="true"></span>');
     expect(html.match(/class="figure-number-line"/g)).toBeNull();
+  });
+
+  it("numbers a static scene as a picture and shares the FIG run with image figures", () => {
+    const html = transform(proseFigure() + mcStaticFigure() + proseFigure());
+    expect(html).toContain('<figure class="mc-static-figure" id="fig-02">');
+    expect(html).toContain(
+      `<span class="mc-caption figure-number-line__caption">A still</span>`,
+    );
+    expect(html).toContain(line("fig-02", "FIG 02", '<span class="mc-caption figure-number-line__caption">A still</span>'));
+    const numbers = [...html.matchAll(/href="#(fig-\d+)"/g)].map((m) => m[1]);
+    expect(numbers).toEqual(["fig-01", "fig-02", "fig-03"]);
+    expect(html).toContain(">FIG 03<");
   });
 
   it("wraps a table with the caption line below the scroll region", () => {

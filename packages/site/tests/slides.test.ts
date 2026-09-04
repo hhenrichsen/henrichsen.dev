@@ -269,6 +269,15 @@ describe("a slide that is one animation", () => {
     expect(only(figure(' data-caption="Deck heat"')).animation?.mode).toBe("manual");
   });
 
+  it("stages a static scene as a plain bleed picture with no steps", () => {
+    const slide = only(
+      '<figure class="mc-static-figure" data-title="venn"><div class="mc-frame">' +
+        '<img class="mc-still mc-still--dark" src="/posters/a.webp"></div></figure>',
+    );
+    expect(slide.kind).toBe("bleed");
+    expect(slide.animation).toBeNull();
+  });
+
   it("leaves other bleed slides and animations beside prose without one", () => {
     expect(only('<figure class="prose-figure"><img src="/a.png"></figure>').animation).toBeNull();
     const beside = buildDeck(`<p>Prose</p>${figure(' data-mc-steps="3"')}`).tracks[0].slides[0];

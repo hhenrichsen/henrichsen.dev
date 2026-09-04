@@ -645,6 +645,117 @@ export function playerShape(
   return shape(node.name, properties, children);
 }
 
+/**
+ * A scene that never advances. Its poster is the whole picture, so the
+ * figure ships as a still and the engine is never asked for.
+ */
+export function isStaticScene(poster: PosterManifestEntry | null): boolean {
+  return poster !== null && poster.durationFrames === 0;
+}
+
+function stillImage(
+  block: MotionCanvasBlock,
+  poster: PosterManifestEntry,
+  src: string,
+  themeClass: string,
+): MdxJsxFlowElement {
+  return {
+    type: "mdxJsxFlowElement",
+    name: "img",
+    attributes: [
+      { type: "mdxJsxAttribute", name: "class", value: `mc-still ${themeClass}` },
+      { type: "mdxJsxAttribute", name: "src", value: src },
+      {
+        type: "mdxJsxAttribute",
+        name: "alt",
+        value: block.title ?? block.caption ?? "",
+      },
+      { type: "mdxJsxAttribute", name: "width", value: String(poster.width) },
+      { type: "mdxJsxAttribute", name: "height", value: String(poster.height) },
+      { type: "mdxJsxAttribute", name: "loading", value: "lazy" },
+      { type: "mdxJsxAttribute", name: "decoding", value: "async" },
+    ],
+    children: [],
+  };
+}
+
+/**
+ * The still figure: the same letterboxed box a player uses, with both theme
+ * renderings stacked in it and no controls. CSS alone picks the one the
+ * active theme wants, so the picture is right without scripts.
+ */
+export function createStaticFigureNode(
+  block: MotionCanvasBlock,
+  poster: PosterManifestEntry,
+): MdxJsxFlowElement {
+  const w = block.width || 1920;
+  const h = block.height || 1080;
+  const arDecimal = (w / h).toFixed(6);
+
+  const attributes: MdxJsxAttribute[] = [
+    { type: "mdxJsxAttribute", name: "class", value: "mc-static-figure" },
+    {
+      type: "mdxJsxAttribute",
+      name: "style",
+      value: `--mc-ar: ${w} / ${h}; --mc-ar-decimal: ${arDecimal}`,
+    },
+  ];
+
+  if (block.title) {
+    attributes.push({ type: "mdxJsxAttribute", name: "data-title", value: block.title });
+  }
+
+  const stills: MdxJsxFlowElement[] = [
+    stillImage(block, poster, poster.src, "mc-still--dark"),
+  ];
+  if (poster.lightSrc) {
+    stills.push(stillImage(block, poster, poster.lightSrc, "mc-still--light"));
+  }
+
+  const frame: MdxJsxFlowElement = {
+    type: "mdxJsxFlowElement",
+    name: "div",
+    attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-frame" }],
+    children: [
+      {
+        type: "mdxJsxFlowElement",
+        name: "div",
+        attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-body" }],
+        children: [
+          {
+            type: "mdxJsxFlowElement",
+            name: "div",
+            attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-canvas-box" }],
+            children: [
+              {
+                type: "mdxJsxFlowElement",
+                name: "div",
+                attributes: [
+                  { type: "mdxJsxAttribute", name: "class", value: "mc-canvas-media" },
+                ],
+                children: stills,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  const children: MdxJsxFlowElement["children"] = [frame];
+
+  if (block.caption) {
+    children.push({
+      type: "mdxJsxFlowElement",
+      name: "figcaption",
+      attributes: [{ type: "mdxJsxAttribute", name: "class", value: "mc-caption" }],
+      children: [{ type: "text", value: block.caption }],
+    });
+  }
+
+  return { type: "mdxJsxFlowElement", name: "figure", attributes, children };
+}
+
 export function createPlayerNode(
   block: MotionCanvasBlock,
   poster?: PosterManifestEntry | null,
@@ -1345,11 +1456,14 @@ export const remarkMotionCanvas: Plugin<[MotionCanvasOptions?], Root> = (
         };
         parent.children[index] = createFiddleNode(block, codeNode, posterEntry, options.icons, options.foldIcon);
       } else {
-        const player = createPlayerNode(block, posterEntry, options.icons);
+        const figure =
+          posterEntry && isStaticScene(posterEntry)
+            ? createStaticFigureNode(block, posterEntry)
+            : createPlayerNode(block, posterEntry, options.icons);
         parent.children[index] =
           file.path && !file.path.endsWith(".mdx")
-            ? (playerShape(player) as typeof player)
-            : player;
+            ? (playerShape(figure) as typeof figure)
+            : figure;
       }
     }
 

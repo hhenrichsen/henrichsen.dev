@@ -33,7 +33,8 @@ export interface PosterManifestEntry {
   src: string;
   width: number;
   height: number;
-  animated?: string;
+  /** The light-theme twin, rendered only for a zero-duration scene. */
+  lightSrc?: string;
   durationFrames: number;
   // The fps the poster harness rendered at (not necessarily the fps the
   // hydrated runtime plays at).

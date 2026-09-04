@@ -1153,7 +1153,8 @@ tbody tr:last-child {
    by the fiddle's embedded preview controls (.fiddle-pane-animation
    .mc-controls), so restyling them here restyles both.
    ============================================================ */
-.mc-figure {
+.mc-figure,
+.mc-static-figure {
   margin: 1.8em 0;
   width: 100%;
 }
@@ -1290,6 +1291,19 @@ tbody tr:last-child {
 }
 .mc-canvas-media canvas {
   z-index: 1;
+}
+
+/* A zero-duration scene ships as two stills, one per palette, stacked in
+   the same box. The theme class on <html> picks which one paints, so the
+   picture is right in both themes with no script and no layout shift. */
+.mc-canvas-media .mc-still--light {
+  display: none;
+}
+:root.light .mc-canvas-media .mc-still--dark {
+  display: none;
+}
+:root.light .mc-canvas-media .mc-still--light {
+  display: block;
 }
 
 /* ---- controls row (shared: standalone player + the fiddle's embedded
@@ -3122,11 +3136,27 @@ html::-webkit-scrollbar-track,
    position for a fragment navigation off the element's own scroll-margin,
    which a rule that only applies once it IS the target can't be relied on
    to supply in time. */
-:where(.prose-figure, .figure-block, .mc-figure, .fiddle-figure, .derivation, .transclude) {
+:where(
+  .prose-figure,
+  .figure-block,
+  .mc-figure,
+  .mc-static-figure,
+  .fiddle-figure,
+  .derivation,
+  .transclude
+) {
   scroll-margin-top: 2rem;
 }
 
-:where(.prose-figure, .figure-block, .mc-figure, .fiddle-figure, .derivation, .transclude):target {
+:where(
+  .prose-figure,
+  .figure-block,
+  .mc-figure,
+  .mc-static-figure,
+  .fiddle-figure,
+  .derivation,
+  .transclude
+):target {
   outline: 1px solid var(--peach);
   outline-offset: 4px;
 }

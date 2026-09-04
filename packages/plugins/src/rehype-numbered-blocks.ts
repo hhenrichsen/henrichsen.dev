@@ -61,6 +61,15 @@ const KINDS: FigureKind[] = [
     placement: "figure",
     caption: "prose-diagram__caption",
   },
+  // Ahead of `mc-figure`: a scene with no duration is a picture, and it
+  // takes a picture's ordinal rather than an animation's.
+  {
+    match: "mc-static-figure",
+    label: "FIG",
+    prefix: "fig",
+    placement: "figure",
+    caption: "mc-caption",
+  },
   { match: "mc-figure", label: "ANIM", prefix: "anim", placement: "figure", caption: "mc-caption" },
   {
     match: "fiddle-figure",
@@ -325,13 +334,16 @@ function decorate(node: GenericNode, kind: FigureKind, counters: Counters): Gene
   }
 
   // The existing number span is promoted to the self-link rather than
-  // gaining a second chip beside it.
+  // gaining a second chip beside it, and takes its ordinal from the counter
+  // this pass keeps — the emitter has no way to see the other kinds that
+  // share the FIG sequence.
   const existing = findByClass(node, "prose-figure__number");
   if (existing) {
     retag(existing, "a");
     setProperty(existing, "href", `#${id}`);
     addClass(existing, "figure-number");
     addClass(existing, "frame-number");
+    existing.children = [{ type: "text", value: text }];
   }
   const line = findByClass(node, "prose-figure__caption");
   if (line) {

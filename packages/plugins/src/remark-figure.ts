@@ -21,33 +21,23 @@ function isAsideSubtree(node: { data?: { hProperties?: Record<string, unknown> }
   return className.some((c) => typeof c === "string" && ASIDE_SUBTREES.has(c));
 }
 
-function figureNumber(count: number): string {
-  return `FIG ${String(count).padStart(2, "0")}`;
-}
-
 // Upgrades a paragraph whose entire content is a single image into a
-// `<figure>` with a mono `FIG NN` prefix. The counter lives inside the
-// per-file transformer, not the plugin's outer closure, since Astro reuses
-// one processor instance across every page it compiles.
+// `<figure>` with a mono `FIG NN` prefix. The number itself is filled in
+// downstream by rehype-numbered-blocks, which counts every kind that shares
+// the FIG sequence.
 export const remarkFigure: Plugin<[], Root> = () => {
   return (tree) => {
-    let count = 0;
     visit(tree, (node) => {
       if (isAsideSubtree(node)) return SKIP;
       if (node.type !== "paragraph") return;
       if (!isSoleImage(node.children)) return;
       const [image] = node.children;
-      count++;
 
       const data = node.data ?? (node.data = {});
       data.hName = "figure";
       mergeHProperties(node, { className: ["prose-figure"] });
 
-      const number = shapedText(
-        "span",
-        { className: ["prose-figure__number"] },
-        figureNumber(count),
-      );
+      const number = shape("span", { className: ["prose-figure__number"] }, []);
       const captionChildren = [number, ...(image.title
         ? [shapedText("span", { className: ["prose-figure__caption-text"] }, image.title)]
         : [])];

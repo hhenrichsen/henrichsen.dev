@@ -29,7 +29,10 @@ export function clearRegistry(): void {
 export interface ColorConfig {
   name: string;
   cssVar: string;
+  /** Mocha: the runtime fallback and the default poster palette. */
   fallback: string;
+  /** Latte: the light-theme poster of a static scene. */
+  light: string;
 }
 
 // Wraps a colors record so accessing an unregistered color name throws a
@@ -54,17 +57,17 @@ export function wrapWithMissingKeyGuard<T extends Record<string, unknown>>(
 }
 
 export const SITE_COLORS: ColorConfig[] = [
-  { name: "--text", cssVar: "--text", fallback: "#cdd6f4" },
-  { name: "--subtext", cssVar: "--subtext", fallback: "#a6adc8" },
-  { name: "--surface", cssVar: "--surface", fallback: "#313244" },
-  { name: "--crust", cssVar: "--crust", fallback: "#11111b" },
-  { name: "--mantle", cssVar: "--mantle", fallback: "#181825" },
-  { name: "--red", cssVar: "--red", fallback: "#f38ba8" },
-  { name: "--peach", cssVar: "--peach", fallback: "#fab387" },
-  { name: "--yellow", cssVar: "--yellow", fallback: "#f9e2af" },
-  { name: "--green", cssVar: "--green", fallback: "#a6e3a1" },
-  { name: "--blue", cssVar: "--blue", fallback: "#89b4fa" },
-  { name: "--sky", cssVar: "--sky", fallback: "#89dceb" },
+  { name: "--text", cssVar: "--text", fallback: "#cdd6f4", light: "#4c4f69" },
+  { name: "--subtext", cssVar: "--subtext", fallback: "#a6adc8", light: "#6c6f85" },
+  { name: "--surface", cssVar: "--surface", fallback: "#313244", light: "#ccd0da" },
+  { name: "--crust", cssVar: "--crust", fallback: "#11111b", light: "#dce0e8" },
+  { name: "--mantle", cssVar: "--mantle", fallback: "#181825", light: "#e6e9ef" },
+  { name: "--red", cssVar: "--red", fallback: "#f38ba8", light: "#d20f39" },
+  { name: "--peach", cssVar: "--peach", fallback: "#fab387", light: "#fe640b" },
+  { name: "--yellow", cssVar: "--yellow", fallback: "#f9e2af", light: "#df8e1d" },
+  { name: "--green", cssVar: "--green", fallback: "#a6e3a1", light: "#40a02b" },
+  { name: "--blue", cssVar: "--blue", fallback: "#89b4fa", light: "#1e66f5" },
+  { name: "--sky", cssVar: "--sky", fallback: "#89dceb", light: "#04a5e5" },
 ];
 
 export function generateRegistryModule(

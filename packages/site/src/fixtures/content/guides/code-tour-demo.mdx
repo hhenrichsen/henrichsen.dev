@@ -37,3 +37,25 @@ export async function join(game: Game, player: Player) {
 Without a script the plate stays on its last step and every caption reads as
 the numbered list beneath it, so nothing the tour says is hidden behind a
 button.
+
+## A scene that never moves
+
+A scene with no duration is a picture, so the page prints it as a figure: a
+number, a caption, and no controls. Each theme gets its own still, and the
+engine never loads.
+
+```tsx motion-canvas caption="Two events and the ground they share" width=960 height=540
+import { makeScene2D, Circle, Rect } from "@canvas-commons/2d";
+import { getColors } from "virtual:motion-canvas-colors";
+
+export default makeScene2D(function* (view) {
+  const colors = getColors();
+  view.add(
+    <>
+      <Rect width={880} height={460} stroke={colors["--subtext"]} lineWidth={3} radius={12} />
+      <Circle x={-110} size={330} fill={colors["--blue"]} opacity={0.55} />
+      <Circle x={110} size={330} fill={colors["--peach"]} opacity={0.55} />
+    </>,
+  );
+});
+```
