@@ -3,6 +3,7 @@ import Header from "./Header.astro";
 import Footer from "./Footer.astro";
 import CodeFold from "./CodeFold.astro";
 import CopyCode from "./CopyCode.astro";
+import PostHog from "./PostHog.astro";
 
 import "../../styles/catppuccin.css";
 import "../../styles/global.css";
@@ -131,6 +132,7 @@ const gardenShard = await gardenShardUrl(canonicalPath ?? Astro.url.pathname);
       )
     }
     <ClientRouter />
+    <PostHog />
     <noscript>
       <style>
         /* No JS: folded code has to be reachable, and copy buttons don't work. */
