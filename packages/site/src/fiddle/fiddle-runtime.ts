@@ -11,8 +11,8 @@ import {
 // Side-effect import registers <mc-player-controls>; harmless if the page's
 // motion-canvas runtime chunk already did it (customElements.define runs
 // once per tag per window, and both chunks resolve to the same module).
-import "../motion-canvas/player-controls";
-import type { McPlayerControls } from "../motion-canvas/player-controls";
+import "../motion-canvas/controls";
+import type { McPlayerControls } from "../motion-canvas/controls";
 
 // Written only once a fiddle actually finishes activating (its harness
 // reports a real frame) — unlike motion-canvas/runtime.ts's mc-engine stamp

@@ -1,10 +1,8 @@
-import "./slide-controls";
-import "./player-controls";
+import "./controls";
 import { MotionCanvasPresenter } from "./presenter";
 import type { Segment } from "./presenter";
 import { colorConfig } from "virtual:motion-canvas-color-config";
-import type { McSlideControls } from "./slide-controls";
-import type { McPlayerControls } from "./player-controls";
+import type { McSlideControls, McPlayerControls } from "./controls";
 import { ENGINE_VERSION } from "./engine-version";
 import { requestDeckStep } from "../slides/step-request";
 import { createWaitNavigator } from "./wait-navigator";

@@ -8,6 +8,7 @@
     "./remark-garden": "./src/remark-garden.ts",
     "./remark-mermaid": "./src/remark-mermaid.ts",
     "./mc-controls": "./src/mc-controls.ts",
+    "./mc-elements": "./src/mc-elements.ts",
     "./surfaces": "./src/surfaces.ts",
     "./wikilink": "./src/wikilink.ts",
     "./markdown-scan": "./src/markdown-scan.ts",
