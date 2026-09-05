@@ -21,6 +21,28 @@ import type {
 import { segmentBounds } from "@henrichsen.dev/plugins/mc-controls";
 import { ENGINE_VERSION } from "./engine-version";
 
+/** Subscribe/emit over one callback list, returning an unsubscribe. */
+function listeners<T extends unknown[]>() {
+  let callbacks: Array<(...args: T) => void> = [];
+  return {
+    add(callback: (...args: T) => void): () => void {
+      callbacks.push(callback);
+      return () => {
+        const index = callbacks.indexOf(callback);
+        if (index >= 0) callbacks.splice(index, 1);
+      };
+    },
+    // Copied before iterating: a handler is allowed to unsubscribe, or to
+    // dispose the presenter, which clears the list mid-iteration.
+    emit(...args: T): void {
+      for (const callback of [...callbacks]) callback(...args);
+    },
+    clear(): void {
+      callbacks = [];
+    },
+  };
+}
+
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== "undefined" &&
@@ -154,9 +176,9 @@ export class MotionCanvasPresenter {
   private slides: Slide[] = [];
   private duration = 0;
   private segmentsReady = false;
-  private segmentsCallbacks: Array<(segments: Segment[]) => void> = [];
-  private renderCallbacks: Array<() => void> = [];
-  private failureCallbacks: Array<(error: Error) => void> = [];
+  private readonly segmentsListeners = listeners<[Segment[]]>();
+  private readonly renderListeners = listeners<[]>();
+  private readonly failureListeners = listeners<[Error]>();
   private pollLoopId: number | null = null;
   private unsubscribePlayerRender: (() => void) | null = null;
   private unsubscribeSlidesChanged: (() => void) | null = null;
@@ -234,7 +256,7 @@ export class MotionCanvasPresenter {
           this.duration = this.scenePresenter?.playback.duration ?? 0;
           this.segmentsReady = true;
           const segments = this.getSegments();
-          for (const cb of this.segmentsCallbacks) cb(segments);
+          this.segmentsListeners.emit(segments);
         },
         false,
       );
@@ -320,7 +342,7 @@ export class MotionCanvasPresenter {
   }
 
   private notifyRendered(): void {
-    for (const cb of this.renderCallbacks) cb();
+    this.renderListeners.emit();
   }
 
   private startPollLoop(tick: () => void): void {
@@ -393,19 +415,13 @@ export class MotionCanvasPresenter {
     this.stopPollLoop();
     const reason = error instanceof Error ? error : new Error(String(error));
     console.error("[MotionCanvasPresenter] Presentation failed:", reason);
-    // Copied: a handler is expected to dispose this presenter, which clears
-    // the list mid-iteration.
-    for (const cb of [...this.failureCallbacks]) cb(reason);
+    this.failureListeners.emit(reason);
   }
 
   // Fires when a presentation rejects. Player scenes never fire it: their
   // render errors are per-frame and the run loop survives them.
   onFailure(callback: (error: Error) => void): () => void {
-    this.failureCallbacks.push(callback);
-    return () => {
-      const idx = this.failureCallbacks.indexOf(callback);
-      if (idx >= 0) this.failureCallbacks.splice(idx, 1);
-    };
+    return this.failureListeners.add(callback);
   }
 
   resumeSlide(): void {
@@ -562,11 +578,7 @@ export class MotionCanvasPresenter {
   }
 
   onRender(callback: () => void): () => void {
-    this.renderCallbacks.push(callback);
-    return () => {
-      const idx = this.renderCallbacks.indexOf(callback);
-      if (idx >= 0) this.renderCallbacks.splice(idx, 1);
-    };
+    return this.renderListeners.add(callback);
   }
 
   // Fires once segment timings become available (after the Presenter's
@@ -574,12 +586,9 @@ export class MotionCanvasPresenter {
   // subscription. Callers configure <mc-slide-controls> in this callback
   // instead of reading getSegments() synchronously after initialization.
   onSegmentsAvailable(callback: (segments: Segment[]) => void): () => void {
-    this.segmentsCallbacks.push(callback);
+    const unsubscribe = this.segmentsListeners.add(callback);
     if (this.segmentsReady) callback(this.getSegments());
-    return () => {
-      const idx = this.segmentsCallbacks.indexOf(callback);
-      if (idx >= 0) this.segmentsCallbacks.splice(idx, 1);
-    };
+    return unsubscribe;
   }
 
   getSegments(): Segment[] {
@@ -647,9 +656,9 @@ export class MotionCanvasPresenter {
     this.logger = null;
     this.canvas = null;
     this.slides = [];
-    this.segmentsCallbacks = [];
-    this.renderCallbacks = [];
-    this.failureCallbacks = [];
+    this.segmentsListeners.clear();
+    this.renderListeners.clear();
+    this.failureListeners.clear();
     this.loggedError = null;
   }
 }
