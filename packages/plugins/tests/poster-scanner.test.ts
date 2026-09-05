@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { scanFile, scanContent } from "../src/posters/scanner";
+import { SITE_CONTENT_COLLECTIONS } from "./helpers";
 
 const SCENE_CODE = `export default makeScene2D(function* (view) {});`;
 const FENCE = (meta = "") => `\`\`\`tsx motion-canvas${meta ? " " + meta : ""}\n${SCENE_CODE}\n\`\`\`\n`;
@@ -92,7 +93,7 @@ describe("scanContent", () => {
     writeFileSync(join(blogDir, "_draft.mdx"), FENCE());
     writeFileSync(join(blogDir, "published.mdx"), FENCE());
 
-    const scenes = await scanContent(root);
+    const scenes = await scanContent(root, SITE_CONTENT_COLLECTIONS);
     expect(scenes).toHaveLength(1);
     expect(scenes[0]!.sourceFile).toContain("published.mdx");
   });
@@ -107,7 +108,7 @@ describe("scanContent", () => {
     writeFileSync(join(lectureDir, "notes.md"), FENCE());
     writeFileSync(join(lectureDir, "other.mdx"), FENCE());
 
-    const scenes = await scanContent(root);
+    const scenes = await scanContent(root, SITE_CONTENT_COLLECTIONS);
     expect(scenes).toHaveLength(1);
     expect(scenes[0]!.sourceFile).toContain("notes.md");
   });
@@ -119,7 +120,7 @@ describe("scanContent", () => {
     writeFileSync(join(blogDir, "a.mdx"), FENCE());
     writeFileSync(join(blogDir, "b.mdx"), FENCE());
 
-    const scenes = await scanContent(root);
+    const scenes = await scanContent(root, SITE_CONTENT_COLLECTIONS);
     expect(scenes).toHaveLength(1);
   });
 
@@ -130,7 +131,7 @@ describe("scanContent", () => {
     writeFileSync(join(blogDir, "a.mdx"), FENCE("width=800 height=600"));
     writeFileSync(join(blogDir, "b.mdx"), FENCE());
 
-    const scenes = await scanContent(root);
+    const scenes = await scanContent(root, SITE_CONTENT_COLLECTIONS);
     expect(scenes).toHaveLength(2);
   });
 
@@ -141,7 +142,7 @@ describe("scanContent", () => {
     writeFileSync(join(blogDir, "a.mdx"), FENCE("poster=2"));
     writeFileSync(join(blogDir, "b.mdx"), FENCE());
 
-    const scenes = await scanContent(root);
+    const scenes = await scanContent(root, SITE_CONTENT_COLLECTIONS);
     expect(scenes).toHaveLength(2);
   });
 
@@ -153,7 +154,7 @@ describe("scanContent", () => {
     mkdirSync(nested, { recursive: true });
     writeFileSync(join(nested, "post.mdx"), FENCE());
 
-    const scenes = await scanContent(root);
+    const scenes = await scanContent(root, SITE_CONTENT_COLLECTIONS);
     expect(scenes).toHaveLength(1);
     expect(scenes[0]!.sourceFile).toContain("post.mdx");
   });

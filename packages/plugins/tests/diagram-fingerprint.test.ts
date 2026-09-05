@@ -16,7 +16,7 @@ function fileDigest(path: string): string {
 // The store is committed and keyed by fence hash plus this fingerprint, so any
 // input that can change a rendered path must be in it or stale SVGs survive.
 describe("renderer fingerprint", () => {
-  const inputs = rendererFingerprintInputs();
+  const inputs = rendererFingerprintInputs("'Ellograph CF', monospace");
 
   it("covers the font bytes labels are measured with", () => {
     expect(inputs.fontHashes).toEqual([

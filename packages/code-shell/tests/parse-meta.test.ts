@@ -108,16 +108,30 @@ describe("parseMeta quoted-value masking", () => {
   });
 });
 
+// The vocabulary the site preset supplies (astro.config.mjs).
+const LANGS = new Set(["motion-canvas", "fiddle"]);
+const META = ["motion-canvas", "fiddle"];
+
 describe("isReservedFence", () => {
   it("does not treat reserved keywords inside quoted values as reservations", () => {
     expect(
-      isReservedFence({ type: "code", lang: "ts", meta: 'title="demo fiddle example"', value: "" })
+      isReservedFence(
+        { type: "code", lang: "ts", meta: 'title="demo fiddle example"', value: "" },
+        LANGS,
+        META,
+      )
     ).toBe(false);
   });
 
-  it("reserves bare motion-canvas and fiddle langs and meta keywords", () => {
-    expect(isReservedFence({ type: "code", lang: "motion-canvas", meta: null, value: "" })).toBe(true);
-    expect(isReservedFence({ type: "code", lang: "fiddle", meta: null, value: "" })).toBe(true);
-    expect(isReservedFence({ type: "code", lang: "tsx", meta: "motion-canvas", value: "" })).toBe(true);
+  it("reserves the configured langs and meta keywords", () => {
+    const reserved = (lang: string, meta: string | null) =>
+      isReservedFence({ type: "code", lang, meta, value: "" }, LANGS, META);
+    expect(reserved("motion-canvas", null)).toBe(true);
+    expect(reserved("fiddle", null)).toBe(true);
+    expect(reserved("tsx", "motion-canvas")).toBe(true);
+  });
+
+  it("reserves nothing but terminal langs when the preset supplies none", () => {
+    expect(isReservedFence({ type: "code", lang: "fiddle", meta: null, value: "" })).toBe(false);
   });
 });

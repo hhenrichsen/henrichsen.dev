@@ -3,7 +3,7 @@ import { mkdirSync, existsSync, readFileSync, writeFileSync, rmSync, readdirSync
 import { createRequire } from "module";
 import { tmpdir } from "os";
 import { dirname, join, relative, resolve } from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import { spawnSync } from "child_process";
 import * as esbuild from "esbuild";
 import sharp from "sharp";
@@ -12,7 +12,8 @@ import {
   DEFAULT_POSTER_FRACTION,
   posterVariantId,
 } from "../src/remark-motion-canvas";
-import { compileScene, SITE_COLORS } from "../src/vite-motion-canvas";
+import { compileScene } from "../src/vite-motion-canvas";
+import type { ColorConfig } from "../src/vite-motion-canvas";
 import { createMotionCanvasRegistry } from "../src/registry";
 import { scanContent } from "../src/posters/scanner";
 import { contentRoots } from "../src/content-scan";
@@ -20,7 +21,7 @@ import { writeBuildManifest } from "../src/manifest-file";
 import { POSTER_MANIFEST_VERSION } from "../src/types";
 import type { MotionCanvasBlock, PosterManifestEntry } from "../src/types";
 import type { PosterSpec } from "../src/posters/harness-entry";
-import { pruneUnreferenced, resolveSiteRoot, resolvedPackageVersion } from "./stage";
+import { loadBuildPreset, pruneUnreferenced, resolveSiteRoot, resolvedPackageVersion } from "./stage";
 
 const require = createRequire(import.meta.url);
 
@@ -40,11 +41,11 @@ const POSTER_WEBP_QUALITY = 82;
 // code that drives the browser, the target frame rate, and the exact
 // resolved versions (not semver ranges) of every package in the render path.
 // Any change here invalidates every cached poster file.
-function computeRendererFingerprint(): string {
+function computeRendererFingerprint(siteColors: ColorConfig[]): string {
   const harnessSource = readFileSync(HARNESS_ENTRY_PATH, "utf8");
   const workerSource = readFileSync(WORKER_PATH, "utf8");
   const fingerprint = {
-    siteColors: SITE_COLORS.map((c) => ({ name: c.name, fallback: c.fallback })),
+    siteColors: siteColors.map((c) => ({ name: c.name, fallback: c.fallback })),
     harnessHash: createHash("sha256").update(harnessSource).digest("hex"),
     workerHash: createHash("sha256").update(workerSource).digest("hex"),
     posterFps: POSTER_FPS,
@@ -70,18 +71,24 @@ interface PosterTheme {
   colors: Record<string, string>;
 }
 
-function palette(pick: (color: (typeof SITE_COLORS)[number]) => string): Record<string, string> {
-  return Object.fromEntries(SITE_COLORS.map((color) => [color.name, pick(color)]));
+function palette(
+  siteColors: ColorConfig[],
+  pick: (color: ColorConfig) => string,
+): Record<string, string> {
+  return Object.fromEntries(siteColors.map((color) => [color.name, pick(color)]));
 }
 
 // The dark palette already sits inside the renderer fingerprint, so its id
 // is the bare name; the light palette rides in its own id instead.
-const DARK_THEME: PosterTheme = { id: "mocha", colors: palette((c) => c.fallback) };
-const LIGHT_THEME: PosterTheme = (() => {
-  const colors = palette((c) => c.light);
-  const digest = createHash("sha256").update(JSON.stringify(colors)).digest("hex").slice(0, 8);
-  return { id: `latte-${digest}`, colors };
-})();
+function themesOf(siteColors: ColorConfig[]): { dark: PosterTheme; light: PosterTheme } {
+  const light = palette(siteColors, (c) => c.light);
+  const digest = createHash("sha256").update(JSON.stringify(light)).digest("hex").slice(0, 8);
+  return {
+    dark: { id: "mocha", colors: palette(siteColors, (c) => c.fallback) },
+    light: { id: `latte-${digest}`, colors: light },
+  };
+}
+
 
 function paramsHash(
   width: number,
@@ -159,6 +166,20 @@ async function buildHarnessBundle(sceneCode: string, theme: PosterTheme): Promis
             path: "virtual:motion-canvas-colors",
             namespace: "poster-virtual",
           }));
+          build.onResolve({ filter: /^virtual:engine-version$/ }, () => ({
+            path: "virtual:engine-version",
+            namespace: "poster-virtual",
+          }));
+          build.onLoad(
+            { filter: /^virtual:engine-version$/, namespace: "poster-virtual" },
+            () => ({
+              contents: `export const ENGINE_VERSION = ${JSON.stringify(
+                resolvedPackageVersion("@canvas-commons/core"),
+              )};`,
+              loader: "js",
+              resolveDir: PLUGINS_ROOT,
+            }),
+          );
           build.onLoad(
             { filter: /^virtual:poster-scene$/, namespace: "poster-virtual" },
             () => ({ contents: sceneCode, loader: "js", resolveDir: PLUGINS_ROOT }),
@@ -330,13 +351,15 @@ interface RenderFailure {
 
 async function main(): Promise<void> {
   const siteRoot = resolveSiteRoot("render-posters");
-  const scanRoots = contentRoots(siteRoot);
+  const preset = await loadBuildPreset(siteRoot);
+  const scanRoots = contentRoots(siteRoot, preset.CONTENT_ROOT_SUBPATHS);
   const outputDir = resolve(siteRoot, "public/posters");
   const manifestPath = join(outputDir, "manifest.json");
 
-  const rendererFingerprint = computeRendererFingerprint();
+  const themes = themesOf(preset.SITE_COLORS);
+  const rendererFingerprint = computeRendererFingerprint(preset.SITE_COLORS);
 
-  const scenes = await scanContent(scanRoots);
+  const scenes = await scanContent(scanRoots, preset.CONTENT_COLLECTIONS);
   console.log(`[render-posters] Found ${scenes.length} motion-canvas scene variant(s).`);
 
   mkdirSync(outputDir, { recursive: true });
@@ -376,11 +399,11 @@ async function main(): Promise<void> {
         return artifact;
       };
 
-      const dark = await render(DARK_THEME);
+      const dark = await render(themes.dark);
       // A scene that never advances is published as a picture, so it needs
       // one in each theme — nothing recolors it in the reader's browser.
       const light =
-        dark.meta.durationFrames === 0 ? await render(LIGHT_THEME) : null;
+        dark.meta.durationFrames === 0 ? await render(themes.light) : null;
 
       results.push({
         variantId,

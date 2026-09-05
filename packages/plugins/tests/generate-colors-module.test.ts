@@ -3,8 +3,8 @@ import {
   generateColorsModule,
   generateColorConfigModule,
   wrapWithMissingKeyGuard,
-  SITE_COLORS,
 } from "../src/vite-motion-canvas";
+import { SITE_COLORS } from "./helpers";
 
 describe("generateColorsModule", () => {
   it("includes all site colors as defaults", () => {

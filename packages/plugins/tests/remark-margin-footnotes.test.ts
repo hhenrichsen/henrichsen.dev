@@ -10,6 +10,7 @@ import { remarkMarginFootnotes } from "../src/remark-margin-footnotes";
 import { remarkFigure } from "../src/remark-figure";
 import { remarkTableWrap } from "../src/remark-table-wrap";
 import { rehypeNumberedBlocks } from "../src/rehype-numbered-blocks";
+import { SITE_FIGURE_KINDS } from "./helpers";
 import { rehypeTypeset } from "../src/rehype-typeset";
 
 function processor(withTypeset = false) {
@@ -35,7 +36,7 @@ async function renderPage(source: string): Promise<string> {
       .use(remarkFigure)
       .use(remarkTableWrap)
       .use(remarkRehype)
-      .use(rehypeNumberedBlocks)
+      .use(rehypeNumberedBlocks, { kinds: SITE_FIGURE_KINDS })
       .use(rehypeStringify)
       .process(source),
   );

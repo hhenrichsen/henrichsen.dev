@@ -3,6 +3,7 @@ import { unified } from "unified";
 import { fromHtml } from "hast-util-from-html";
 import { toHtml } from "hast-util-to-html";
 import { rehypeNumberedBlocks, slugifyDerivationId } from "../src/rehype-numbered-blocks";
+import { SITE_FIGURE_KINDS } from "./helpers";
 
 // Same routing as rehype-typeset.test.ts: through a real unified() processor
 // (the only way to invoke a unified Plugin without fighting its
@@ -10,7 +11,9 @@ import { rehypeNumberedBlocks, slugifyDerivationId } from "../src/rehype-numbere
 // boundaries as unknown because each nests its own @types/hast copy.
 function transform(html: string): string {
   const tree = fromHtml(html, { fragment: true });
-  const result = unified().use(rehypeNumberedBlocks).runSync(tree as never);
+  const result = unified()
+    .use(rehypeNumberedBlocks, { kinds: SITE_FIGURE_KINDS })
+    .runSync(tree as never);
   return toHtml(result as Parameters<typeof toHtml>[0]);
 }
 
@@ -282,7 +285,9 @@ describe("rehypeNumberedBlocks — MDX node shapes", () => {
   // mc/fiddle frames reach this pass as mdxJsxFlowElement nodes, which carry
   // `name`/`attributes` where hast elements carry `tagName`/`properties`.
   function mdxTransform(tree: unknown): unknown {
-    return unified().use(rehypeNumberedBlocks).runSync(tree as never);
+    return unified()
+      .use(rehypeNumberedBlocks, { kinds: SITE_FIGURE_KINDS })
+      .runSync(tree as never);
   }
 
   const mdxElement = (name: string, className: string, children: unknown[]) => ({

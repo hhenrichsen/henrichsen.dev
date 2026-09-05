@@ -8,6 +8,8 @@ import type { Root } from "hast";
 import { remarkTransclude, type TranscludeOptions } from "../src/remark-transclude";
 import { remarkWikilink } from "../src/remark-wikilink";
 import { rehypeNumberedBlocks } from "../src/rehype-numbered-blocks";
+import type { NumberedBlocksOptions } from "../src/rehype-numbered-blocks";
+import { SITE_FIGURE_KINDS } from "./helpers";
 
 const GRAFTING = [
   "A graft joins a cutting to another plant's roots.",
@@ -43,7 +45,10 @@ async function render(source: string, options: TranscludeOptions = {}): Promise<
       onWarning: () => {},
     })
     .use(remarkRehype)
-    .use(rehypeNumberedBlocks as unknown as () => (tree: Root) => void)
+    .use(
+      rehypeNumberedBlocks as unknown as (options: NumberedBlocksOptions) => (tree: Root) => void,
+      { kinds: SITE_FIGURE_KINDS },
+    )
     .use(rehypeStringify);
   return String(await processor.process(source));
 }

@@ -20,7 +20,7 @@ interface GenericNode {
   value?: string;
 }
 
-interface FigureKind {
+export interface FigureKind {
   /** Class that identifies the figure's outermost element. */
   match: string;
   /** Mono word the chip and the anchor id are built from. */
@@ -48,54 +48,14 @@ interface FigureKind {
   blockOnly?: boolean;
 }
 
-// Per-kind counters and labels, rather than one page-wide sequence: each
-// kind's ordinals stay stable when a figure of some other kind is inserted
-// above them.
-const KINDS: FigureKind[] = [
-  { match: "prose-figure", label: "FIG", prefix: "fig", placement: "caption" },
-  { match: "table-wrap", label: "TABLE", prefix: "table", placement: "wrap" },
-  {
-    match: "prose-diagram",
-    label: "DIA",
-    prefix: "dia",
-    placement: "figure",
-    caption: "prose-diagram__caption",
-  },
-  // Ahead of `mc-figure`: a scene with no duration is a picture, and it
-  // takes a picture's ordinal rather than an animation's.
-  {
-    match: "mc-static-figure",
-    label: "FIG",
-    prefix: "fig",
-    placement: "figure",
-    caption: "mc-caption",
-  },
-  { match: "mc-figure", label: "ANIM", prefix: "anim", placement: "figure", caption: "mc-caption" },
-  {
-    match: "fiddle-figure",
-    label: "FIDDLE",
-    prefix: "fiddle",
-    placement: "figure",
-    caption: "fiddle-caption",
-  },
-  // Ahead of `code-shell`: a result frame's code pane and its output pane
-  // are one referenceable unit, and a caption line between them would split
-  // a joined plate in half.
-  { match: "code-tour", label: "CODE", prefix: "code", placement: "wrap" },
-  { match: "code-result", label: "CODE", prefix: "code", placement: "wrap" },
-  { match: "code-shell", label: "CODE", prefix: "code", placement: "wrap" },
-  { match: "terminal", label: "TERM", prefix: "term", placement: "wrap" },
-  { match: "stepwise", label: "STEP", prefix: "step", placement: "wrap" },
-  {
-    match: "transclude",
-    label: "REF",
-    prefix: "ref",
-    placement: "figure",
-    caption: "transclude__caption",
-  },
-  { match: "katex-display", label: "EQ", prefix: "eq", placement: "wrap" },
-  { match: "katex-error", label: "EQ", prefix: "eq", placement: "wrap", blockOnly: true },
-];
+export interface NumberedBlocksOptions {
+  /**
+   * The consumer's figure vocabulary, first match wins. Per-kind counters
+   * rather than one page-wide sequence: a kind's ordinals stay stable when
+   * a figure of some other kind is inserted above them.
+   */
+  kinds?: readonly FigureKind[];
+}
 
 // Parents whose element children are flow content. Anything else (a
 // paragraph, a heading, an inline wrapper) holds phrasing, where a
@@ -392,7 +352,7 @@ function isBlankText(node: GenericNode): boolean {
   return node?.type === "text" && typeof node.value === "string" && node.value.trim() === "";
 }
 
-function walk(parent: GenericNode, counters: Counters): void {
+function walk(parent: GenericNode, counters: Counters, kinds: readonly FigureKind[]): void {
   const children = parent.children;
   if (!Array.isArray(children)) return;
 
@@ -410,7 +370,7 @@ function walk(parent: GenericNode, counters: Counters): void {
 
     const parentTag = parent.type === "root" ? "root" : (parent.tagName ?? parent.name ?? "");
     const inFlow = FLOW_PARENTS.has(parentTag);
-    const kind = KINDS.find(
+    const kind = kinds.find(
       (candidate) => classes.includes(candidate.match) && (!candidate.blockOnly || inFlow),
     );
     if (kind) {
@@ -421,7 +381,7 @@ function walk(parent: GenericNode, counters: Counters): void {
       continue;
     }
 
-    walk(child, counters);
+    walk(child, counters, kinds);
   }
 }
 
@@ -453,13 +413,14 @@ function unwrapStrayCarriers(parent: GenericNode): void {
 // typographic transform keeps quote-curling and small-caps out of them.
 // Counters live inside the per-file transformer, not the plugin's outer
 // closure — Astro reuses one processor instance across every page.
-export const rehypeNumberedBlocks: Plugin<[], Root> = () => {
+export const rehypeNumberedBlocks: Plugin<[NumberedBlocksOptions?], Root> = (options = {}) => {
+  const kinds = options.kinds ?? [];
   return (tree) => {
-    walk(tree as unknown as GenericNode, {
-      kinds: new Map(),
-      derivations: 0,
-      derivationIds: new Set(),
-    });
+    walk(
+      tree as unknown as GenericNode,
+      { kinds: new Map(), derivations: 0, derivationIds: new Set() },
+      kinds,
+    );
     unwrapStrayCarriers(tree as unknown as GenericNode);
   };
 };

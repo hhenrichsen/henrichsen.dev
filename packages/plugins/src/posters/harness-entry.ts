@@ -16,8 +16,10 @@ import type {
   LogPayload,
   Versions,
 } from "@canvas-commons/core";
-import { ENGINE_VERSION } from "@henrichsen.dev/fiddle/engine-version";
-// Replaced by the harness's esbuild plugin with the compiled scene fence.
+// Both replaced by the harness's esbuild plugin: the resolved
+// @canvas-commons version this render runs against, and the compiled fence.
+// @ts-expect-error virtual module, resolved at bundle time
+import { ENGINE_VERSION } from "virtual:engine-version";
 // @ts-expect-error virtual module, resolved at bundle time
 import sceneDescription from "virtual:poster-scene";
 

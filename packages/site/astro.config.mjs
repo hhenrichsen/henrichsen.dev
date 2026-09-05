@@ -14,6 +14,7 @@ import pagefind from "astro-pagefind";
 import { remarkMotionCanvas } from "@henrichsen.dev/plugins/remark";
 import { viteMotionCanvasPlugin } from "@henrichsen.dev/plugins/vite";
 import { scanRegistryBlocks } from "@henrichsen.dev/plugins/content-scan";
+import { CONTENT_COLLECTIONS, SITE_COLORS } from "./src/build-preset";
 import { rehypeTypeset } from "@henrichsen.dev/plugins/rehype";
 import { rehypeNumberedBlocks } from "@henrichsen.dev/plugins/rehype-numbered-blocks";
 import {
@@ -113,6 +114,55 @@ function searchVocabularyPlugin() {
 // entirely, so a local or CI build emits no maps and no Sentry bytes.
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 
+// This site's referenceable-block vocabulary: every class an emitter in the
+// pipeline puts on a figure's outermost element, with the mono label and
+// anchor prefix its chip carries. First match wins, so order matters.
+const FIGURE_KINDS = [
+  { match: "prose-figure", label: "FIG", prefix: "fig", placement: "caption" },
+  { match: "table-wrap", label: "TABLE", prefix: "table", placement: "wrap" },
+  {
+    match: "prose-diagram",
+    label: "DIA",
+    prefix: "dia",
+    placement: "figure",
+    caption: "prose-diagram__caption",
+  },
+  // Ahead of `mc-figure`: a scene with no duration is a picture, and it
+  // takes a picture's ordinal rather than an animation's.
+  {
+    match: "mc-static-figure",
+    label: "FIG",
+    prefix: "fig",
+    placement: "figure",
+    caption: "mc-caption",
+  },
+  { match: "mc-figure", label: "ANIM", prefix: "anim", placement: "figure", caption: "mc-caption" },
+  {
+    match: "fiddle-figure",
+    label: "FIDDLE",
+    prefix: "fiddle",
+    placement: "figure",
+    caption: "fiddle-caption",
+  },
+  // Ahead of `code-shell`: a result frame's code pane and its output pane
+  // are one referenceable unit, and a caption line between them would split
+  // a joined plate in half.
+  { match: "code-tour", label: "CODE", prefix: "code", placement: "wrap" },
+  { match: "code-result", label: "CODE", prefix: "code", placement: "wrap" },
+  { match: "code-shell", label: "CODE", prefix: "code", placement: "wrap" },
+  { match: "terminal", label: "TERM", prefix: "term", placement: "wrap" },
+  { match: "stepwise", label: "STEP", prefix: "step", placement: "wrap" },
+  {
+    match: "transclude",
+    label: "REF",
+    prefix: "ref",
+    placement: "figure",
+    caption: "transclude__caption",
+  },
+  { match: "katex-display", label: "EQ", prefix: "eq", placement: "wrap" },
+  { match: "katex-error", label: "EQ", prefix: "eq", placement: "wrap", blockOnly: true },
+];
+
 // A build must fail on a poster or diagram the render stage did not produce;
 // dev renders the placeholder instead. `bun run build` sets the flag.
 const ARTIFACTS_REQUIRED =
@@ -189,10 +239,14 @@ export default defineConfig({
   vite: {
     plugins: [
       viteMotionCanvasPlugin({
+        colors: SITE_COLORS,
         // This corpus only: the registry becomes a client chunk, so seeding
         // the other root would ship scenes no page can reach.
         seedBlocks: () =>
-          scanRegistryBlocks(fileURLToPath(new URL(`./${CONTENT_DIR}`, import.meta.url))),
+          scanRegistryBlocks(
+            fileURLToPath(new URL(`./${CONTENT_DIR}`, import.meta.url)),
+            CONTENT_COLLECTIONS,
+          ),
       }),
       searchVocabularyPlugin(),
       ...sourceMapUploadPlugins(),
@@ -292,7 +346,15 @@ export default defineConfig({
         { icons: MC_ICONS, foldIcon: iconMarkup(caretRight), postersRequired: ARTIFACTS_REQUIRED },
       ],
       [remarkMermaid, { required: ARTIFACTS_REQUIRED }],
-      [remarkCodeShell, { icons: { fold: iconMarkup(caretRight) } }],
+      [
+        remarkCodeShell,
+        {
+          icons: { fold: iconMarkup(caretRight) },
+          // Owned by remarkMotionCanvas, which runs earlier.
+          reservedLangs: ["motion-canvas", "fiddle"],
+          reservedMeta: ["motion-canvas", "fiddle"],
+        },
+      ],
       remarkQuoteAttribution,
       remarkFigure,
       remarkTableWrap,
@@ -337,11 +399,24 @@ export default defineConfig({
       // a derivation frame. `.katex-error` in global.css finishes the
       // treatment.
       [rehypeKatex, { errorColor: MATH_ERROR_COLOR }],
-      rehypeTypeset,
+      [
+        rehypeTypeset,
+        {
+          // A transclusion plate's chrome bands are labels; its body is prose
+          // and stays in the pass.
+          excludeClasses: ["transclude__head", "transclude__foot"],
+          // Embed chrome from this site's own remark plugins, which must come
+          // through byte-identical. `derivation__` covers the frame's chrome
+          // (an authored uppercase id is a label, not small-caps prose) and
+          // its cells (raw LaTeX, where a fallback quotes source KaTeX could
+          // not parse).
+          excludeClassPrefixes: ["code-shell", "fiddle", "mc-", "terminal", "derivation__"],
+        },
+      ],
       // Last: the number chips are chrome, and minting them downstream of
       // every typographic transform keeps quote-curling and small-caps out
       // of them by construction rather than by exclusion list.
-      rehypeNumberedBlocks,
+      [rehypeNumberedBlocks, { kinds: FIGURE_KINDS }],
     ],
   },
   integrations: [

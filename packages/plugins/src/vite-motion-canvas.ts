@@ -56,20 +56,6 @@ export function wrapWithMissingKeyGuard<T extends Record<string, unknown>>(
   });
 }
 
-export const SITE_COLORS: ColorConfig[] = [
-  { name: "--text", fallback: "#cdd6f4", light: "#4c4f69" },
-  { name: "--subtext", fallback: "#a6adc8", light: "#6c6f85" },
-  { name: "--surface", fallback: "#313244", light: "#ccd0da" },
-  { name: "--crust", fallback: "#11111b", light: "#dce0e8" },
-  { name: "--mantle", fallback: "#181825", light: "#e6e9ef" },
-  { name: "--red", fallback: "#f38ba8", light: "#d20f39" },
-  { name: "--peach", fallback: "#fab387", light: "#fe640b" },
-  { name: "--yellow", fallback: "#f9e2af", light: "#df8e1d" },
-  { name: "--green", fallback: "#a6e3a1", light: "#40a02b" },
-  { name: "--blue", fallback: "#89b4fa", light: "#1e66f5" },
-  { name: "--sky", fallback: "#89dceb", light: "#04a5e5" },
-];
-
 export function generateRegistryModule(
   blocks?: MotionCanvasBlock[],
 ): string {
@@ -280,6 +266,8 @@ export interface ViteMotionCanvasOptions {
    * replaces each file's entry with an identical one.
    */
   seedBlocks?: () => Promise<MotionCanvasBlock[]>;
+  /** The consumer's palette. Every scene reads its colors by these names. */
+  colors?: ColorConfig[];
 }
 
 export function viteMotionCanvasPlugin(
@@ -288,6 +276,7 @@ export function viteMotionCanvasPlugin(
   let config: ResolvedConfig;
   const verbose = options.verbose ?? false;
   const registry = options.registry ?? defaultRegistry;
+  const colors = options.colors ?? [];
 
   return {
     name: "vite-motion-canvas",
@@ -332,11 +321,11 @@ export function viteMotionCanvasPlugin(
       }
 
       if (id === RESOLVED_COLORS_ID) {
-        return generateColorsModule(SITE_COLORS);
+        return generateColorsModule(colors);
       }
 
       if (id === RESOLVED_COLOR_CONFIG_ID) {
-        return generateColorConfigModule(SITE_COLORS);
+        return generateColorConfigModule(colors);
       }
 
       if (

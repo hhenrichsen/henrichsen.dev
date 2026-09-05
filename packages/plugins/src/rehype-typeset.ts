@@ -14,6 +14,10 @@ export interface RehypeTypesetOptions {
   hangingPunctuation?: boolean;
   smallCaps?: boolean;
   mathSymbols?: boolean;
+  /** Class names whose subtree opts out. Added to this plugin's own. */
+  excludeClasses?: readonly string[];
+  /** Class-name prefixes whose subtree opts out — a consumer's embed chrome. */
+  excludeClassPrefixes?: readonly string[];
 }
 
 const DEFAULTS: Required<RehypeTypesetOptions> = {
@@ -22,6 +26,8 @@ const DEFAULTS: Required<RehypeTypesetOptions> = {
   hangingPunctuation: true,
   smallCaps: true,
   mathSymbols: true,
+  excludeClasses: [],
+  excludeClassPrefixes: [],
 };
 
 // Elements whose text content is load-bearing verbatim (code samples,
@@ -41,10 +47,11 @@ const EXCLUDED_TAGS = new Set([
   "math",
 ]);
 
-// Exact class names that opt a subtree out: math/heading furniture that
-// must survive byte-identical, plus the wrapper spans this plugin itself
-// generates (small-caps, pull-double, pull-single) — excluding them from
-// re-entry is what makes the transform idempotent across repeated runs.
+// Math/heading furniture that must survive byte-identical, plus the wrapper
+// spans this plugin itself generates (small-caps, pull-double, pull-single)
+// — excluding them from re-entry is what makes the transform idempotent
+// across repeated runs. A consumer's own chrome comes in through
+// `excludeClasses` / `excludeClassPrefixes`.
 const EXCLUDED_EXACT_CLASSES = new Set([
   "katex",
   "math",
@@ -52,18 +59,7 @@ const EXCLUDED_EXACT_CLASSES = new Set([
   "small-caps",
   "pull-double",
   "pull-single",
-  // A transclusion plate's chrome bands are labels; its body is prose and
-  // stays in the pass.
-  "transclude__head",
-  "transclude__foot",
 ]);
-
-// Class-name prefixes for the code-shell/fiddle/motion-canvas embed chrome
-// emitted by our own remark plugins — those figures must come through
-// byte-identical. `derivation__` covers the frame's chrome (an authored
-// uppercase id is a label, not small-caps prose) and its cells (raw LaTeX,
-// where a fallback quotes source KaTeX couldn't parse).
-const EXCLUDED_CLASS_PREFIXES = ["code-shell", "fiddle", "mc-", "terminal", "derivation__"];
 
 interface GenericNode {
   type: string;
@@ -117,7 +113,7 @@ const OPAQUE_NODE_TYPES = new Set([
 // opaque but does render, so it stays out of this set.)
 const NON_RENDERING_NODE_TYPES = new Set(["comment", "doctype"]);
 
-function isSkipped(node: GenericNode): boolean {
+function isSkipped(node: GenericNode, opts: Required<RehypeTypesetOptions>): boolean {
   if (OPAQUE_NODE_TYPES.has(node.type)) return true;
 
   const tagName = node.type === "element" ? node.tagName : node.name ?? undefined;
@@ -128,7 +124,9 @@ function isSkipped(node: GenericNode): boolean {
   const classes = classListOf(node);
   return classes.some(
     (c) =>
-      EXCLUDED_EXACT_CLASSES.has(c) || EXCLUDED_CLASS_PREFIXES.some((p) => c.startsWith(p)),
+      EXCLUDED_EXACT_CLASSES.has(c) ||
+      opts.excludeClasses.includes(c) ||
+      opts.excludeClassPrefixes.some((p) => c.startsWith(p)),
   );
 }
 
@@ -385,7 +383,7 @@ function processChildren(
       continue;
     }
 
-    if (isSkipped(child)) {
+    if (isSkipped(child, opts)) {
       if (first) first.value = false;
       prevChar.value = lastTextChar(child) ?? "x";
       i++;

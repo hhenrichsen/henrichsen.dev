@@ -15,9 +15,17 @@ import {
 // hast-util-from-html and hast-util-to-html each nest their own duplicate
 // copy of @types/hast (a hoisting artifact, not a real structural
 // mismatch), so the tree crosses those boundaries as unknown.
+// The exclusion vocabulary the site preset supplies (astro.config.mjs).
+const SITE_EXCLUSIONS: RehypeTypesetOptions = {
+  excludeClasses: ["transclude__head", "transclude__foot"],
+  excludeClassPrefixes: ["code-shell", "fiddle", "mc-", "terminal", "derivation__"],
+};
+
 function transform(html: string, options?: RehypeTypesetOptions): string {
   const tree = fromHtml(html, { fragment: true });
-  const result = unified().use(rehypeTypeset, options).runSync(tree as never);
+  const result = unified()
+    .use(rehypeTypeset, { ...SITE_EXCLUSIONS, ...options })
+    .runSync(tree as never);
   return toHtml(result as Parameters<typeof toHtml>[0]);
 }
 

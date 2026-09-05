@@ -1,6 +1,6 @@
 import type { Code } from "mdast";
 import { scanFenceFile, scanFences } from "../content-scan";
-import type { FenceScan, ScannedFence } from "../content-scan";
+import type { ContentCollection, FenceScan, ScannedFence } from "../content-scan";
 import {
   isMotionCanvasBlock,
   isFiddleBlock,
@@ -9,7 +9,8 @@ import {
 } from "../remark-motion-canvas";
 import type { MotionCanvasBlock } from "../types";
 
-export { CONTENT_COLLECTIONS, findContentFiles, contentRoots } from "../content-scan";
+export { findContentFiles, contentRoots } from "../content-scan";
+export type { ContentCollection } from "../content-scan";
 
 export type ScannedScene = ScannedFence<MotionCanvasBlock>;
 
@@ -30,16 +31,20 @@ export function scanFile(filePath: string, text?: string): Promise<ScannedScene[
  */
 export async function scanRegistryBlocks(
   contentRoot: string | readonly string[],
+  collections: readonly ContentCollection[],
 ): Promise<MotionCanvasBlock[]> {
-  const found = await scanFences(SCENE_FENCES, contentRoot, (block) => block.id);
+  const found = await scanFences(SCENE_FENCES, contentRoot, collections, (block) => block.id);
   return found.map(({ block }) => block);
 }
 
 // Dedups by render-variant identity (scene hash + width/height/poster
 // selector), not by source hash alone — the same scene code rendered at two
 // dimensions or two poster frames is two distinct entries, both needed.
-export function scanContent(contentRoot: string | readonly string[]): Promise<ScannedScene[]> {
-  return scanFences(SCENE_FENCES, contentRoot, (block) =>
+export function scanContent(
+  contentRoot: string | readonly string[],
+  collections: readonly ContentCollection[],
+): Promise<ScannedScene[]> {
+  return scanFences(SCENE_FENCES, contentRoot, collections, (block) =>
     posterVariantId(block.hash, block.width || 1920, block.height || 1080, block.poster),
   );
 }

@@ -39,8 +39,12 @@ describe("rewriteSentinels", () => {
     expect(rewriteSentinels('fill="#000fff"')).toBe('fill="#000fff"');
   });
 
-  it("hands the measured font stack back to the page", () => {
-    expect(rewriteSentinels("font-family:'Ellograph CF', monospace;")).toBe(
+  it("hands the measured font stack back to the page, however mermaid quoted it", () => {
+    const stack = "'Ellograph CF', monospace";
+    expect(rewriteSentinels("font-family:'Ellograph CF', monospace;", stack)).toBe(
+      "font-family:var(--dia-font);",
+    );
+    expect(rewriteSentinels('font-family:"Ellograph CF", monospace;', stack)).toBe(
       "font-family:var(--dia-font);",
     );
   });

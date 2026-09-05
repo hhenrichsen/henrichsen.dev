@@ -25,7 +25,6 @@
   },
   "dependencies": {
     "@henrichsen.dev/code-shell": "workspace:*",
-    "@henrichsen.dev/fiddle": "workspace:*",
     "github-slugger": "^2.0.0",
     "katex": "^0.16.22",
     "unist-util-visit": "^5.1.0"

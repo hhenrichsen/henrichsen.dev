@@ -38,22 +38,20 @@ export interface FenceMeta {
     collapsed: boolean;
 }
 
-/** Fence languages owned by other renderers (terminal sessions, motion-canvas, fiddle) — code-shell leaves them untouched. */
-export const RESERVED_LANGS = new Set([...TERMINAL_LANGS, 'motion-canvas', 'fiddle']);
-
-/** Fence meta keywords claimed by other plugins (motion-canvas, fiddle) that run earlier in the pipeline. */
-export const RESERVED_META_KEYWORDS = ['motion-canvas', 'fiddle'];
-
 // True for fences owned by another plugin. Those plugins run earlier in
 // the pipeline and should already have consumed their blocks, but
 // code-shell checks explicitly rather than assuming order.
-export function isReservedFence(node: Code): boolean {
+export function isReservedFence(
+    node: Code,
+    reservedLangs: ReadonlySet<string> = TERMINAL_LANGS,
+    reservedMeta: readonly string[] = [],
+): boolean {
     const lang = (node.lang ?? '').toLowerCase();
-    if (RESERVED_LANGS.has(lang)) return true;
+    if (reservedLangs.has(lang)) return true;
     const meta = node.meta;
     if (!meta) return false;
     const scan = maskQuoted(meta);
-    return RESERVED_META_KEYWORDS.some((keyword) =>
+    return reservedMeta.some((keyword) =>
         new RegExp(`(?:^|\\s)${keyword}(?:\\s|$)`).test(scan),
     );
 }
@@ -334,10 +332,16 @@ async function renderShell(
 
 export interface CodeShellOptions {
     icons?: Partial<CodeShellIcons>;
+    /** Fence languages another renderer in the pipeline owns. Terminal langs always count. */
+    reservedLangs?: readonly string[];
+    /** Fence meta keywords another plugin claims. */
+    reservedMeta?: readonly string[];
 }
 
 export const remarkCodeShell: Plugin<[CodeShellOptions?], Root> = (options = {}) => {
     const icons = { ...CODE_SHELL_GLYPHS, ...options.icons };
+    const reservedLangs = new Set([...TERMINAL_LANGS, ...(options.reservedLangs ?? [])]);
+    const reservedMeta = options.reservedMeta ?? [];
     return async (tree, file) => {
         const mdPath = file.path ?? '';
         const root = file.cwd ?? process.cwd();
@@ -347,7 +351,7 @@ export const remarkCodeShell: Plugin<[CodeShellOptions?], Root> = (options = {})
 
         visit(tree, 'code', (node, index, parent) => {
             if (!parent || typeof index !== 'number') return;
-            if (isReservedFence(node)) return;
+            if (isReservedFence(node, reservedLangs, reservedMeta)) return;
             nodes.push({ node, parent, index });
         });
 

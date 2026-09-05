@@ -7,6 +7,13 @@ import remarkMdx from "remark-mdx";
 import type { Root, Code } from "mdast";
 import { visit } from "unist-util-visit";
 import { remarkCodeShell } from "../src/plugin";
+
+// The vocabulary the site preset reserves for remarkMotionCanvas, which runs
+// earlier in that pipeline (astro.config.mjs).
+const RESERVED = {
+  reservedLangs: ["motion-canvas", "fiddle"],
+  reservedMeta: ["motion-canvas", "fiddle"],
+};
 import { plates } from "./plates";
 
 const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
@@ -69,7 +76,7 @@ describe("remarkCodeShell pipeline (.md)", () => {
 
   it("passes a motion-canvas fence through untouched", async () => {
     const source = '```tsx motion-canvas\nexport default makeScene2D(function* () {});\n```';
-    const processor = unified().use(remarkParse).use(remarkCodeShell);
+    const processor = unified().use(remarkParse).use(remarkCodeShell, RESERVED);
     const path = join(fixturesDir, "post.md");
     const tree = processor.parse({ path, cwd: fixturesDir, value: source }) as Root;
     const transformed = (await processor.run(tree, { path, cwd: fixturesDir, value: source })) as Root;
@@ -83,7 +90,7 @@ describe("remarkCodeShell pipeline (.md)", () => {
 
   it("passes a fiddle fence through untouched", async () => {
     const source = '```tsx fiddle\nexport default makeScene2D(function* () {});\n```';
-    const processor = unified().use(remarkParse).use(remarkCodeShell);
+    const processor = unified().use(remarkParse).use(remarkCodeShell, RESERVED);
     const path = join(fixturesDir, "post.md");
     const tree = processor.parse({ path, cwd: fixturesDir, value: source }) as Root;
     const transformed = (await processor.run(tree, { path, cwd: fixturesDir, value: source })) as Root;

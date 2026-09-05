@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { scanFile, scanContent } from "../src/diagrams/scanner";
+import { SITE_CONTENT_COLLECTIONS } from "./helpers";
 
 const FENCE = (body: string, meta = "") =>
   `\`\`\`mermaid${meta ? " " + meta : ""}\n${body}\n\`\`\`\n`;
@@ -39,7 +40,7 @@ describe("scanContent", () => {
     writeFileSync(join(root, "lecture/b.md"), FENCE("flowchart LR\n a-->b"));
     writeFileSync(join(root, "lecture/c.md"), FENCE("flowchart TD\n x-->y"));
 
-    const found = await scanContent(root);
+    const found = await scanContent(root, SITE_CONTENT_COLLECTIONS);
     expect(found).toHaveLength(2);
   });
 
@@ -48,6 +49,6 @@ describe("scanContent", () => {
     mkdirSync(join(root, "blog"), { recursive: true });
     writeFileSync(join(root, "blog/_partial.mdx"), FENCE("flowchart LR\n a-->b"));
 
-    expect(await scanContent(root)).toHaveLength(0);
+    expect(await scanContent(root, SITE_CONTENT_COLLECTIONS)).toHaveLength(0);
   });
 });

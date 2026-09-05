@@ -7,12 +7,12 @@ import { dirname, join, relative, resolve } from "path";
 import { fileURLToPath } from "url";
 import { scanContent } from "../src/diagrams/scanner";
 import { contentRoots } from "../src/content-scan";
-import { processDiagramSvg, withHotClass, MERMAID_CONFIG, DIAGRAM_FONT_STACK } from "../src/diagrams/theme";
+import { processDiagramSvg, withHotClass, mermaidConfig } from "../src/diagrams/theme";
 import { DIAGRAM_MANIFEST_VERSION } from "../src/diagrams/block";
 import type { DiagramManifestEntry } from "../src/diagrams/block";
 import { writeBuildManifest } from "../src/manifest-file";
 import { DIAGRAM_STORE_SUBPATH } from "../src/remark-mermaid";
-import { pruneUnreferenced, resolveSiteRoot, resolvedPackageVersion } from "./stage";
+import { loadBuildPreset, pruneUnreferenced, resolveSiteRoot, resolvedPackageVersion } from "./stage";
 
 const require = createRequire(import.meta.url);
 
@@ -56,10 +56,10 @@ function hashFile(path: string): string {
 // the sentinel palette and mermaid config, the post-processing, worker and
 // driver code, the measured font stack, the font bytes text is measured with,
 // and the exact resolved mermaid version.
-export function rendererFingerprintInputs(): Record<string, unknown> {
+export function rendererFingerprintInputs(fontStack: string): Record<string, unknown> {
   return {
-    config: MERMAID_CONFIG,
-    font: DIAGRAM_FONT_STACK,
+    config: mermaidConfig(fontStack),
+    font: fontStack,
     themeHash: hashFile(THEME_PATH),
     workerHash: hashFile(WORKER_PATH),
     driverHash: hashFile(fileURLToPath(import.meta.url)),
@@ -69,9 +69,9 @@ export function rendererFingerprintInputs(): Record<string, unknown> {
   };
 }
 
-function computeRendererFingerprint(): string {
+function computeRendererFingerprint(fontStack: string): string {
   return createHash("sha256")
-    .update(JSON.stringify(rendererFingerprintInputs()))
+    .update(JSON.stringify(rendererFingerprintInputs(fontStack)))
     .digest("hex")
     .slice(0, 16);
 }
@@ -89,7 +89,7 @@ interface WorkerResult {
 
 class MissingChromiumError extends Error {}
 
-function renderBatch(jobs: Job[]): WorkerResult {
+function renderBatch(jobs: Job[], fontStack: string): WorkerResult {
   const tmpId = `mc-diagrams-${process.pid}-${Date.now()}`;
   const jobsPath = join(tmpdir(), `${tmpId}.jobs.json`);
   const outputPath = join(tmpdir(), `${tmpId}.out.json`);
@@ -98,7 +98,7 @@ function renderBatch(jobs: Job[]): WorkerResult {
     JSON.stringify({
       mermaidBundle: mermaidBundlePath(),
       fontCss: fontCss(),
-      config: MERMAID_CONFIG,
+      config: mermaidConfig(fontStack),
       jobs,
     }),
   );
@@ -151,12 +151,14 @@ function pruneStore(storeDir: string, entries: Record<string, DiagramManifestEnt
 
 async function main(): Promise<void> {
   const siteRoot = resolveSiteRoot("render-diagrams");
-  const scanRoots = contentRoots(siteRoot);
+  const preset = await loadBuildPreset(siteRoot);
+  const fontStack = preset.DIAGRAM_FONT_STACK;
+  const scanRoots = contentRoots(siteRoot, preset.CONTENT_ROOT_SUBPATHS);
   const storeDir = resolve(siteRoot, DIAGRAM_STORE_SUBPATH);
   const manifestPath = join(storeDir, "manifest.json");
 
-  const fingerprint = computeRendererFingerprint();
-  const diagrams = await scanContent(scanRoots);
+  const fingerprint = computeRendererFingerprint(fontStack);
+  const diagrams = await scanContent(scanRoots, preset.CONTENT_COLLECTIONS);
   console.log(`[render-diagrams] Found ${diagrams.length} mermaid diagram(s).`);
 
   mkdirSync(storeDir, { recursive: true });
@@ -182,7 +184,10 @@ async function main(): Promise<void> {
 
   if (pending.length > 0) {
     try {
-      const { results, failures: renderFailures } = renderBatch(pending.map((p) => p.job));
+      const { results, failures: renderFailures } = renderBatch(
+        pending.map((p) => p.job),
+        fontStack,
+      );
       const byHash = new Map(pending.map((p) => [p.job.hash, p]));
 
       for (const failure of renderFailures) {
@@ -197,7 +202,10 @@ async function main(): Promise<void> {
         const target = byHash.get(hash);
         if (!target) continue;
         try {
-          writeFileSync(join(storeDir, target.fileName), processDiagramSvg(svg));
+          writeFileSync(
+            join(storeDir, target.fileName),
+            processDiagramSvg(svg, fontStack),
+          );
           console.log(`[render-diagrams] Rendered ${target.fileName} (${target.sourceFile})`);
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);

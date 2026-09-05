@@ -16,23 +16,11 @@ import {
 // What a pre-Astro render stage has to walk to match what the content layer
 // loads. Shared by every stage that renders fences ahead of the build.
 
-interface ContentCollection {
+/** One collection directory, and the extensions its loader glob accepts. */
+export interface ContentCollection {
   base: string;
   extensions: string[];
 }
-
-// The collection roots and extensions of the loader globs in
-// packages/site/src/content.config.ts (`**/[^_]*.mdx` for blog/guides/
-// snippets, `**/[^_]*.md` for lecture). Kept in sync by hand — the site
-// package can't be imported from here.
-export const CONTENT_COLLECTIONS: ContentCollection[] = [
-  { base: "blog", extensions: [".mdx"] },
-  { base: "guides", extensions: [".mdx"] },
-  { base: "snippets", extensions: [".mdx"] },
-  { base: "lecture", extensions: [".md"] },
-  { base: "enchiridion", extensions: [".mdx"] },
-  { base: "recipes", extensions: [".mdx"] },
-];
 
 // The loader globs constrain only the FILENAME's first character — `**/`
 // traverses underscore-prefixed directories like any other, so a post
@@ -52,26 +40,21 @@ function findFiles(dir: string, extensions: string[]): string[] {
   return results;
 }
 
-// The site's two corpora (see packages/site/src/util/contentRoot.ts). Every
-// render stage walks BOTH, whichever one the build reads: the artifact stores
-// are content-addressed and pruned against the scan, so a scan that saw only
-// one root would prune the other's artifacts on every alternating build.
-export const CONTENT_ROOT_SUBPATHS = ["src/content", "src/fixtures/content"] as const;
-
-/** Every corpus root under a site package, in scan order. */
-export function contentRoots(siteRoot: string): string[] {
-  return CONTENT_ROOT_SUBPATHS.map((subpath) => resolve(siteRoot, subpath)).filter((dir) =>
-    existsSync(dir),
-  );
+/** Every corpus root that exists under a site package, in scan order. */
+export function contentRoots(siteRoot: string, subpaths: readonly string[]): string[] {
+  return subpaths.map((subpath) => resolve(siteRoot, subpath)).filter((dir) => existsSync(dir));
 }
 
 // Parity target: every file Astro's content layer loads, drafts included. The
 // remark pipeline runs over all of them, and every fence it sees needs its
 // artifact.
-export function findContentFiles(contentRoot: string | readonly string[]): string[] {
+export function findContentFiles(
+  contentRoot: string | readonly string[],
+  collections: readonly ContentCollection[],
+): string[] {
   const roots = typeof contentRoot === "string" ? [contentRoot] : contentRoot;
   return roots.flatMap((root) =>
-    CONTENT_COLLECTIONS.flatMap((collection) =>
+    collections.flatMap((collection) =>
       findFiles(join(root, collection.base), collection.extensions),
     ),
   );
@@ -124,10 +107,11 @@ export async function scanFenceFile<B>(
 export async function scanFences<B>(
   scan: FenceScan<B>,
   contentRoot: string | readonly string[],
+  collections: readonly ContentCollection[],
   keyOf: (block: B) => string | undefined,
 ): Promise<ScannedFence<B>[]> {
   const byKey = new Map<string, ScannedFence<B>>();
-  for (const file of findContentFiles(contentRoot)) {
+  for (const file of findContentFiles(contentRoot, collections)) {
     for (const found of await scanFenceFile(scan, file)) {
       const key = keyOf(found.block);
       if (key !== undefined && !byKey.has(key)) byKey.set(key, found);

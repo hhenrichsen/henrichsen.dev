@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { parseBraceRanges, tokenizeMeta, MAX_META_LINE } from "../src/shared";
-import { parseMeta, RESERVED_LANGS } from "../src/plugin";
+import { parseMeta, isReservedFence } from "../src/plugin";
 import { TERMINAL_LANGS } from "../src/terminal";
 
 describe("parseBraceRanges", () => {
@@ -69,10 +69,10 @@ describe("tokenizeMeta", () => {
   });
 });
 
-describe("RESERVED_LANGS", () => {
-  it("is composed from the terminal renderer's own list", () => {
-    for (const lang of TERMINAL_LANGS) expect(RESERVED_LANGS.has(lang)).toBe(true);
-    expect(RESERVED_LANGS.has("motion-canvas")).toBe(true);
-    expect(RESERVED_LANGS.has("fiddle")).toBe(true);
+describe("reserved langs", () => {
+  it("reserves the terminal renderer's own list with no configuration", () => {
+    for (const lang of TERMINAL_LANGS) {
+      expect(isReservedFence({ type: "code", lang, meta: null, value: "" })).toBe(true);
+    }
   });
 });

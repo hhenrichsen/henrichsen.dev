@@ -5,8 +5,27 @@
 import { createRequire } from "module";
 import { readdirSync, readFileSync, rmSync } from "fs";
 import { join, resolve } from "path";
+import { pathToFileURL } from "url";
+import type { ColorConfig } from "../src/vite-motion-canvas";
+import type { ContentCollection } from "../src/content-scan";
 
 const require = createRequire(import.meta.url);
+
+/** Everything a render stage takes from the site it was pointed at. */
+export interface BuildPreset {
+  SITE_COLORS: ColorConfig[];
+  CONTENT_COLLECTIONS: ContentCollection[];
+  CONTENT_ROOT_SUBPATHS: string[];
+  DIAGRAM_FONT_STACK: string;
+}
+
+// These stages run before Astro, so they cannot go through its module graph
+// — they load the consumer's preset by path from the site root they were
+// given. `src/build-preset.ts` is the contract.
+export async function loadBuildPreset(siteRoot: string): Promise<BuildPreset> {
+  const path = join(siteRoot, "src/build-preset.ts");
+  return (await import(pathToFileURL(path).href)) as BuildPreset;
+}
 
 export function resolveSiteRoot(label: string): string {
   const root = process.argv[2];

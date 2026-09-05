@@ -30,10 +30,11 @@ export const DIAGRAM_TOKENS = {
 export type DiagramTokenName = keyof typeof DIAGRAM_TOKENS;
 
 /**
- * Measured with the real font so text metrics match the page, then rewritten
- * to `var(--dia-font)` so the page's own stack applies at view time.
+ * The stack a render measures with, so text metrics match the page. Rewritten
+ * to `var(--dia-font)` afterwards, so the page's own stack applies at view
+ * time. A consumer with a licensed face passes its own.
  */
-export const DIAGRAM_FONT_STACK = "'Ellograph CF', monospace";
+export const DEFAULT_DIAGRAM_FONT_STACK = "monospace";
 export const DIAGRAM_FONT_VAR = "--dia-font";
 export const DIAGRAM_FONT_SIZE = "16px";
 
@@ -44,20 +45,21 @@ export const NODE_STROKE_WIDTH = 2;
 
 const T = DIAGRAM_TOKENS;
 
-export const MERMAID_CONFIG = {
+export function mermaidConfig(fontStack: string = DEFAULT_DIAGRAM_FONT_STACK) {
+  return {
   startOnLoad: false,
   securityLevel: "strict",
   theme: "base",
-  fontFamily: DIAGRAM_FONT_STACK,
+  fontFamily: fontStack,
   fontSize: 16,
   // SVG text, not foreignObject: labels have to be measured with the real
   // face at render time and re-styled by the page's own font at view time.
   htmlLabels: false,
   flowchart: { curve: "linear", htmlLabels: false, useMaxWidth: true, padding: 14 },
-  sequence: { useMaxWidth: true, mirrorActors: false, noteFontFamily: DIAGRAM_FONT_STACK },
+  sequence: { useMaxWidth: true, mirrorActors: false, noteFontFamily: fontStack },
   themeVariables: {
     darkMode: true,
-    fontFamily: DIAGRAM_FONT_STACK,
+    fontFamily: fontStack,
     fontSize: DIAGRAM_FONT_SIZE,
 
     background: T.ground.sentinel,
@@ -105,7 +107,8 @@ export const MERMAID_CONFIG = {
     errorBkgColor: T.altFill.sentinel,
     errorTextColor: T.hotLabel.sentinel,
   },
-} as const;
+  } as const;
+}
 
 /** Flowchart `classDef` backing {@link HOT_CLASS}, appended to flowchart source. */
 export const HOT_CLASS_DEF =
@@ -151,7 +154,10 @@ const LITERAL_COLORS: Array<[string, DiagramTokenName]> = [
  * turns some of them into `rgb()` calls — including translucent ones, which
  * only `color-mix` can express against a variable.
  */
-export function rewriteSentinels(svg: string): string {
+export function rewriteSentinels(
+  svg: string,
+  fontStack: string = DEFAULT_DIAGRAM_FONT_STACK,
+): string {
   let out = svg;
   for (const { sentinel, cssVar } of Object.values(DIAGRAM_TOKENS)) {
     const rgb = hexToRgbCall(sentinel);
@@ -172,9 +178,13 @@ export function rewriteSentinels(svg: string): string {
       `var(${DIAGRAM_TOKENS[token].cssVar})`,
     );
   }
-  return out
-    .replace(/'Ellograph CF',\s*monospace/g, `var(${DIAGRAM_FONT_VAR})`)
-    .replace(/"Ellograph CF",\s*monospace/g, `var(${DIAGRAM_FONT_VAR})`);
+  // Mermaid re-quotes a family name with either quote style, so the stack
+  // comes back out matched loosely rather than by the spelling it went in as.
+  const stack = fontStack
+    .split(",")
+    .map((family) => `["']?${escapeRegExp(family.trim().replace(/^["']|["']$/g, ""))}["']?`)
+    .join(",\\s*");
+  return out.replace(new RegExp(stack, "g"), `var(${DIAGRAM_FONT_VAR})`);
 }
 
 /** The plate vocabulary is flat: no drop shadow, no box shadow, no filter. */
@@ -295,19 +305,22 @@ export function addAccessibleLabels(
  * artifact is addressed by fence source alone, so occurrences with different
  * `title`/`caption` meta share it and get their labels applied at page build.
  */
-export function processDiagramSvg(rawSvg: string): string {
+export function processDiagramSvg(
+  rawSvg: string,
+  fontStack: string = DEFAULT_DIAGRAM_FONT_STACK,
+): string {
   const namespaced = namespaceIds(stripShadows(stripCornerRadii(rawSvg)));
   const rootId = rootSvgId(namespaced);
   const styled = rootId
     ? appendStyleRules(namespaced, styleOverrides(rootId))
     : namespaced;
-  const themed = stripFixedSize(rewriteSentinels(styled));
+  const themed = stripFixedSize(rewriteSentinels(styled, fontStack));
 
   const leftovers = findUnmappedColors(themed);
   if (leftovers.length > 0) {
     throw new Error(
       `[diagrams] Unmapped colors survived the sentinel rewrite: ${leftovers.join(", ")}. ` +
-        `Add them to DIAGRAM_TOKENS / MERMAID_CONFIG.themeVariables.`,
+        `Add them to DIAGRAM_TOKENS / the mermaid config's themeVariables.`,
     );
   }
   return themed;

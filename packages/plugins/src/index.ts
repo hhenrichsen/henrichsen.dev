@@ -31,6 +31,5 @@ export {
   generateColorConfigModule,
   validateCompiledOutput,
   compileScene,
-  SITE_COLORS,
 } from "./vite-motion-canvas";
 export type { ColorConfig, ViteMotionCanvasOptions } from "./vite-motion-canvas";
