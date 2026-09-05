@@ -16,10 +16,11 @@ import { compileScene, SITE_COLORS } from "../src/vite-motion-canvas";
 import { createMotionCanvasRegistry } from "../src/registry";
 import { scanContent } from "../src/posters/scanner";
 import { contentRoots } from "../src/content-scan";
-import { writeBuildManifest, resolveManifestWrite } from "../src/manifest-file";
+import { writeBuildManifest } from "../src/manifest-file";
 import { POSTER_MANIFEST_VERSION } from "../src/types";
 import type { MotionCanvasBlock, PosterManifestEntry } from "../src/types";
 import type { PosterSpec } from "../src/posters/harness-entry";
+import { pruneUnreferenced, resolveSiteRoot, resolvedPackageVersion } from "./stage";
 
 const require = createRequire(import.meta.url);
 
@@ -33,24 +34,6 @@ const WORKER_TIMEOUT_MS = 120_000;
 // beats the raw 1080p canvas PNG by roughly 4-5x for these flat-color frames.
 const POSTER_MAX_WIDTH = 1600;
 const POSTER_WEBP_QUALITY = 82;
-
-function resolveSiteRoot(): string {
-  const root = process.argv[2];
-  if (!root) {
-    console.error(
-      "[render-posters] No site root provided. Pass it as the first argument " +
-        "(e.g. `bun scripts/render-posters.ts packages/site`).",
-    );
-    process.exit(1);
-  }
-  return resolve(root);
-}
-
-function resolvedPackageVersion(pkgName: string): string {
-  const pkgJsonPath = require.resolve(`${pkgName}/package.json`);
-  const pkgJson = JSON.parse(readFileSync(pkgJsonPath, "utf8")) as { version: string };
-  return pkgJson.version;
-}
 
 // Identifies everything that can change a rendered pixel without changing
 // scene source: the color palette baked into posters, the harness/worker
@@ -130,12 +113,7 @@ function prunePosterDir(outputDir: string, results: RenderResult[]): void {
       referenced.add(`${fileName}.meta.json`);
     }
   }
-  for (const name of readdirSync(outputDir)) {
-    if (!referenced.has(name)) {
-      rmSync(join(outputDir, name));
-      console.log(`[render-posters] Pruned stale ${name}`);
-    }
-  }
+  pruneUnreferenced(outputDir, referenced, "render-posters");
 }
 
 function generatePosterColorsModule(theme: PosterTheme): string {
@@ -351,7 +329,7 @@ interface RenderFailure {
 }
 
 async function main(): Promise<void> {
-  const siteRoot = resolveSiteRoot();
+  const siteRoot = resolveSiteRoot("render-posters");
   const scanRoots = contentRoots(siteRoot);
   const outputDir = resolve(siteRoot, "public/posters");
   const manifestPath = join(outputDir, "manifest.json");
@@ -428,10 +406,8 @@ async function main(): Promise<void> {
   }
 
   const entries = Object.fromEntries(results.map((r) => [r.variantId, r.entry]));
-  const writeOutcome = resolveManifestWrite(entries, failures.length);
-
-  if (writeOutcome) {
-    writeBuildManifest(manifestPath, POSTER_MANIFEST_VERSION, writeOutcome);
+  if (failures.length === 0) {
+    writeBuildManifest(manifestPath, POSTER_MANIFEST_VERSION, entries);
     prunePosterDir(outputDir, results);
     console.log(`[render-posters] Done: ${rendered} rendered, ${cached} cached.`);
     return;

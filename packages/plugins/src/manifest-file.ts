@@ -1,4 +1,4 @@
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "fs";
 import { dirname } from "path";
 
 export interface BuildManifest<E> {
@@ -28,13 +28,51 @@ export function writeBuildManifest<E>(
   }
 }
 
-// A run with any failures must not touch the existing manifest — a partial
-// rebuild would otherwise drop entries for inputs that rendered fine in a
-// previous run but simply weren't touched (or failed) this time. Returns the
-// entries to write, or null when the run should leave the manifest untouched.
-export function resolveManifestWrite<E>(
-  entries: Record<string, E>,
-  failureCount: number,
-): Record<string, E> | null {
-  return failureCount === 0 ? entries : null;
+export function isEnoent(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "ENOENT"
+  );
+}
+
+/** A missing manifest is `null`; any other read or parse failure throws. */
+export function readManifest<M>(manifestPath: string, label: string): M | null {
+  try {
+    return JSON.parse(readFileSync(manifestPath, "utf8")) as M;
+  } catch (error) {
+    if (isEnoent(error)) return null;
+    throw new Error(`[${label}] Failed to read manifest at ${manifestPath}: ${String(error)}`);
+  }
+}
+
+interface CacheEntry<M> {
+  mtimeMs: number;
+  manifest: M | null;
+}
+
+const manifestCache = new Map<string, CacheEntry<unknown>>();
+
+// Keyed on mtime, not cached once: a render stage rewrites the manifest while
+// the dev server still holds a built plugin pipeline, and entries rendered
+// mid-session must show up.
+export function readManifestCached<M>(manifestPath: string, label: string): M | null {
+  const key = `${label}\0${manifestPath}`;
+
+  let mtimeMs: number;
+  try {
+    mtimeMs = statSync(manifestPath).mtimeMs;
+  } catch (error) {
+    if (!isEnoent(error)) throw error;
+    manifestCache.delete(key);
+    return null;
+  }
+
+  const cached = manifestCache.get(key);
+  if (cached && cached.mtimeMs === mtimeMs) return cached.manifest as M | null;
+
+  const manifest = readManifest<M>(manifestPath, label);
+  manifestCache.set(key, { mtimeMs, manifest });
+  return manifest;
 }

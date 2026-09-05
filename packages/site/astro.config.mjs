@@ -113,6 +113,13 @@ function searchVocabularyPlugin() {
 // entirely, so a local or CI build emits no maps and no Sentry bytes.
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 
+// A build must fail on a poster or diagram the render stage did not produce;
+// dev renders the placeholder instead. `bun run build` sets the flag.
+const ARTIFACTS_REQUIRED =
+  process.env.NODE_ENV === "production" ||
+  process.env.MC_POSTERS_REQUIRED === "1" ||
+  process.env.MC_DIAGRAMS_REQUIRED === "1";
+
 /** @returns {import('vite').PluginOption[]} */
 function sourceMapUploadPlugins() {
   if (!sentryAuthToken) return [];
@@ -280,8 +287,11 @@ export default defineConfig({
       // surface directive inside an embedded section is marked here.
       remarkSurfaceAgain,
       [remarkWikilink, { resolve: wikilinkResolver }],
-      [remarkMotionCanvas, { icons: MC_ICONS, foldIcon: iconMarkup(caretRight) }],
-      remarkMermaid,
+      [
+        remarkMotionCanvas,
+        { icons: MC_ICONS, foldIcon: iconMarkup(caretRight), postersRequired: ARTIFACTS_REQUIRED },
+      ],
+      [remarkMermaid, { required: ARTIFACTS_REQUIRED }],
       [remarkCodeShell, { icons: { fold: iconMarkup(caretRight) } }],
       remarkQuoteAttribution,
       remarkFigure,

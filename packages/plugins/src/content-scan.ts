@@ -1,9 +1,10 @@
-import { existsSync, readdirSync, statSync } from "fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "fs";
 import { join, resolve } from "path";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkDirective from "remark-directive";
-import type { Root } from "mdast";
+import { visit } from "unist-util-visit";
+import type { Code, Root } from "mdast";
 import { VFile } from "vfile";
 import {
   remarkStepwise,
@@ -92,4 +93,45 @@ export async function preprocessTree(text: string, filePath: string): Promise<Ro
   const file = new VFile({ path: filePath, value: text });
   const tree = processor.parse(file) as Root;
   return (await processor.run(tree, file)) as Root;
+}
+
+export interface ScannedFence<B> {
+  block: B;
+  sourceFile: string;
+}
+
+export interface FenceScan<B> {
+  /** Whether this fence is one of ours. */
+  match: (node: Code) => boolean;
+  toBlock: (node: Code, sourceFile: string) => B;
+}
+
+export async function scanFenceFile<B>(
+  scan: FenceScan<B>,
+  filePath: string,
+  text: string = readFileSync(filePath, "utf8"),
+): Promise<ScannedFence<B>[]> {
+  const tree = await preprocessTree(text, filePath);
+  const found: ScannedFence<B>[] = [];
+  visit(tree, "code", (node: Code) => {
+    if (!scan.match(node)) return;
+    found.push({ block: scan.toBlock(node, filePath), sourceFile: filePath });
+  });
+  return found;
+}
+
+/** Every matching fence under `contentRoot`, first occurrence per `keyOf`. */
+export async function scanFences<B>(
+  scan: FenceScan<B>,
+  contentRoot: string | readonly string[],
+  keyOf: (block: B) => string | undefined,
+): Promise<ScannedFence<B>[]> {
+  const byKey = new Map<string, ScannedFence<B>>();
+  for (const file of findContentFiles(contentRoot)) {
+    for (const found of await scanFenceFile(scan, file)) {
+      const key = keyOf(found.block);
+      if (key !== undefined && !byKey.has(key)) byKey.set(key, found);
+    }
+  }
+  return Array.from(byKey.values());
 }

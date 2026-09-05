@@ -10,8 +10,9 @@ import { contentRoots } from "../src/content-scan";
 import { processDiagramSvg, withHotClass, MERMAID_CONFIG, DIAGRAM_FONT_STACK } from "../src/diagrams/theme";
 import { DIAGRAM_MANIFEST_VERSION } from "../src/diagrams/block";
 import type { DiagramManifestEntry } from "../src/diagrams/block";
-import { writeBuildManifest, resolveManifestWrite } from "../src/manifest-file";
+import { writeBuildManifest } from "../src/manifest-file";
 import { DIAGRAM_STORE_SUBPATH } from "../src/remark-mermaid";
+import { pruneUnreferenced, resolveSiteRoot, resolvedPackageVersion } from "./stage";
 
 const require = createRequire(import.meta.url);
 
@@ -28,25 +29,6 @@ const FONT_FACES = [
   { file: "EllographCF-Regular.woff2", weight: 400 },
   { file: "EllographCF-DemiBold.woff2", weight: 600 },
 ];
-
-function resolveSiteRoot(): string {
-  const root = process.argv[2];
-  if (!root) {
-    console.error(
-      "[render-diagrams] No site root provided. Pass it as the first argument " +
-        "(e.g. `bun scripts/render-diagrams.ts packages/site`).",
-    );
-    process.exit(1);
-  }
-  return resolve(root);
-}
-
-function mermaidVersion(): string {
-  const pkg = JSON.parse(
-    readFileSync(require.resolve("mermaid/package.json"), "utf8"),
-  ) as { version: string };
-  return pkg.version;
-}
 
 function mermaidBundlePath(): string {
   return join(dirname(require.resolve("mermaid/package.json")), "dist/mermaid.min.js");
@@ -82,12 +64,8 @@ export function rendererFingerprintInputs(): Record<string, unknown> {
     workerHash: hashFile(WORKER_PATH),
     driverHash: hashFile(fileURLToPath(import.meta.url)),
     fontHashes: FONT_FACES.map(({ file }) => hashFile(fontPath(file))),
-    mermaid: mermaidVersion(),
-    playwright: (
-      JSON.parse(readFileSync(require.resolve("playwright/package.json"), "utf8")) as {
-        version: string;
-      }
-    ).version,
+    mermaid: resolvedPackageVersion("mermaid"),
+    playwright: resolvedPackageVersion("playwright"),
   };
 }
 
@@ -168,16 +146,11 @@ function renderBatch(jobs: Job[]): WorkerResult {
 // successful render pass.
 function pruneStore(storeDir: string, entries: Record<string, DiagramManifestEntry>): void {
   const referenced = new Set<string>(["manifest.json", ...Object.values(entries).map((e) => e.src)]);
-  for (const name of readdirSync(storeDir)) {
-    if (!referenced.has(name)) {
-      rmSync(join(storeDir, name));
-      console.log(`[render-diagrams] Pruned stale ${name}`);
-    }
-  }
+  pruneUnreferenced(storeDir, referenced, "render-diagrams");
 }
 
 async function main(): Promise<void> {
-  const siteRoot = resolveSiteRoot();
+  const siteRoot = resolveSiteRoot("render-diagrams");
   const scanRoots = contentRoots(siteRoot);
   const storeDir = resolve(siteRoot, DIAGRAM_STORE_SUBPATH);
   const manifestPath = join(storeDir, "manifest.json");
@@ -241,10 +214,9 @@ async function main(): Promise<void> {
     }
   }
 
-  const outcome = resolveManifestWrite(entries, failures.length);
-  if (outcome) {
-    writeBuildManifest(manifestPath, DIAGRAM_MANIFEST_VERSION, outcome);
-    pruneStore(storeDir, outcome);
+  if (failures.length === 0) {
+    writeBuildManifest(manifestPath, DIAGRAM_MANIFEST_VERSION, entries);
+    pruneStore(storeDir, entries);
     console.log(
       `[render-diagrams] Done: ${pending.length - failures.length} rendered, ${cached} cached.`,
     );
