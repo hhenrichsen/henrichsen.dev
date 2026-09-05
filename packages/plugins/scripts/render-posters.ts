@@ -16,7 +16,8 @@ import { compileScene, SITE_COLORS } from "../src/vite-motion-canvas";
 import { createMotionCanvasRegistry } from "../src/registry";
 import { scanContent } from "../src/posters/scanner";
 import { contentRoots } from "../src/content-scan";
-import { writeManifestAtomic, resolveManifestWrite } from "../src/posters/manifest";
+import { writeBuildManifest, resolveManifestWrite } from "../src/manifest-file";
+import { POSTER_MANIFEST_VERSION } from "../src/types";
 import type { MotionCanvasBlock, PosterManifestEntry } from "../src/types";
 import type { PosterSpec } from "../src/posters/harness-entry";
 
@@ -34,13 +35,11 @@ const POSTER_MAX_WIDTH = 1600;
 const POSTER_WEBP_QUALITY = 82;
 
 function resolveSiteRoot(): string {
-  const argRoot = process.argv[2];
-  const envRoot = process.env.MC_SITE_ROOT;
-  const root = argRoot || envRoot;
+  const root = process.argv[2];
   if (!root) {
     console.error(
-      "[render-posters] No site root provided. Pass it as the first argument or set " +
-        "MC_SITE_ROOT (e.g. `bun scripts/render-posters.ts packages/site`).",
+      "[render-posters] No site root provided. Pass it as the first argument " +
+        "(e.g. `bun scripts/render-posters.ts packages/site`).",
     );
     process.exit(1);
   }
@@ -432,7 +431,7 @@ async function main(): Promise<void> {
   const writeOutcome = resolveManifestWrite(entries, failures.length);
 
   if (writeOutcome) {
-    writeManifestAtomic(manifestPath, writeOutcome);
+    writeBuildManifest(manifestPath, POSTER_MANIFEST_VERSION, writeOutcome);
     prunePosterDir(outputDir, results);
     console.log(`[render-posters] Done: ${rendered} rendered, ${cached} cached.`);
     return;

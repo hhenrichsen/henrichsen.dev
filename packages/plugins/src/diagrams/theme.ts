@@ -6,6 +6,8 @@
 // are rewritten to `var(--…)` afterwards. One artifact then follows the
 // mocha/latte toggle live.
 
+import { escapeHtml } from "@henrichsen.dev/code-shell";
+
 export interface DiagramToken {
   /** Color mermaid renders with. Rewritten to `cssVar` afterwards. */
   sentinel: string;
@@ -237,14 +239,6 @@ export function stripFixedSize(svg: string): string {
   );
 }
 
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 /** The plate vocabulary mermaid's base theme does not express. */
 export function styleOverrides(rootId: string): string {
   return (
@@ -282,8 +276,8 @@ export function addAccessibleLabels(
   const titleId = `${prefix}title`;
   const descId = `${prefix}desc`;
   const parts: string[] = [];
-  if (title) parts.push(`<title id="${titleId}">${escapeXml(title)}</title>`);
-  if (description) parts.push(`<desc id="${descId}">${escapeXml(description)}</desc>`);
+  if (title) parts.push(`<title id="${titleId}">${escapeHtml(title)}</title>`);
+  if (description) parts.push(`<desc id="${descId}">${escapeHtml(description)}</desc>`);
   const labelledBy = [title ? titleId : null, description ? descId : null]
     .filter((id): id is string => id !== null)
     .join(" ");

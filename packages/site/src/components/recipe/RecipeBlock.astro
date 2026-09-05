@@ -4,7 +4,7 @@ import Icon from "../core/Icon.astro";
 import MethodEntryCard from "./MethodEntry.astro";
 import type { RecipeRow, ResolvedRecipe, ResolvedStep } from "../../recipes/model";
 import { streamStarts, type TableLayout } from "../../recipes/layout";
-import { buildMethod, columnOwners } from "../../recipes/method";
+import { buildMethod } from "../../recipes/method";
 
 interface Props {
   recipe: ResolvedRecipe;
@@ -22,8 +22,7 @@ const columnList = Array.from({ length: layout.columns }, (_, column) => column)
 
 // Packing puts several steps in one column; one of them owns it and carries
 // its number, and the rest are known by their own name.
-const headerOf = columnOwners(recipe.steps, columnOf, layout.columns);
-const method = buildMethod(recipe.steps, columnOf, layout.columns);
+const { entries: method, owners: headerOf } = buildMethod(recipe.steps, columnOf, layout.columns);
 
 /** The two-digit column number, which only a column's own step carries. */
 function ordinal(column: number): string {

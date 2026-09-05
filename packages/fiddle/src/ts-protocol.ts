@@ -82,8 +82,7 @@ export type TsWorkerRequest =
       data?: unknown;
     }
   | { type: "diagnostics"; requestId: number; docId: string; docVersion: number }
-  | { type: "disposeDoc"; requestId: number; docId: string }
-  | { type: "disposeAll"; requestId: number };
+  | { type: "disposeDoc"; requestId: number; docId: string };
 
 export type TsWorkerResponse =
   | { type: "initOk"; requestId: number; tsVersion: string }

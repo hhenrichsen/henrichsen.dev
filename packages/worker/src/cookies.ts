@@ -1,3 +1,6 @@
+/** `Cache-Control` for any response carrying or acting on a session cookie. */
+export const PRIVATE = "private, no-store";
+
 /** The value of one cookie in a request's `Cookie` header. */
 export function readCookie(header: string | null, name: string): string | null {
   if (header === null) return null;

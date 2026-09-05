@@ -82,7 +82,7 @@ export function buildMethod(
   steps: ResolvedStep[],
   columnOf: Map<string, number>,
   columns: number,
-): MethodEntry[] {
+): { entries: MethodEntry[]; owners: Map<number, ResolvedStep> } {
   const owners = columnOwners(steps, columnOf, columns);
   const entries: MethodEntry[] = [];
   for (let column = 0; column < columns; column += 1) {
@@ -92,5 +92,5 @@ export function buildMethod(
       if (columnOf.get(step.id) === column && step.id !== owner.id) entries.push({ step });
     }
   }
-  return entries;
+  return { entries, owners };
 }

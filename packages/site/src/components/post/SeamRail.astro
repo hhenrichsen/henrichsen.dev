@@ -1,5 +1,6 @@
 ---
 import type { MarkdownHeading } from "astro";
+import { escapeHtml } from "../../util/escapeHtml";
 
 interface Props {
   headings: MarkdownHeading[];
@@ -46,13 +47,6 @@ for (const h of filtered) {
 
 const topCount = tree.length;
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
 
 // One bar segment per top-level section, spanning that section's whole
 // block — children are indented label rows, they never get their own bar.

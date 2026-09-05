@@ -32,7 +32,7 @@ describe("generateColorsModule", () => {
     const code = generateColorsModule(SITE_COLORS);
     expect(code).toContain("export const colorConfig");
     for (const color of SITE_COLORS) {
-      expect(code).toContain(`cssVar: "${color.cssVar}"`);
+      expect(code).toContain(`{ name: "${color.name}", fallback: "${color.fallback}" }`);
     }
   });
 

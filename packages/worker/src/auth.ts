@@ -1,4 +1,4 @@
-import { clearCookie, readCookie, setCookie } from "./cookies";
+import { clearCookie, PRIVATE, readCookie, setCookie } from "./cookies";
 import type { Env } from "./env";
 import { authorizeUrl, subjectForCode } from "./oauth";
 import { clearedSessionCookie, sessionCookie, signSession } from "./session";
@@ -10,7 +10,6 @@ export const LOGIN_PATH = "/auth/login";
 const STATE_COOKIE = "oauth_state";
 const STATE_MAX_AGE = 600;
 const AFTER_SIGN_IN = "/admin/drafts";
-const PRIVATE = "private, no-store";
 
 function redirect(location: string, cookies: string[]): Response {
   const headers = new Headers({ Location: location, "Cache-Control": PRIVATE });

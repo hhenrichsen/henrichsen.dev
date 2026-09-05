@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { expectNoHorizontalScroll } from "./helpers";
 
 // The fixture lecture that carries every footnote form in one sequence:
 // packages/site/src/fixtures/content/lecture/sb04/02-Footnote-Forms.md.
@@ -141,13 +140,5 @@ test.describe("footnote forms — one sequence, three ways of writing it", () =>
       await expect(card).toHaveClass(/footnote-note--card/);
       await page.keyboard.press("Escape");
     }
-  });
-});
-
-test.describe("inline math holds the measure", () => {
-  test("a long inline formula never widens the page at phone widths", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto(PATH);
-    await expectNoHorizontalScroll(page, PATH);
   });
 });

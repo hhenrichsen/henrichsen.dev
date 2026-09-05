@@ -1,6 +1,7 @@
 import { withSentry } from "@sentry/cloudflare";
 import { adminPage, applyAction, draftsWithKeys } from "./admin";
 import { AUTH_PREFIX, LOGIN_PATH, authRoute } from "./auth";
+import { PRIVATE, setCookie } from "./cookies";
 import type { Env } from "./env";
 import {
   COOKIE_NAME,
@@ -16,14 +17,13 @@ import {
 import { readKey } from "./keys";
 import { loadManifest } from "./manifest";
 import { sentryOptions } from "./sentry";
-import { csrfHolds, csrfToken, isOwner, readSession, sessionValueOf } from "./session";
+import { csrfHolds, csrfToken, isOwner, readSessionValue, sessionValueOf } from "./session";
 
 export type { Env };
 
 const KEY_PREFIX = "/d/";
 const ADMIN_PATH = "/admin/drafts";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
-const PRIVATE = "private, no-store";
 
 /**
  * A denied path answers exactly as a path that was never built. The canary
@@ -58,13 +58,13 @@ async function redeem(request: Request, env: Env, url: URL): Promise<Response> {
   const uuid = url.pathname.slice(KEY_PREFIX.length).replace(/\/$/, "").toLowerCase();
   const entry = isUuid(uuid) ? await readKey(env.DRAFT_KEYS, uuid) : null;
   if (entry === null) return miss(request, env, url);
-  const cookie = `${COOKIE_NAME}=${cookieWith(request.headers.get("Cookie"), uuid)}`;
+  const value = cookieWith(request.headers.get("Cookie"), uuid);
   return new Response(null, {
     status: 302,
     headers: {
       Location: entry.path,
       "Cache-Control": PRIVATE,
-      "Set-Cookie": `${cookie}; Path=/; Max-Age=${COOKIE_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`,
+      "Set-Cookie": setCookie(COOKIE_NAME, value, { maxAge: COOKIE_MAX_AGE }),
     },
   });
 }
@@ -80,7 +80,7 @@ async function admin(
   manifest: DraftManifest,
 ): Promise<Response> {
   const value = sessionValueOf(request);
-  const session = await readSession(env.SESSION_SECRET, request);
+  const session = await readSessionValue(env.SESSION_SECRET, value);
   if (session === null) {
     return new Response(null, {
       status: 302,

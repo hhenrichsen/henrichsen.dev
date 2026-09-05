@@ -21,6 +21,14 @@ import type {
 import { segmentBounds } from "@henrichsen.dev/plugins/mc-controls";
 import { ENGINE_VERSION } from "./engine-version";
 
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
 export interface Segment {
   start: number;
   end: number;
@@ -32,7 +40,6 @@ export interface PresenterSettings {
   fps?: number;
   width?: number;
   height?: number;
-  background?: string | null;
   hasSlides?: boolean;
   autoplay?: boolean;
   resolutionScale?: number;
@@ -45,20 +52,11 @@ const DEFAULT_SETTINGS: Required<
   fps: 30,
   width: 1920,
   height: 1080,
-  background: null,
   hasSlides: false,
   autoplay: false,
   resolutionScale: 1,
   variables: {},
 };
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
 
 const VERSIONS: Versions = {
   core: ENGINE_VERSION,
@@ -373,7 +371,7 @@ export class MotionCanvasPresenter {
           size,
           resolutionScale: this.settings.resolutionScale,
           colorSpace: "srgb",
-          background: this.settings.background,
+          background: null,
         })
         .then(
           () => {
@@ -648,19 +646,10 @@ export class MotionCanvasPresenter {
     this.stage = null;
     this.logger = null;
     this.canvas = null;
-    this.isInitialized = false;
-    this.isActive = true;
-    this.hasSlides = false;
-    this.shouldAutoplay = false;
     this.slides = [];
-    this.duration = 0;
-    this.segmentsReady = false;
     this.segmentsCallbacks = [];
     this.renderCallbacks = [];
     this.failureCallbacks = [];
-    this.scrubSeekInFlight = false;
-    this.pendingScrubFrame = null;
-    this.lastScrubFrame = null;
     this.loggedError = null;
   }
 }

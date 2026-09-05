@@ -4,6 +4,7 @@ import type { ContainerDirective } from "mdast-util-directive";
 import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
 import katex from "katex";
+import { escapeHtml } from "@henrichsen.dev/code-shell";
 import { rawLeaf, shape, shapedText } from "./hast-shape";
 
 // Error tone for both math paths (this plugin's per-cell fallback and the
@@ -193,14 +194,6 @@ function renderCell(cell: string, column: number): Node {
     }
   }
   return shape("span", { className: classes }, [rawLeaf(body)]);
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 function tagText(tag: string): string {

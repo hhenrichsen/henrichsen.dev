@@ -5,7 +5,6 @@ import {
   formatCount,
   formatCustomary,
   formatGrams,
-  formatMilliliters,
   parseCustomary,
   snapCustomary,
   toBase,
@@ -128,8 +127,6 @@ describe("metric formatting", () => {
     expect(formatGrams(240)).toBe("240 g");
     expect(formatGrams(5.914)).toBe("5.9 g");
     expect(formatGrams(1250)).toBe("1.25 kg");
-    expect(formatMilliliters(237.9)).toBe("238 ml");
-    expect(formatMilliliters(1500)).toBe("1.5 l");
   });
 });
 

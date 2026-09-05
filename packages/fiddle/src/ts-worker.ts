@@ -330,14 +330,6 @@ export const handleWorkerMessage = (event: { data: TsWorkerRequest }): void => {
           self.postMessage({ type: "ack", requestId: request.requestId, docId: request.docId, docVersion: 0 });
           break;
         }
-        case "disposeAll": {
-          for (const [docId, fileName] of docPaths) {
-            requireEnv().deleteFile(fileName);
-            docPaths.delete(docId);
-          }
-          self.postMessage({ type: "ack", requestId: request.requestId, docId: "", docVersion: 0 });
-          break;
-        }
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

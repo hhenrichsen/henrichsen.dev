@@ -30,11 +30,11 @@ const FONT_FACES = [
 ];
 
 function resolveSiteRoot(): string {
-  const root = process.argv[2] || process.env.MC_SITE_ROOT;
+  const root = process.argv[2];
   if (!root) {
     console.error(
-      "[render-diagrams] No site root provided. Pass it as the first argument or set " +
-        "MC_SITE_ROOT (e.g. `bun scripts/render-diagrams.ts packages/site`).",
+      "[render-diagrams] No site root provided. Pass it as the first argument " +
+        "(e.g. `bun scripts/render-diagrams.ts packages/site`).",
     );
     process.exit(1);
   }

@@ -5,19 +5,11 @@ import { DEMO_PATH } from "./helpers";
 // possessive apostrophe in the same paragraph that introduces a code-shell
 // frame with straight quotes — one page exercises both the transform and
 // the exclusion contract.
-const PROSE_PARAGRAPH_TEXT =
-  "the raw-HTML-node escaping spike this component's emission strategy depends on";
-
 test.describe("rehypeTypeset — rendered prose", () => {
   test("post prose shows curly quotes and a hair-spaced em dash", async ({ page }) => {
     await page.goto(DEMO_PATH);
 
-    const paragraph = page.locator(".e-content p", { hasText: "Gnarly content escaping spike" });
-    // Fall back to a broader match in case the heading text bleeds into the
-    // locator's hasText scan differently across Playwright versions.
-    const target = (await paragraph.count()) > 0
-      ? paragraph
-      : page.locator(".e-content p", { hasText: "raw-HTML-node escaping spike" });
+    const target = page.locator(".e-content p", { hasText: "raw-HTML-node escaping spike" });
 
     await expect(target).toContainText("component’s emission strategy");
     await expect(target).toContainText("backticks — the raw-HTML-node");

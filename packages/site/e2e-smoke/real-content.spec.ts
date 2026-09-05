@@ -95,8 +95,9 @@ test("pagefind indexes the corpus", () => {
 test("no draft path reaches the public build", () => {
   const manifest = JSON.parse(
     readFileSync(path.join(DIST, "draft-manifest.json"), "utf8"),
-  ) as { version: number; drafts: Record<string, unknown> };
+  ) as { version: number; mode: string; drafts: Record<string, unknown> };
   expect(manifest.version).toBe(1);
+  expect(manifest.mode).toBe("exclude");
   // A plain build renders no draft at all, so it has nothing to gate.
   expect(Object.keys(manifest.drafts)).toEqual([]);
 });

@@ -18,22 +18,14 @@ declare module "virtual:motion-canvas-registry" {
 declare module "virtual:motion-canvas-colors" {
   import type { Color } from "@canvas-commons/core";
   export const defaultColors: Record<string, string>;
-  export const colorConfig: Array<{
-    name: string;
-    cssVar: string;
-    fallback: string;
-  }>;
+  export const colorConfig: Array<{ name: string; fallback: string }>;
   export function getStaticColors(): Record<string, string>;
   export function getColors(): Record<string, () => Color>;
 }
 
 declare module "virtual:motion-canvas-color-config" {
   export const defaultColors: Record<string, string>;
-  export const colorConfig: Array<{
-    name: string;
-    cssVar: string;
-    fallback: string;
-  }>;
+  export const colorConfig: Array<{ name: string; fallback: string }>;
 }
 
 declare module "virtual:motion-canvas-scene/*" {

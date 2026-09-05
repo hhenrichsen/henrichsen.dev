@@ -35,18 +35,12 @@ export const CORE_VENDOR_PACKAGES: VendorPackage[] = [
   { specifier: "@canvas-commons/2d/jsx-runtime", entryName: "canvas-commons-2d-jsx-runtime" },
 ];
 
-// Local component-library packages join here as the fiddle grows beyond
-// canvas-commons; no other plumbing is needed to add one.
-export const EXTRA_VENDOR_PACKAGES: VendorPackage[] = [];
-
 function resolveSiteRoot(): string {
-  const argRoot = process.argv[2];
-  const envRoot = process.env.FIDDLE_SITE_ROOT;
-  const root = argRoot || envRoot;
+  const root = process.argv[2];
   if (!root) {
     console.error(
-      "[build-vendor] No site root provided. Pass it as the first argument or set " +
-        "FIDDLE_SITE_ROOT (e.g. `bun scripts/build-vendor.ts packages/site`).",
+      "[build-vendor] No site root provided. Pass it as the first argument " +
+        "(e.g. `bun scripts/build-vendor.ts packages/site`).",
     );
     process.exit(1);
   }
@@ -211,9 +205,8 @@ async function main(): Promise<void> {
   const outputDir = resolve(siteRoot, "public/fiddle");
   const manifestPath = join(outputDir, "manifest.json");
 
-  const vendorPackages = [...CORE_VENDOR_PACKAGES, ...EXTRA_VENDOR_PACKAGES];
   const entries: Record<string, string> = {};
-  for (const pkg of vendorPackages) {
+  for (const pkg of CORE_VENDOR_PACKAGES) {
     entries[pkg.entryName] = resolveEntry(pkg.specifier);
   }
   const harnessEntry = resolve(FIDDLE_ROOT, "src/harness.ts");
@@ -254,14 +247,14 @@ async function main(): Promise<void> {
   const harnessFileName = findEntryFileName(output, harnessEntry);
   const HASH_PLACEHOLDER = "__FIDDLE_HASH__";
   const frameTemplate = renderFrameHtml(
-    buildImportMap(output, vendorPackages, HASH_PLACEHOLDER),
+    buildImportMap(output, CORE_VENDOR_PACKAGES, HASH_PLACEHOLDER),
     harnessFileName,
     HASH_PLACEHOLDER,
   );
 
   const typePack = buildTypePack(
     FIDDLE_ROOT,
-    vendorPackages.map((pkg) => ({ specifier: pkg.specifier })),
+    CORE_VENDOR_PACKAGES.map((pkg) => ({ specifier: pkg.specifier })),
   );
   const typesJson = JSON.stringify(typePack);
 
@@ -274,7 +267,7 @@ async function main(): Promise<void> {
     renameSync(tmpDir, finalDir);
   }
 
-  const importMap = buildImportMap(output, vendorPackages, hash);
+  const importMap = buildImportMap(output, CORE_VENDOR_PACKAGES, hash);
   writeFileSync(join(finalDir, "frame.html"), renderFrameHtml(importMap, harnessFileName, hash));
   writeFileSync(join(finalDir, "types.json"), typesJson);
 

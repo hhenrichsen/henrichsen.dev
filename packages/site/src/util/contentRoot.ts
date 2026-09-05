@@ -15,9 +15,7 @@
 // content that never moves. Authoring in src/content cannot break them, and a
 // fixture build writes to its own outDir so it can never be published.
 
-export type ContentRoot = "content" | "fixtures";
-
-const ROOT: ContentRoot = process.env.SITE_CONTENT_ROOT === "fixtures" ? "fixtures" : "content";
+const ROOT = process.env.SITE_CONTENT_ROOT === "fixtures" ? "fixtures" : "content";
 
 /** Repo-relative directory holding this build's collections. */
 export const CONTENT_DIR = ROOT === "fixtures" ? "src/fixtures/content" : "src/content";
@@ -40,10 +38,6 @@ function serving(): boolean {
 export const CACHE_DIR = `./node_modules/.astro${ROOT === "fixtures" ? "-fixtures" : ""}${
   serving() ? "" : "-build"
 }`;
-
-export function contentRoot(): ContentRoot {
-  return ROOT;
-}
 
 export function usesFixtureContent(): boolean {
   return ROOT === "fixtures";

@@ -8,14 +8,14 @@ function methodOf(raw: RawRecipe, slug: string) {
   const steps = resolveRecipe(raw, slug).steps;
   const layout = layoutRecipe(steps);
   const columnOf = new Map(layout.steps.map((placement) => [placement.id, placement.column]));
-  return buildMethod(steps, columnOf, layout.columns);
+  return buildMethod(steps, columnOf, layout.columns).entries;
 }
 
 /**
  * Entries as `NN Title`, in list order. A step packed beside another shares
  * its column and so carries no number — it reads as `· Title`.
  */
-function shape(entries: ReturnType<typeof buildMethod>): string[] {
+function shape(entries: ReturnType<typeof methodOf>): string[] {
   return entries.map((entry) =>
     entry.ordinal === undefined
       ? `· ${entry.step.title}`

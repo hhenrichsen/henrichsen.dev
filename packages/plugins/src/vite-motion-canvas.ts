@@ -27,8 +27,8 @@ export function clearRegistry(): void {
 }
 
 export interface ColorConfig {
+  /** The CSS custom property the site resolves this color from. */
   name: string;
-  cssVar: string;
   /** Mocha: the runtime fallback and the default poster palette. */
   fallback: string;
   /** Latte: the light-theme poster of a static scene. */
@@ -57,17 +57,17 @@ export function wrapWithMissingKeyGuard<T extends Record<string, unknown>>(
 }
 
 export const SITE_COLORS: ColorConfig[] = [
-  { name: "--text", cssVar: "--text", fallback: "#cdd6f4", light: "#4c4f69" },
-  { name: "--subtext", cssVar: "--subtext", fallback: "#a6adc8", light: "#6c6f85" },
-  { name: "--surface", cssVar: "--surface", fallback: "#313244", light: "#ccd0da" },
-  { name: "--crust", cssVar: "--crust", fallback: "#11111b", light: "#dce0e8" },
-  { name: "--mantle", cssVar: "--mantle", fallback: "#181825", light: "#e6e9ef" },
-  { name: "--red", cssVar: "--red", fallback: "#f38ba8", light: "#d20f39" },
-  { name: "--peach", cssVar: "--peach", fallback: "#fab387", light: "#fe640b" },
-  { name: "--yellow", cssVar: "--yellow", fallback: "#f9e2af", light: "#df8e1d" },
-  { name: "--green", cssVar: "--green", fallback: "#a6e3a1", light: "#40a02b" },
-  { name: "--blue", cssVar: "--blue", fallback: "#89b4fa", light: "#1e66f5" },
-  { name: "--sky", cssVar: "--sky", fallback: "#89dceb", light: "#04a5e5" },
+  { name: "--text", fallback: "#cdd6f4", light: "#4c4f69" },
+  { name: "--subtext", fallback: "#a6adc8", light: "#6c6f85" },
+  { name: "--surface", fallback: "#313244", light: "#ccd0da" },
+  { name: "--crust", fallback: "#11111b", light: "#dce0e8" },
+  { name: "--mantle", fallback: "#181825", light: "#e6e9ef" },
+  { name: "--red", fallback: "#f38ba8", light: "#d20f39" },
+  { name: "--peach", fallback: "#fab387", light: "#fe640b" },
+  { name: "--yellow", fallback: "#f9e2af", light: "#df8e1d" },
+  { name: "--green", fallback: "#a6e3a1", light: "#40a02b" },
+  { name: "--blue", fallback: "#89b4fa", light: "#1e66f5" },
+  { name: "--sky", fallback: "#89dceb", light: "#04a5e5" },
 ];
 
 export function generateRegistryModule(
@@ -149,28 +149,8 @@ export function getAllHashes() {
 }
 
 export function generateColorsModule(colors: ColorConfig[]): string {
-  const defaultColorsObj = colors
-    .map((c) => `  "${c.name}": "${c.fallback}"`)
-    .join(",\n");
-
-  const cssVarMapping = colors
-    .map(
-      (c) =>
-        `  { name: "${c.name}", cssVar: "${c.cssVar}", fallback: "${c.fallback}" }`,
-    )
-    .join(",\n");
-
-  return `
-import { Color, createSignal, useScene } from "@canvas-commons/core";
-
-export const defaultColors = {
-${defaultColorsObj}
-};
-
-export const colorConfig = [
-${cssVarMapping}
-];
-
+  return `import { Color, createSignal, useScene } from "@canvas-commons/core";
+${generateColorConfigModule(colors)}
 export function getStaticColors() {
   return { ...defaultColors };
 }
@@ -213,10 +193,7 @@ export function generateColorConfigModule(colors: ColorConfig[]): string {
     .join(",\n");
 
   const cssVarMapping = colors
-    .map(
-      (c) =>
-        `  { name: "${c.name}", cssVar: "${c.cssVar}", fallback: "${c.fallback}" }`,
-    )
+    .map((c) => `  { name: "${c.name}", fallback: "${c.fallback}" }`)
     .join(",\n");
 
   return `

@@ -52,7 +52,19 @@ const require = createRequire(import.meta.url);
 // mismatch between them (e.g. the root's typescript@7 tooling copy)
 // resolves differently and silently produces the wrong closure. Both sides
 // resolve `typescript` the same way, from the same package.json.
-function resolveFiddleTypeScript(fiddleRoot: string): { ts: typeof import("typescript"); dir: string } {
+type ResolvedTypeScript = { ts: typeof import("typescript"); dir: string };
+
+const typeScriptByRoot = new Map<string, ResolvedTypeScript>();
+
+function resolveFiddleTypeScript(fiddleRoot: string): ResolvedTypeScript {
+  const cached = typeScriptByRoot.get(fiddleRoot);
+  if (cached) return cached;
+  const result = loadFiddleTypeScript(fiddleRoot);
+  typeScriptByRoot.set(fiddleRoot, result);
+  return result;
+}
+
+function loadFiddleTypeScript(fiddleRoot: string): ResolvedTypeScript {
   const fiddleRequire = createRequire(join(fiddleRoot, "package.json"));
   const pkgJsonPath = fiddleRequire.resolve("typescript/package.json");
   const dir = dirname(pkgJsonPath);

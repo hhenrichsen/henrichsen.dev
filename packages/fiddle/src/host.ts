@@ -228,21 +228,22 @@ export function createFiddleHost(options: FiddleHostOptions): FiddleHost {
   // render size before it ever mounts a player.
   sendConfigure();
 
+  // The generation is reserved here, not at debounce expiry: an in-flight
+  // compile of the previous source is stale the moment new source arrives,
+  // and the observe() in worker.onmessage can only drop it if this
+  // allocation has already happened when it lands.
+  const setSource = (code: string): void => {
+    pendingSource = code;
+    pendingGeneration = compileGenerations.next();
+    scheduleCompile();
+  };
+
   return {
-    setSource(code: string): void {
-      pendingSource = code;
-      // Reserved here, not at debounce expiry: an in-flight compile of the
-      // previous source is stale the moment new source arrives, and the
-      // observe() in worker.onmessage can only drop it if this allocation
-      // has already happened when it lands.
-      pendingGeneration = compileGenerations.next();
-      scheduleCompile();
-    },
+    setSource,
     // Bypasses the debounce: the manual "Run" affordance compiles `code`
     // immediately instead of waiting out DEFAULT_DEBOUNCE_MS.
     recompile(code: string): void {
-      pendingSource = code;
-      pendingGeneration = compileGenerations.next();
+      setSource(code);
       flushCompile();
     },
     setResolutionScale(scale: number): void {

@@ -37,8 +37,6 @@ interface AnimationInstance {
 export interface DeckAnimation {
   /** The deck slide holding this scene became current. */
   enter(wait: number): void;
-  /** Parks a beginSlide scene at wait `index`; a no-op for a player scene. */
-  goToWait(index: number): void;
   /** The deck left the slide holding this scene. */
   leave(): void;
 }
@@ -101,8 +99,8 @@ function getCurrentColors(): Record<string, string> {
   const root = document.documentElement;
   const computedStyle = getComputedStyle(root);
   const colors: Record<string, string> = {};
-  colorConfig.forEach(({ name, cssVar, fallback }) => {
-    const value = computedStyle.getPropertyValue(cssVar).trim();
+  colorConfig.forEach(({ name, fallback }) => {
+    const value = computedStyle.getPropertyValue(name).trim();
     colors[name] = value || fallback;
   });
   return colors;
@@ -318,7 +316,6 @@ async function initializeContainer(
         presenter.setActive(true);
         goToWait(wait);
       },
-      goToWait,
       leave() {
         presenter.setActive(false);
       },
@@ -439,7 +436,6 @@ async function initializeContainer(
         presenter.setActive(true);
         if (!prefersReducedMotion()) presenter.togglePlayback(true);
       },
-      goToWait() {},
       leave() {
         presenter.togglePlayback(false);
         presenter.setActive(false);

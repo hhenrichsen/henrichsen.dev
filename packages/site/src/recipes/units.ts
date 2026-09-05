@@ -329,7 +329,3 @@ function formatMetric(amount: number, small: string, large: string): string {
 export function formatGrams(grams: number): string {
   return formatMetric(grams, "g", "kg");
 }
-
-export function formatMilliliters(milliliters: number): string {
-  return formatMetric(milliliters, "ml", "l");
-}

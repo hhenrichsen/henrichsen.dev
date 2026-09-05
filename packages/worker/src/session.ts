@@ -98,14 +98,6 @@ export function sessionValueOf(request: Request): string | null {
   return readCookie(request.headers.get("Cookie"), SESSION_COOKIE);
 }
 
-export function readSession(
-  secret: string,
-  request: Request,
-  now = Date.now(),
-): Promise<Session | null> {
-  return readSessionValue(secret, sessionValueOf(request), now);
-}
-
 export function sessionCookie(value: string): string {
   return setCookie(SESSION_COOKIE, value, { maxAge: SESSION_MAX_AGE });
 }

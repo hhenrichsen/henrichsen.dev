@@ -3,6 +3,7 @@ import vocabulary from "virtual:search-vocabulary";
 import { parseSearchQuery, segmentQuery } from "./query";
 import { ghostFor, clearsSearch } from "./completion";
 import { collectionColorVar } from "../util/collectionColors";
+import { escapeHtml } from "../util/escapeHtml";
 // `?inline`, not a plain CSS import: Astro hoists any stylesheet reachable
 // from a page's module graph — dynamic imports included — into that page's
 // <head>, which would put the overlay's bytes on every page. As a string
@@ -94,10 +95,6 @@ const HEAT_FILL: Record<string, { count: number; color: string }> = {
   cooling: { count: 2, color: "var(--rosewater)" },
   cast: { count: 3, color: "var(--text)" },
 };
-
-function escapeHtml(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -2204,8 +2204,7 @@ tbody tr:last-child {
   margin-right: 0.6ch;
 }
 
-.fiddle-drawer__line--warn,
-.fiddle-drawer__line--warning {
+.fiddle-drawer__line--warn {
   color: var(--yellow);
 }
 

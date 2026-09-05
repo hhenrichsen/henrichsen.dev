@@ -43,6 +43,8 @@ export interface PosterManifestEntry {
   slides: PosterManifestSlide[];
 }
 
+export const POSTER_MANIFEST_VERSION = 2;
+
 export interface PosterManifest {
   version: number;
   entries: Record<string, PosterManifestEntry>;
