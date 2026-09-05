@@ -56,13 +56,16 @@ export function isReservedFence(
     );
 }
 
-function parseNamed(raw: string, key: string): Set<number> {
+/**
+ * A `key={1,3-5}` range. `present` and `lines` come from one match, so a key
+ * written with an empty range still reads as present.
+ *
+ * This grammar is not `tokenizeMeta`'s: a range may carry whitespace
+ * (`ins={1, 3}`), which the tokenizer's unquoted-value rule would cut short.
+ */
+function namedRange(raw: string, key: string): { present: boolean; lines: Set<number> } {
     const match = raw.match(new RegExp(`(?:^|\\s)${key}=\\{([\\d,\\-\\s]+)\\}`));
-    return match ? parseBraceRanges(match[1]) : new Set<number>();
-}
-
-function hasNamed(raw: string, key: string): boolean {
-    return new RegExp(`(?:^|\\s)${key}=\\{[\\d,\\-\\s]+\\}`).test(raw);
+    return { present: match !== null, lines: match ? parseBraceRanges(match[1]) : new Set<number>() };
 }
 
 export function parseMeta(raw: string | null | undefined): FenceMeta {
@@ -86,22 +89,25 @@ export function parseMeta(raw: string | null | undefined): FenceMeta {
 
     const scan = maskQuoted(raw);
 
-    meta.hasIns = hasNamed(scan, 'ins');
-    meta.hasDel = hasNamed(scan, 'del');
-    meta.hasCollapse = hasNamed(scan, 'collapse');
+    const ins = namedRange(scan, 'ins');
+    const del = namedRange(scan, 'del');
+    const collapse = namedRange(scan, 'collapse');
+
+    meta.hasIns = ins.present;
+    meta.hasDel = del.present;
+    meta.hasCollapse = collapse.present;
+    meta.ins = ins.lines;
+    meta.del = del.lines;
+    meta.collapse = collapse.lines;
+    meta.focus = namedRange(scan, 'focus').lines;
 
     // `collapsed` (no value) folds the whole block; `collapse={…}` (with value)
     // folds line ranges. The trailing word boundary keeps them distinct.
     meta.collapsed = /\bcollapsed\b/.test(scan);
 
-    meta.ins = parseNamed(scan, 'ins');
-    meta.del = parseNamed(scan, 'del');
-    meta.focus = parseNamed(scan, 'focus');
-    meta.collapse = parseNamed(scan, 'collapse');
-
     // bare {…} (and mark={…}) are highlights; strip named ranges first so their
     // braces aren't mistaken for the bare highlight range.
-    meta.highlights = parseNamed(scan, 'mark');
+    meta.highlights = namedRange(scan, 'mark').lines;
     const stripped = scan.replace(/(?:^|\s)\w+=\{[\d,\-\s]+\}/g, '');
     const bare = stripped.match(/\{([\d,\-\s]+)\}/);
     if (bare) {

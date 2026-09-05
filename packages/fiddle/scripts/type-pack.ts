@@ -18,6 +18,7 @@ import { createRequire } from "module";
 import { existsSync, readFileSync, readdirSync } from "fs";
 import { dirname, join, relative } from "path";
 import ts from "typescript";
+import { createSystem, createVirtualCompilerHost } from "@typescript/vfs";
 
 export interface TypePackFile {
   path: string;
@@ -462,59 +463,20 @@ function validateClosure(
   // parsed into the Program and its absence is silent.
   const validationOptions: ts.CompilerOptions = { ...compilerOptions, skipLibCheck: false };
 
-  const host: ts.CompilerHost = {
-    getSourceFile: (fileName) => {
-      const text = fileMap.get(fileName);
-      if (text === undefined) return undefined;
-      return tsLib.createSourceFile(fileName, text, ts.ScriptTarget.ES2022, true);
-    },
-    getDefaultLibFileName: () => "/lib.es2022.d.ts",
-    writeFile: () => {},
-    getCurrentDirectory: () => "/",
-    getCanonicalFileName: (f) => f,
-    useCaseSensitiveFileNames: () => true,
-    getNewLine: () => "\n",
-    fileExists: (fileName) => fileMap.has(fileName),
-    readFile: (fileName) => fileMap.get(fileName),
-    resolveModuleNames: (moduleNames, containingFile) =>
-      moduleNames.map((name) => {
-        if (compilerOptions.paths?.[name]) {
-          const target = compilerOptions.paths[name][0];
-          if (fileMap.has(target)) return { resolvedFileName: target, extension: ts.Extension.Dts };
-        }
-        const containingDir = dirname(containingFile);
-        if (name.startsWith(".")) {
-          const joined = join(containingDir, name).replace(/\\/g, "/");
-          for (const candidate of [joined, `${joined}.d.ts`, joined.replace(/\.js$/, ".d.ts")]) {
-            if (fileMap.has(candidate)) return { resolvedFileName: candidate, extension: ts.Extension.Dts };
-          }
-          return undefined;
-        }
-        const pkgMatch = name.match(/^(@[^/]+\/[^/]+|[^/]+)(\/.*)?$/);
-        if (!pkgMatch) return undefined;
-        const [, pkgName, subpath] = pkgMatch;
-        if (subpath) {
-          const direct = `/node_modules/${pkgName}${subpath}`;
-          for (const candidate of [direct, `${direct}.d.ts`, direct.replace(/\.js$/, ".d.ts")]) {
-            if (fileMap.has(candidate)) return { resolvedFileName: candidate, extension: ts.Extension.Dts };
-          }
-        }
-        const pkgJson = fileMap.get(`/node_modules/${pkgName}/package.json`);
-        if (pkgJson) {
-          const parsed = JSON.parse(pkgJson) as { types?: string };
-          if (parsed.types) {
-            const resolved = join(`/node_modules/${pkgName}`, parsed.types).replace(/\\/g, "/");
-            if (fileMap.has(resolved)) return { resolvedFileName: resolved, extension: ts.Extension.Dts };
-          }
-        }
-        return undefined;
-      }),
-  };
+  // The same virtual filesystem and the same resolver the ts-worker runs on
+  // (ts-worker.ts builds its environment from createSystem over this map), so
+  // this validation resolves exactly the way the browser will rather than
+  // against a second, hand-written approximation of node resolution.
+  const { compilerHost } = createVirtualCompilerHost(
+    createSystem(fileMap),
+    validationOptions,
+    tsLib,
+  );
 
   const program = tsLib.createProgram({
     rootNames: rootPaths,
     options: validationOptions,
-    host,
+    host: compilerHost,
   });
 
   const allSourceFiles = program.getSourceFiles();
