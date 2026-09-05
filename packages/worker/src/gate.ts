@@ -69,24 +69,12 @@ export function gatedPaths(manifest: DraftManifest): Set<string> {
 }
 
 /**
- * What a key for `draft` may serve: the draft, its assets, and the same for
- * every draft page among those assets.
+ * What a key for `draft` may serve. The build already flattened the embed
+ * closure into each draft's asset list, so this reads it rather than
+ * re-walking the graph on every gated request.
  */
 export function closureOf(manifest: DraftManifest, draft: string): Set<string> {
-  const reached = new Set<string>();
-  const expanded = new Set<string>();
-  const pending = [draft];
-  while (pending.length > 0) {
-    const path = pending.pop() as string;
-    if (expanded.has(path)) continue;
-    expanded.add(path);
-    reached.add(path);
-    for (const asset of manifest.drafts[path]?.assets ?? []) {
-      reached.add(asset);
-      if (manifest.drafts[asset] !== undefined) pending.push(asset);
-    }
-  }
-  return reached;
+  return new Set([draft, ...(manifest.drafts[draft]?.assets ?? [])]);
 }
 
 /** The uuids a visitor's cookie header carries, in order, capped. */

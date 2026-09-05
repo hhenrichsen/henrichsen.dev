@@ -11,11 +11,19 @@ import {
   type DraftManifest,
 } from "../src/gate";
 
+// As the build writes it: each draft's list is already the flattened closure
+// (see site/src/util/draftManifest.ts), so the demo post carries the embedded
+// guide's assets too.
 const manifest: DraftManifest = {
   version: 1,
   drafts: {
     "/blog/2026/code-frames-demo": {
-      assets: ["/og/blog/2026/code-frames-demo.png", "/guide/garden-demo"],
+      assets: [
+        "/og/blog/2026/code-frames-demo.png",
+        "/guide/garden-demo",
+        "/og/guide/garden-demo.png",
+        "/garden/guide/garden-demo-be03e40dce6697b6.json",
+      ],
     },
     "/guide/garden-demo": {
       assets: ["/og/guide/garden-demo.png", "/garden/guide/garden-demo-be03e40dce6697b6.json"],
@@ -96,12 +104,8 @@ describe("closureOf", () => {
     expect(closureOf(manifest, "/guide/garden-demo")).not.toContain("/blog/2026/code-frames-demo");
   });
 
-  it("terminates on a cycle", () => {
-    const cyclic: DraftManifest = {
-      version: 1,
-      drafts: { "/a": { assets: ["/b"] }, "/b": { assets: ["/a"] } },
-    };
-    expect(closureOf(cyclic, "/a")).toEqual(new Set(["/a", "/b"]));
+  it("is the draft alone when the manifest does not list it", () => {
+    expect(closureOf(manifest, "/guide/not-a-draft")).toEqual(new Set(["/guide/not-a-draft"]));
   });
 
   it("gives an unknown draft only itself", () => {

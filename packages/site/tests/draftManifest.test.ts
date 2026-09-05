@@ -24,7 +24,7 @@ function draft(path: string, body: string, ...assets: string[]): DraftPage {
 }
 
 describe("buildDraftManifest", () => {
-  it("carries a draft's own assets and the drafts it embeds, never the public page", () => {
+  it("carries a draft's own assets, the drafts it embeds AND theirs, never the public page", () => {
     const manifest = buildDraftManifest(
       [
         draft(A, "Lead.\n\n![[draft-b]]\n\n![[roots]]\n\nSee [[draft-c]].\n", `/og${A}.png`),
@@ -36,11 +36,13 @@ describe("buildDraftManifest", () => {
     );
     expect(manifest.version).toBe(1);
     expect(manifest.mode).toBe("serve");
-    expect(manifest.drafts[A].assets).toEqual([`/og${A}.png`, B]);
+    // A's list is the whole closure: its own card, the draft it embeds, and
+    // that draft's card — so the Worker serves it without walking anything.
+    expect(manifest.drafts[A].assets).toEqual([`/og${A}.png`, B, `/og${B}.png`]);
     expect(manifest.drafts[B].assets).toEqual([`/og${B}.png`]);
   });
 
-  it("follows the embed chain", () => {
+  it("follows the embed chain, and a cycle terminates", () => {
     const manifest = buildDraftManifest(
       [
         draft(A, "![[draft-b]]\n"),

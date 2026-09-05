@@ -64,7 +64,13 @@ export function buildDraftManifest(
       const next = byPath.get(href);
       if (next) pending.push(...embedded(next, routes, drafts));
     }
-    manifest.drafts[page.path] = { assets: [...page.assets, ...[...reached].sort()] };
+    // The closure, flattened here rather than re-walked per request: a key
+    // for this draft may serve it, its own assets, every draft it embeds,
+    // and those drafts' assets.
+    const embeddedAssets = [...reached].flatMap((href) => byPath.get(href)?.assets ?? []);
+    manifest.drafts[page.path] = {
+      assets: [...new Set([...page.assets, ...[...reached].sort(), ...embeddedAssets])],
+    };
   }
   return manifest;
 }
