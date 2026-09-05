@@ -13,6 +13,7 @@ import type {
 import { displayTitle } from "./DisplayTitle";
 import { visibilityOf, type Visibility } from "./draftMode";
 import { CONTENT_DIR } from "./contentRoot";
+import { ROUTE_BY_DIRECTORY } from "./collections";
 
 // The wikilink and transclusion resolvers the markdown pipeline runs on.
 // They resolve while a page is being compiled, well before `astro:content`
@@ -21,16 +22,6 @@ import { CONTENT_DIR } from "./contentRoot";
 // from Astro; this index only answers "what does this slug point at".
 
 const CONTENT_ROOT = fileURLToPath(new URL(`../../${CONTENT_DIR}/`, import.meta.url));
-
-/** Content directory → the route prefix its entries are published under. */
-const ROUTE_PREFIXES: Record<string, string> = {
-  blog: "/blog",
-  guides: "/guide",
-  lecture: "/lecture",
-  snippets: "/snippets",
-  enchiridion: "/enchiridion",
-  recipes: "/recipes",
-};
 
 /**
  * Standalone prose pages: one file each, published at their own route rather
@@ -107,7 +98,7 @@ function readEntry(directory: string, file: string): IndexedEntry | undefined {
   const type = asString(data.type);
   if (!type) return undefined;
   return {
-    href: `${ROUTE_PREFIXES[directory]}/${id}`,
+    href: `${ROUTE_BY_DIRECTORY[directory]}/${id}`,
     title: displayTitle({ title: asString(data.title), link: asString(data.link) }, id),
     collection: type.toUpperCase(),
     date: asDate(data.updated) ?? asDate(data.date),
@@ -141,7 +132,7 @@ function readPage(name: string, href: string): IndexedEntry | undefined {
 
 function allEntries(): IndexedEntry[] {
   return [
-    ...Object.keys(ROUTE_PREFIXES).flatMap((directory) =>
+    ...Object.keys(ROUTE_BY_DIRECTORY).flatMap((directory) =>
       markdownFiles(path.join(CONTENT_ROOT, directory)).flatMap((file) => {
         const entry = readEntry(directory, file);
         return entry ? [entry] : [];
@@ -160,7 +151,7 @@ function allEntries(): IndexedEntry[] {
  * it goes looking for this way.
  */
 export function contentBodies(): string[] {
-  return Object.keys(ROUTE_PREFIXES).flatMap((directory) =>
+  return Object.keys(ROUTE_BY_DIRECTORY).flatMap((directory) =>
     markdownFiles(path.join(CONTENT_ROOT, directory)).map(
       (file) => splitFrontmatter(readFileSync(file, "utf8")).body,
     ),
@@ -172,7 +163,7 @@ export function contentBodies(): string[] {
  * the corpus outside a build — the search vocabulary is derived this way.
  */
 export function contentFrontmatter(): Record<string, unknown>[] {
-  return Object.keys(ROUTE_PREFIXES).flatMap((directory) =>
+  return Object.keys(ROUTE_BY_DIRECTORY).flatMap((directory) =>
     markdownFiles(path.join(CONTENT_ROOT, directory)).map(
       (file) => splitFrontmatter(readFileSync(file, "utf8")).data,
     ),
@@ -202,21 +193,23 @@ export function slugKey(slug: string): string {
   return slug.replace(/^\/+|\/+$/g, "").toLowerCase();
 }
 
-function buildIndex(entries: IndexedEntry[]): Map<string, IndexedEntry> {
-  const claims = new Map<string, IndexedEntry[]>();
-  for (const entry of entries) {
-    for (const alias of slugAliases(entry.href)) {
-      claims.set(alias, [...(claims.get(alias) ?? []), entry]);
+/**
+ * What each shorthand resolves to, keyed by alias. A shorthand two entries
+ * both answer to resolves to nothing rather than to a guess; the author sees
+ * the broken-link treatment and the warning, and writes the full id.
+ */
+export function uniqueByAlias<T>(items: T[], hrefOf: (item: T) => string): Map<string, T> {
+  const claims = new Map<string, T[]>();
+  for (const item of items) {
+    for (const alias of slugAliases(hrefOf(item))) {
+      claims.set(alias, [...(claims.get(alias) ?? []), item]);
     }
   }
-  // A shorthand two entries both answer to resolves to nothing rather than
-  // to a guess; the author sees the broken-link treatment and the warning,
-  // and writes the full id.
-  const index = new Map<string, IndexedEntry>();
-  for (const [key, candidates] of claims) {
-    if (candidates.length === 1) index.set(key, candidates[0]);
+  const unique = new Map<string, T>();
+  for (const [alias, candidates] of claims) {
+    if (candidates.length === 1) unique.set(alias, candidates[0]);
   }
-  return index;
+  return unique;
 }
 
 // Content files change while a dev server runs, so the corpus is only
@@ -241,8 +234,14 @@ function index(visibility: Visibility): Map<string, IndexedEntry> {
   const entries = corpus();
   if (!cachedIndexes) {
     cachedIndexes = new Map([
-      ["all", buildIndex(entries)],
-      ["public", buildIndex(entries.filter((entry) => !entry.draft))],
+      ["all", uniqueByAlias(entries, (entry) => entry.href)],
+      [
+        "public",
+        uniqueByAlias(
+          entries.filter((entry) => !entry.draft),
+          (entry) => entry.href,
+        ),
+      ],
     ]);
   }
   return cachedIndexes.get(visibility) ?? new Map();

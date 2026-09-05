@@ -9,16 +9,9 @@ import { glob } from "astro/loaders";
 // Import utilities from `astro:content`
 import { z, defineCollection, getCollection } from "astro:content";
 import type { CollectionEntry } from "astro:content";
-import {
-  BLOG_TYPES,
-  GUIDE_TYPES,
-  LECTURE_TYPES,
-  SNIPPET_TYPES,
-  ENCHIRIDION_TYPES,
-  RECIPE_TYPES,
-  HEAT_VALUES,
-  FACET_VALUES,
-} from "./util/contentVocabulary";
+import { COLLECTION_TYPES, HEAT_VALUES, FACET_VALUES } from "./util/contentVocabulary";
+import { COLLECTIONS, ROUTE_BY_COLLECTION } from "./util/collections";
+import type { EntryCollection } from "./util/collections";
 import { listsDrafts, rendersDrafts } from "./util/draftMode";
 import { CONTENT_DIR } from "./util/contentRoot";
 import { resolveRecipe, type RawRecipe } from "./recipes/model";
@@ -36,7 +29,7 @@ const blog = defineCollection({
     subtitle: z.optional(z.string()),
     hero: z.optional(z.string()),
     heroCaption: z.optional(z.string()),
-    type: z.enum(BLOG_TYPES),
+    type: z.enum(COLLECTION_TYPES.blog),
     static: z.optional(z.string()),
   }),
 });
@@ -49,7 +42,7 @@ const guides = defineCollection({
     updated: z.date().optional(),
     tags: z.array(z.string()).default([]),
     description: z.optional(z.string()),
-    type: z.enum(GUIDE_TYPES),
+    type: z.enum(COLLECTION_TYPES.guides),
     heat: z.enum(HEAT_VALUES),
     facet: z.enum(FACET_VALUES),
     image: z.optional(z.string()),
@@ -71,7 +64,7 @@ const lectures = defineCollection({
     subtitle: z.optional(z.string()),
     hero: z.optional(z.string()),
     heroCaption: z.optional(z.string()),
-    type: z.enum(LECTURE_TYPES),
+    type: z.enum(COLLECTION_TYPES.lectures),
     tags: z.array(z.string()).default([]),
     draft: z.boolean().optional().default(false),
     static: z.optional(z.string()),
@@ -92,7 +85,7 @@ const snippets = defineCollection({
     hero: z.optional(z.string()),
     heroCaption: z.optional(z.string()),
     draft: z.boolean().optional().default(false),
-    type: z.enum(SNIPPET_TYPES),
+    type: z.enum(COLLECTION_TYPES.snippets),
     static: z.optional(z.string()),
   }),
 });
@@ -104,7 +97,7 @@ const enchiridion = defineCollection({
     date: z.date(),
     updated: z.date().optional(),
     tags: z.array(z.string()).default([]),
-    type: z.enum(ENCHIRIDION_TYPES),
+    type: z.enum(COLLECTION_TYPES.enchiridion),
     draft: z.boolean().optional().default(false),
     static: z.optional(z.string()),
   }),
@@ -159,7 +152,7 @@ const recipes = defineCollection({
       date: z.date(),
       updated: z.date().optional(),
       tags: z.array(z.string()).default([]),
-      type: z.enum(RECIPE_TYPES),
+      type: z.enum(COLLECTION_TYPES.recipes),
       draft: z.boolean().optional().default(false),
       static: z.optional(z.string()),
       yield: z.optional(z.string()),
@@ -231,30 +224,19 @@ export type CollectionKey = keyof typeof collections;
 /** The bio is one authored page, not a stream, so it carries no draft flag. */
 export type DraftableCollection = Exclude<CollectionKey, "about">;
 
-/**
- * Collections whose entries each publish a page. The key set is what the
- * cross-collection helpers walk, so a data collection (gallery) never
- * reaches the routes, the feed, the sitemap, or the draft manifest.
- */
-const canonicalPrefixes = {
-  blog: "/blog",
-  guides: "/guide",
-  lectures: "/lecture",
-  snippets: "/snippets",
-  enchiridion: "/enchiridion",
-  recipes: "/recipes",
-} as const;
-
-export type EntryCollection = keyof typeof canonicalPrefixes;
+// `COLLECTIONS` is the key set the cross-collection helpers walk, so a data
+// collection (gallery) never reaches the routes, the feed, the sitemap, or
+// the draft manifest.
+export type { EntryCollection };
 
 /** Builds the canonical path for a content entry from its collection and id. */
 export function canonicalPath(post: CollectionEntry<EntryCollection>) {
-  return `${canonicalPrefixes[post.collection]}/${post.id}`;
+  return `${ROUTE_BY_COLLECTION[post.collection]}/${post.id}`;
 }
 
 /** Path of the listing page for a collection. */
 export function collectionIndexPath(collection: EntryCollection) {
-  return canonicalPrefixes[collection];
+  return ROUTE_BY_COLLECTION[collection];
 }
 
 /** Path of a post's generated OG card, mirroring canonicalPath under /og/*.png. */
@@ -282,9 +264,7 @@ async function everything(
   fetch: (name: EntryCollection) => Promise<CollectionEntry<EntryCollection>[]>
 ) {
   const all = await Promise.all(
-    Object.keys(canonicalPrefixes).map((collection) =>
-      fetch(collection as EntryCollection)
-    )
+    COLLECTIONS.map((collection) => fetch(collection.key))
   );
   return all.flat();
 }

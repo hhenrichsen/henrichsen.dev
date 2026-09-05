@@ -52,12 +52,6 @@ const posts = (await getPublishedCollection("enchiridion")).sort(
 </BaseLayout>
 
 <style>
-  .index {
-    width: 100%;
-    padding: 44px 40px 60px;
-    box-sizing: border-box;
-  }
-
   .index-list {
     list-style: none;
     margin: 30px 0 0;
@@ -109,16 +103,7 @@ const posts = (await getPublishedCollection("enchiridion")).sort(
     color: var(--subtext);
   }
 
-  .index-empty {
-    padding: 24px 0;
-    font: 400 13px/1.6 "Ellograph CF", monospace;
-    color: var(--subtext);
-  }
-
   @media (max-width: 720px) {
-    .index {
-      padding: 26px 18px 30px;
-    }
     .index-row {
       flex-direction: column;
       gap: 12px;

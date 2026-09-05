@@ -84,12 +84,6 @@ const courses = Array.from(groups.entries())
 </BaseLayout>
 
 <style>
-  .index {
-    width: 100%;
-    padding: 44px 40px 60px;
-    box-sizing: border-box;
-  }
-
   .course-list {
     margin-top: 30px;
     display: flex;
@@ -135,15 +129,4 @@ const courses = Array.from(groups.entries())
     transition: color 150ms ease;
   }
 
-  .index-empty {
-    padding: 24px 0;
-    font: 400 13px/1.6 "Ellograph CF", monospace;
-    color: var(--subtext);
-  }
-
-  @media (max-width: 720px) {
-    .index {
-      padding: 26px 18px 30px;
-    }
-  }
 </style>

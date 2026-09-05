@@ -227,6 +227,26 @@ article .details {
   }
 }
 
+/* The collection listing pages share this frame; each page's own scoped
+   sheet carries only what it does differently. */
+.index {
+  width: 100%;
+  padding: 44px 40px 60px;
+  box-sizing: border-box;
+}
+
+.index-empty {
+  padding: 24px 0;
+  font: 400 13px/1.6 "Ellograph CF", monospace;
+  color: var(--subtext);
+}
+
+@media (max-width: 720px) {
+  .index {
+    padding: 26px 18px 30px;
+  }
+}
+
 /* Shared diagonal-stripe surface — the course banner, the unwritten-entry
    slot, and the missing-media slot all paint this same pattern; only their
    overlay content differs. */

@@ -7,7 +7,7 @@ import {
   type SentenceQuote,
   type WikilinkRef,
 } from "@henrichsen.dev/plugins/wikilink";
-import { slugAliases, slugKey } from "./contentIndex";
+import { slugKey, uniqueByAlias } from "./contentIndex";
 
 // The site's link graph: every wikilink edge in the published corpus,
 // collected once per build from the entries' own markdown with the same
@@ -46,17 +46,8 @@ export interface GraphEntry {
  * markdown pipeline resolves against.
  */
 export function resolveRoutes(entries: GraphEntry[]): Map<string, string> {
-  const claims = new Map<string, string[]>();
-  for (const entry of entries) {
-    for (const alias of slugAliases(entry.href)) {
-      claims.set(alias, [...(claims.get(alias) ?? []), entry.href]);
-    }
-  }
-  const routes = new Map<string, string>();
-  for (const [alias, hrefs] of claims) {
-    if (hrefs.length === 1) routes.set(alias, hrefs[0]);
-  }
-  return routes;
+  const unique = uniqueByAlias(entries, (entry) => entry.href);
+  return new Map([...unique].map(([alias, entry]) => [alias, entry.href]));
 }
 
 /** Every wikilink edge among `entries`, keyed by the href each one points at. */

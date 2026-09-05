@@ -173,12 +173,6 @@ const heats = (["molten", "cooling", "cast"] as const).filter((h) => heatCounts.
 </script>
 
 <style>
-  .index {
-    width: 100%;
-    padding: 44px 40px 60px;
-    box-sizing: border-box;
-  }
-
   .index-filters {
     display: flex;
     align-items: center;
@@ -322,16 +316,7 @@ const heats = (["molten", "cooling", "cast"] as const).filter((h) => heatCounts.
     text-align: right;
   }
 
-  .index-empty {
-    padding: 24px 0;
-    font: 400 13px/1.6 "Ellograph CF", monospace;
-    color: var(--subtext);
-  }
-
   @media (max-width: 720px) {
-    .index {
-      padding: 26px 18px 30px;
-    }
     .index-row {
       flex-direction: column;
       gap: 12px;

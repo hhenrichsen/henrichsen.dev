@@ -5,6 +5,7 @@
 
 import type { ColorConfig } from "@henrichsen.dev/plugins/vite";
 import type { ContentCollection } from "@henrichsen.dev/plugins/content-scan";
+import { COLLECTIONS } from "./util/collections";
 
 // The palette every scene reads by name. `fallback` is the mocha value the
 // runtime falls back to and the dark poster renders with; `light` is the
@@ -25,18 +26,12 @@ export const SITE_COLORS: ColorConfig[] = [
   { name: "--sky", fallback: "#89dceb", light: "#04a5e5" },
 ];
 
-// The collection roots and extensions of the loader globs in
-// src/content.config.ts (`**/[^_]*.mdx` for blog/guides/snippets/enchiridion/
-// recipes, `**/[^_]*.md` for lecture). A collection missing here gets no
-// posters and no diagrams.
-export const CONTENT_COLLECTIONS: ContentCollection[] = [
-  { base: "blog", extensions: [".mdx"] },
-  { base: "guides", extensions: [".mdx"] },
-  { base: "snippets", extensions: [".mdx"] },
-  { base: "lecture", extensions: [".md"] },
-  { base: "enchiridion", extensions: [".mdx"] },
-  { base: "recipes", extensions: [".mdx"] },
-];
+// The directories and extensions the content config's loader globs read, so
+// a collection added there gets posters and diagrams without a second edit.
+export const CONTENT_COLLECTIONS: ContentCollection[] = COLLECTIONS.map((c) => ({
+  base: c.dir,
+  extensions: [c.ext],
+}));
 
 // The two corpora (see src/util/contentRoot.ts). Every render stage walks
 // BOTH, whichever one the build reads: the artifact stores are
