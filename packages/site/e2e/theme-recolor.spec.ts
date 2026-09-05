@@ -1,14 +1,17 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { DEMO_PATH, motionCanvasFigures } from "./helpers";
+import {
+  activateScene,
+  ANIM_SLIDE,
+  DECK_PATH,
+  DEMO_PATH,
+  flipTheme,
+  motionCanvasFigures,
+} from "./helpers";
 
 // Toggling the theme pushes the new palette into every live scene. A Player
 // that is not playing dispatches no render of its own, so the canvas would
 // otherwise keep the frame it drew under the old palette — the case this
 // pins for a plain player, a beginSlide presenter, and a deck's scene.
-
-const DECK_PATH = "/lecture/demo/slides-kitchen-sink/slides";
-/** The kitchen sink's animation slide, matching slides.spec.ts. */
-const ANIM_SLIDE = "4.6";
 
 /**
  * The colour a canvas is mostly painted in, coarse enough that a scene still
@@ -38,20 +41,6 @@ async function dominantColor(canvas: Locator): Promise<string> {
   });
 }
 
-// Dispatched rather than clicked: the deck hides the site header, and the
-// regression is about what the toggle's handler does, not where it sits.
-async function flipTheme(page: Page): Promise<void> {
-  const wasLight = await page.evaluate(() =>
-    document.documentElement.classList.contains("light"),
-  );
-  await page.locator("[data-theme-toggle]").first().dispatchEvent("click");
-  await expect
-    .poll(() =>
-      page.evaluate(() => document.documentElement.classList.contains("light")),
-    )
-    .toBe(!wasLight);
-}
-
 /** The media box is the broad activation surface every scene shares. */
 async function activate(figure: Locator): Promise<Locator> {
   await figure.locator(".mc-canvas-media").click();
@@ -65,10 +54,10 @@ test("a paused player scene repaints in the new palette", async ({ page }) => {
   // index 2: the click-to-play scene, which pauses again from its own button.
   const figure = motionCanvasFigures(page).nth(2);
   const canvas = await activate(figure);
-  await figure.locator(".mc-play-btn").click();
+  await activateScene(figure);
 
   const before = await dominantColor(canvas);
-  await flipTheme(page);
+  await flipTheme(page, true);
   await expect.poll(() => dominantColor(canvas), { timeout: 10000 }).not.toBe(before);
 });
 
@@ -79,7 +68,7 @@ test("a beginSlide presenter scene repaints in the new palette", async ({ page }
   const canvas = await activate(figure);
 
   const before = await dominantColor(canvas);
-  await flipTheme(page);
+  await flipTheme(page, true);
   await expect.poll(() => dominantColor(canvas), { timeout: 10000 }).not.toBe(before);
 });
 
@@ -95,7 +84,7 @@ test("a deck's scene repaints in the new palette after the deck left its slide",
   // Off the slide the scene is deactivated, which is when a repaint request
   // has to survive until the deck comes back to it.
   await page.keyboard.press("ArrowDown");
-  await flipTheme(page);
+  await flipTheme(page, true);
   await page.keyboard.press("ArrowUp");
 
   await expect(canvas).toBeVisible({ timeout: 20000 });

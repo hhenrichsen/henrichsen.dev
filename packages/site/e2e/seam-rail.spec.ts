@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { DEMO_PATH } from "./helpers";
+import { boxOf, DEMO_PATH } from "./helpers";
 
 // The demo post's "Heading hierarchy" section carries two H3s, two H4s, and
 // several paragraphs of prose — real height, unlike "Plain block, title
@@ -175,11 +175,11 @@ test.describe("seam rail — desktop block geometry", () => {
 });
 
 test.describe("seam rail — no-JS fallback", () => {
+  test.use({ javaScriptEnabled: false });
+
   test("every heading at every level is a plain, fully expanded, non-proportional list", async ({
-    browser,
+    page,
   }) => {
-    const context = await browser.newContext({ javaScriptEnabled: false });
-    const page = await context.newPage();
     await page.goto(DEMO_PATH);
 
     // Nothing hidden: a deeply nested H4 is reachable without any script
@@ -204,8 +204,6 @@ test.describe("seam rail — no-JS fallback", () => {
     expect(shortBox).not.toBeNull();
     expect(longerBox).not.toBeNull();
     expect(Math.abs(shortBox!.height - longerBox!.height)).toBeLessThan(4);
-
-    await context.close();
   });
 });
 
@@ -466,27 +464,22 @@ test.describe("seam rail — mobile", () => {
     await expect(page).toHaveURL(/#gnarly-content$/);
   });
 
-  test("without JS the contents render inline between the plate and the body, no edge strip", async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({
-      javaScriptEnabled: false,
-      viewport: { width: 390, height: 844 },
+  test.describe("with no JS", () => {
+    test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+
+    test("the contents render inline between the plate and the body, no edge strip", async ({
+      page,
+    }) => {
+      await page.goto(DEMO_PATH);
+
+      await expect(page.locator(".seam-rail__edge")).toBeHidden();
+      const panel = page.locator(".seam-rail__panel");
+      await expect(panel).toBeVisible();
+
+      // The inline box sits above the article content in document flow.
+      const panelBox = await boxOf(panel);
+      const contentBox = await boxOf(page.locator(".e-content"));
+      expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(contentBox.y + 1);
     });
-    const page = await context.newPage();
-    await page.goto(DEMO_PATH);
-
-    await expect(page.locator(".seam-rail__edge")).toBeHidden();
-    const panel = page.locator(".seam-rail__panel");
-    await expect(panel).toBeVisible();
-
-    // The inline box sits above the article content in document flow.
-    const panelBox = await panel.boundingBox();
-    const contentBox = await page.locator(".e-content").boundingBox();
-    expect(panelBox).not.toBeNull();
-    expect(contentBox).not.toBeNull();
-    expect(panelBox!.y + panelBox!.height).toBeLessThanOrEqual(contentBox!.y + 1);
-
-    await context.close();
   });
 });

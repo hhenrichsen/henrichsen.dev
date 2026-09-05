@@ -1,5 +1,10 @@
 import { test, expect } from "@playwright/test";
-import { DEMO_PATH, motionCanvasFigures, primeCachedEngineFlag } from "./helpers";
+import {
+  activateScene,
+  DEMO_PATH,
+  motionCanvasFigures,
+  primeCachedEngineFlag,
+} from "./helpers";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
@@ -25,7 +30,7 @@ test("reduced motion: eager hydration still happens, but the autoplay-meta scene
   await page.waitForTimeout(2000);
   await expect(autoplayTime).toHaveText(initial ?? "");
 
-  await figures.nth(1).locator(".mc-play-btn").click();
+  await activateScene(figures.nth(1));
   await expect
     .poll(() => autoplayTime.textContent(), { timeout: 10000 })
     .not.toBe(initial);

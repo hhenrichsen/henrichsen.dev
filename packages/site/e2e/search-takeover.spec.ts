@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { resolveRole } from "./helpers";
 import { buildVocabulary } from "../src/search/vocabulary";
 import { contentFrontmatter } from "../src/util/contentIndex";
 
@@ -10,18 +11,6 @@ async function openSearch(page: Page): Promise<void> {
   await page.goto("/");
   await page.locator(".shell-header__prompt").click();
   await expect(page.locator(".shell-header")).toHaveClass(/shell-header--searching/);
-}
-
-/** The rgb() string the browser computes for a theme role. */
-function resolveRole(page: Page, role: string): Promise<string> {
-  return page.evaluate((name) => {
-    const probe = document.createElement("span");
-    probe.style.color = `var(${name})`;
-    document.body.appendChild(probe);
-    const value = getComputedStyle(probe).color;
-    probe.remove();
-    return value;
-  }, role);
 }
 
 test("the takeover band, its seam and the results run edge to edge", async ({ page }) => {

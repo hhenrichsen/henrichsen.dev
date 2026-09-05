@@ -1,10 +1,58 @@
-import { readFileSync } from "fs";
+import { readdirSync, readFileSync, statSync } from "fs";
+import path from "path";
 import { fileURLToPath } from "url";
 import { expect, type Locator, type Page } from "@playwright/test";
+
+/** Every file a build emitted, recursively. */
+export function distFiles(dist: string, directory = dist): string[] {
+  return readdirSync(directory).flatMap((name) => {
+    const full = path.join(directory, name);
+    return statSync(full).isDirectory() ? distFiles(dist, full) : [full];
+  });
+}
+
+/** Served path of a file in dist, `.html` dropped the way the site links it. */
+export function servedPath(dist: string, file: string): string {
+  const rest = path.relative(dist, file).replaceAll(path.sep, "/");
+  return `/${rest.replace(/\.html$/, "")}`;
+}
 
 // The demo post lives in the fixture corpus this suite builds
 // (src/fixtures/content, see src/util/contentRoot.ts).
 export const DEMO_PATH = "/blog/2026/code-frames-demo";
+
+// The kitchen-sink deck, and the one slide on it that is a bare beginSlide
+// scene (three waits, so two deck steps).
+export const DECK_PATH = "/lecture/demo/slides-kitchen-sink/slides";
+export const ANIM_SLIDE = "4.6";
+
+export async function deckReady(page: Page): Promise<void> {
+  await page.locator('.deck[data-mode="deck"]').waitFor();
+}
+
+/** Puts the page on a known theme, whatever the browser's own preference is. */
+export async function useTheme(page: Page, theme: "mocha" | "latte"): Promise<void> {
+  await page.addInitScript((value) => {
+    window.localStorage.setItem("theme", value);
+  }, theme);
+}
+
+/**
+ * Toggles the theme and waits for the class to actually flip. `dispatch`
+ * bypasses hit-testing for the deck, which hides the site header the toggle
+ * sits in.
+ */
+export async function flipTheme(page: Page, dispatch = false): Promise<void> {
+  const wasLight = await page.evaluate(() =>
+    document.documentElement.classList.contains("light"),
+  );
+  const toggle = page.locator("[data-theme-toggle]").first();
+  if (dispatch) await toggle.dispatchEvent("click");
+  else await toggle.click();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.classList.contains("light")))
+    .toBe(!wasLight);
+}
 
 // Read from source instead of hardcoding: this must match whatever
 // engine-version.ts currently pins, or the "cached engine" fast path this
@@ -58,6 +106,18 @@ export async function primeCachedFiddleFlag(page: Page): Promise<void> {
   }, stamp);
 }
 
+/** The rgb() string the browser computes for a theme role. */
+export function resolveRole(page: Page, role: string): Promise<string> {
+  return page.evaluate((name) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${name})`;
+    document.body.appendChild(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, role);
+}
+
 export function motionCanvasFigures(page: Page): Locator {
   return page.locator("[data-motion-canvas]");
 }
@@ -86,6 +146,37 @@ export async function editorValue(page: Page, index = 0): Promise<string> {
 // that don't care which surface they exercise.
 export async function activateFiddle(figure: Locator): Promise<void> {
   await figure.locator(".fiddle-canvas-box").click();
+}
+
+// The motion-canvas twin of activateFiddle: the play button on the poster is
+// the canonical single-element activation. A class rename should cost one
+// line here, not one per spec.
+export async function activateScene(figure: Locator): Promise<void> {
+  await figure.locator(".mc-play-btn").click();
+}
+
+// Opens `path`, activates its first fiddle, and waits for the harness to
+// report a real frame — the preamble every live-fiddle test opens with.
+export async function openFiddle(
+  page: Page,
+  path = DEMO_PATH,
+): Promise<{ figure: Locator; canvasBox: Locator }> {
+  await page.goto(path);
+  const figure = fiddleFigures(page).first();
+  await activateFiddle(figure);
+  const canvasBox = figure.locator(".fiddle-canvas-box");
+  await expect
+    .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 30000 })
+    .not.toBeNull();
+  return { figure, canvasBox };
+}
+
+// A locator's box, or a failure naming the locator. Replaces the
+// expect(box).not.toBeNull() + box! pair at every measuring site.
+export async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error(`No bounding box for ${locator}`);
+  return box;
 }
 
 // Reads the live-instance array fiddle-runtime.ts exposes unconditionally.

@@ -1,27 +1,21 @@
 import { describe, it, expect } from "vitest";
-import { unified } from "unified";
-import remarkParse from "remark-parse";
-import remarkRehype from "remark-rehype";
-import rehypeStringify from "rehype-stringify";
 import { remarkWikilink, type WikilinkOptions } from "../src/remark-wikilink";
+import { renderWith } from "./helpers";
 
 const ENTRIES: Record<string, { href: string; title: string }> = {
   "building-a-new-site": { href: "/blog/2025/building-a-new-site", title: "Building a new site" },
 };
 
-async function render(source: string, options: WikilinkOptions = {}): Promise<string> {
-  const warnings: string[] = [];
-  const processor = unified()
-    .use(remarkParse)
-    .use(remarkWikilink, {
-      resolve: (slug) => ENTRIES[slug],
-      onWarning: (message) => warnings.push(message),
-      ...options,
-    })
-    .use(remarkRehype, { allowDangerousHtml: true })
-    .use(rehypeStringify);
-  const file = await processor.process(source);
-  return String(file);
+function render(source: string, options: WikilinkOptions = {}): Promise<string> {
+  return renderWith(
+    [
+      [
+        remarkWikilink,
+        { resolve: (slug: string) => ENTRIES[slug], onWarning: () => {}, ...options },
+      ],
+    ],
+    true,
+  )(source);
 }
 
 async function warningsFor(source: string): Promise<string[]> {

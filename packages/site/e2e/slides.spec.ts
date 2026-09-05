@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { ANIM_SLIDE, DECK_PATH as DEMO_PATH, deckReady } from "./helpers";
 
 // Lecture 01 is the richest marker-bearing entry: ten horizontal tracks, a
 // stack with fragments, dividers, and single-slide tracks.
@@ -9,14 +10,9 @@ const NO_MARKERS_PATH = "/lecture/sb04/01-introduction";
 // The draft testbed: one slide per content type the deck has to stage.
 // Tracks run 3 / 5 / 4 / 6 / 5 / 7 / 3 slides deep.
 const DEMO_NOTES_PATH = "/lecture/demo/slides-kitchen-sink";
-const DEMO_PATH = `${DEMO_NOTES_PATH}/slides`;
 // The longest deck slug on the site — the case that used to lose its last
 // letter to the rail's ellipsis.
 const LONG_SLUG_PATH = "/lecture/sb05/15---continuous-integration/slides";
-
-async function deckReady(page: Page): Promise<void> {
-  await page.locator('.deck[data-mode="deck"]').waitFor();
-}
 
 function movingEdge(page: Page): Promise<string> {
   return page.evaluate(() => document.documentElement.dataset.deckMove ?? "");
@@ -906,8 +902,7 @@ test.describe("slides — the draft testbed", () => {
 
 /* ---- the deck slide that is one motion-canvas animation ---- */
 
-// The kitchen sink's bare beginSlide scene: three waits, so two deck steps.
-const ANIM_SLIDE = "4.6";
+// The kitchen sink's bare beginSlide scene has three waits, so two deck steps.
 const ANIM_WAITS = 3;
 
 interface AnimationState {

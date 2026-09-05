@@ -1,5 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
-import { DEMO_PATH } from "./helpers";
+import { test, expect } from "@playwright/test";
+import { DEMO_PATH, resolveRole } from "./helpers";
 
 // Latte's raw accents are 2.3:1 (yellow), 2.6:1 (peach) and 3.0:1 (green)
 // against its own base — fine as decoration, under the floor as text. The
@@ -10,18 +10,6 @@ import { DEMO_PATH } from "./helpers";
 const TEXT_ROLES = ["--yellow-text", "--peach-text", "--green-text", "--mauve-text"];
 const GROUNDS = ["--base", "--mantle", "--crust"];
 const FLOOR = 4.5;
-
-/** Resolves a CSS custom property to the rgb() string the browser computes. */
-function resolveRole(page: Page, role: string): Promise<string> {
-  return page.evaluate((name) => {
-    const probe = document.createElement("span");
-    probe.style.color = `var(${name})`;
-    document.body.appendChild(probe);
-    const value = getComputedStyle(probe).color;
-    probe.remove();
-    return value;
-  }, role);
-}
 
 test.describe("Latte accent text roles — contrast floor", () => {
   test.use({ colorScheme: "light" });

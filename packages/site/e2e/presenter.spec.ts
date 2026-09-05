@@ -1,23 +1,16 @@
 import { test, expect, type Page } from "@playwright/test";
 import {
+  ANIM_SLIDE,
+  DECK_PATH as DEMO_PATH,
   DEMO_PATH as PLAYER_PATH,
+  deckReady,
   ENGINE_CHUNK_PATTERN,
   mcInstanceCount,
   primeCachedEngineFlag,
 } from "./helpers";
 
-// The draft testbed: fragments on 1.2, speaker notes on 1.2, an animation
-// slide with a real player.
-const DEMO_PATH = "/lecture/demo/slides-kitchen-sink/slides";
 // A second, unrelated deck — the cross-talk control.
 const OTHER_PATH = "/lecture/sb05/01---priorities-of-a-startup/slides";
-/** The kitchen sink's animation slide, matching slides.spec.ts. */
-const ANIM_SLIDE = "4.6";
-
-async function deckReady(page: Page): Promise<void> {
-  await page.locator('.deck[data-mode="deck"]').waitFor();
-}
-
 /** The staged slide, never the copy the next-step preview holds. */
 async function stagedId(page: Page): Promise<string> {
   const staged = page.locator(

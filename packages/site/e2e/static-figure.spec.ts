@@ -1,30 +1,11 @@
-import { test, expect, type Page } from "@playwright/test";
-import { ENGINE_CHUNK_PATTERN, primeCachedEngineFlag } from "./helpers";
+import { test, expect } from "@playwright/test";
+import { ENGINE_CHUNK_PATTERN, flipTheme, primeCachedEngineFlag, useTheme } from "./helpers";
 
 // A scene with no duration is a picture: the page prints it as a numbered
 // figure with two stills — one per palette — and never asks for the engine.
 const STATIC_PATH = "/guide/code-tour-demo";
 
 const FIGURE = ".mc-static-figure";
-
-/** Puts the page on a known theme, whatever the browser's own preference is. */
-async function useTheme(page: Page, theme: "mocha" | "latte"): Promise<void> {
-  await page.addInitScript((value) => {
-    window.localStorage.setItem("theme", value);
-  }, theme);
-}
-
-async function flipTheme(page: Page): Promise<void> {
-  const wasLight = await page.evaluate(() =>
-    document.documentElement.classList.contains("light"),
-  );
-  await page.locator("[data-theme-toggle]").first().click();
-  await expect
-    .poll(() =>
-      page.evaluate(() => document.documentElement.classList.contains("light")),
-    )
-    .toBe(!wasLight);
-}
 
 test("a static scene is a numbered figure with no player chrome", async ({ page }) => {
   await page.goto(STATIC_PATH);

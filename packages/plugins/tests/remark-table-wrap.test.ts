@@ -7,17 +7,9 @@ import rehypeStringify from "rehype-stringify";
 import { visit } from "unist-util-visit";
 import type { Root } from "mdast";
 import { remarkTableWrap } from "../src/remark-table-wrap";
+import { renderWith } from "./helpers";
 
-async function renderHtml(source: string): Promise<string> {
-  const processor = unified()
-    .use(remarkParse)
-    .use(remarkGfm)
-    .use(remarkTableWrap)
-    .use(remarkRehype)
-    .use(rehypeStringify);
-  const file = await processor.process(source);
-  return String(file);
-}
+const renderHtml = renderWith([remarkGfm, remarkTableWrap]);
 
 const TABLE = ["| A | B |", "| --- | ---: |", "| 1 | 2 |"].join("\n");
 

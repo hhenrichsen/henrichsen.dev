@@ -225,23 +225,22 @@ test.describe("mentions", () => {
   });
 });
 
-test("everything above is static HTML — no script needed, and none added", async ({ browser }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
+test.describe("with no JS", () => {
+  test.use({ javaScriptEnabled: false });
 
-  await page.goto(DEMO_PATH);
-  await expect(page.locator("a.garden-link").first()).toBeVisible();
-  await expect(page.locator(".garden-link--broken")).toBeVisible();
-  await expect(page.locator(".transclude--internal .transclude__body")).toContainText(
-    "A graft takes a cutting",
-  );
-  await expect(page.locator(".transclude--external .transclude__body")).toContainText("mental");
+  test("everything above is static HTML — no script needed, and none added", async ({ page }) => {
+    await page.goto(DEMO_PATH);
+    await expect(page.locator("a.garden-link").first()).toBeVisible();
+    await expect(page.locator(".garden-link--broken")).toBeVisible();
+    await expect(page.locator(".transclude--internal .transclude__body")).toContainText(
+      "A graft takes a cutting",
+    );
+    await expect(page.locator(".transclude--external .transclude__body")).toContainText("mental");
 
-  await page.goto(GARDEN_PATH);
-  await expect(page.locator(".backlinks__quote")).toBeVisible();
-  await expect(page.locator(".mentions__quote").first()).toBeVisible();
-
-  await context.close();
+    await page.goto(GARDEN_PATH);
+    await expect(page.locator(".backlinks__quote")).toBeVisible();
+    await expect(page.locator(".mentions__quote").first()).toBeVisible();
+  });
 });
 
 test("the garden adds no chunk of its own to a page that carries it", async ({ page }) => {

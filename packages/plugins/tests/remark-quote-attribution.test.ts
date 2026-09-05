@@ -1,19 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { unified } from "unified";
-import remarkParse from "remark-parse";
-import remarkRehype from "remark-rehype";
-import rehypeStringify from "rehype-stringify";
 import { remarkQuoteAttribution } from "../src/remark-quote-attribution";
+import { renderWith } from "./helpers";
 
-async function renderHtml(source: string): Promise<string> {
-  const processor = unified()
-    .use(remarkParse)
-    .use(remarkQuoteAttribution)
-    .use(remarkRehype)
-    .use(rehypeStringify);
-  const file = await processor.process(source);
-  return String(file);
-}
+const renderHtml = renderWith([remarkQuoteAttribution]);
 
 describe("remarkQuoteAttribution", () => {
   it("restructures the soft-break form into a body + footer, link intact", async () => {

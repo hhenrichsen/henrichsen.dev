@@ -1,4 +1,28 @@
+import { unified } from "unified";
+import type { PluggableList } from "unified";
+import remarkParse from "remark-parse";
+import remarkRehype from "remark-rehype";
+import rehypeStringify from "rehype-stringify";
 import type { MotionCanvasBlock } from "../src/types";
+
+/**
+ * A markdown→HTML renderer over `plugins`. Every remark plugin test wants the
+ * same parse/rehype/stringify frame around whatever it is testing; only the
+ * middle differs. `dangerousHtml` lets raw HTML nodes through both halves,
+ * which the plugins that emit markup need.
+ */
+export function renderWith(
+  plugins: PluggableList,
+  dangerousHtml = false,
+): (source: string) => Promise<string> {
+  const options = dangerousHtml ? { allowDangerousHtml: true } : undefined;
+  const processor = unified()
+    .use(remarkParse)
+    .use(plugins)
+    .use(remarkRehype, options)
+    .use(rehypeStringify, options);
+  return async (source) => String(await processor.process(source));
+}
 import type { FigureKind } from "../src/rehype-numbered-blocks";
 import type { ColorConfig } from "../src/vite-motion-canvas";
 import type { ContentCollection } from "../src/content-scan";

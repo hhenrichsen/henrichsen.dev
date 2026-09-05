@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import {
+  activateScene,
   DEMO_PATH,
   ENGINE_CHUNK_PATTERN,
   mcInstanceCount,
@@ -19,7 +20,7 @@ test("activation loads the engine, reveals the canvas, and plays the autoplay-me
   const figures = motionCanvasFigures(page);
   // index 1: the "autoplay" meta scene (data-autoplay="true").
   const autoplayFigure = figures.nth(1);
-  await autoplayFigure.locator(".mc-play-btn").click();
+  await activateScene(autoplayFigure);
 
   await expect
     .poll(() => requestUrls.some((url) => ENGINE_CHUNK_PATTERN.test(url)), {
@@ -44,7 +45,7 @@ test("activation loads the engine, reveals the canvas, and plays the autoplay-me
   // already imported (browser ESM cache), so no additional chunk request
   // should fire.
   const clickToPlayFigure = figures.nth(2);
-  await clickToPlayFigure.locator(".mc-play-btn").click();
+  await activateScene(clickToPlayFigure);
   await expect(clickToPlayFigure.locator("canvas")).toBeVisible({ timeout: 10000 });
 
   const engineRequestsAfterSecond = requestUrls.filter((url) =>
@@ -67,7 +68,7 @@ test("navigating away mid-activation leaks nothing and logs no errors", async ({
   await page.goto(DEMO_PATH);
 
   const figure = motionCanvasFigures(page).nth(1);
-  await figure.locator(".mc-play-btn").click();
+  await activateScene(figure);
   // No await on activation: the click's chunk/registry/scene chain is still
   // in flight when the client router swaps the document out from under it.
   await page.locator('a[href="/blog"]').first().click();
@@ -90,7 +91,7 @@ test("a click during eager hydration still starts a non-autoplay scene", async (
   // index 2: the click-to-play scene (no autoplay meta), which the eager path
   // hydrates paused.
   const figure = motionCanvasFigures(page).nth(2);
-  await figure.locator(".mc-play-btn").click();
+  await activateScene(figure);
 
   await expect(figure.locator("canvas")).toBeVisible({ timeout: 15000 });
   const timeLabel = figure.locator(".mc-time");

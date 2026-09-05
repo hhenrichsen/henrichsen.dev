@@ -8,6 +8,7 @@ import {
   fiddleFigures,
   fiddleInstanceCount,
   motionCanvasFigures,
+  openFiddle,
   primeCachedFiddleFlag,
   readFiddleVendorStamp,
 } from "./helpers";
@@ -85,14 +86,7 @@ test.describe("live edit", () => {
   test("editing the source recompiles, runs the edited module, and reports zero errors", async ({
     page,
   }) => {
-    await page.goto(DEMO_PATH);
-    const figure = fiddleFigures(page).first();
-    await activateFiddle(figure);
-
-    const surface = figure.locator(".fiddle-canvas-box");
-    await expect
-      .poll(() => surface.getAttribute("data-fiddle-frame"), { timeout: 10000 })
-      .not.toBeNull();
+    const { figure, canvasBox: surface } = await openFiddle(page);
 
     // A comment wouldn't prove the edit reached the compiler and ran — a
     // top-level console.log only reaches the console strip if Babel
@@ -134,14 +128,7 @@ test.describe("broken edit", () => {
   test("a syntax error surfaces as a diagnostic and the last good scene keeps running", async ({
     page,
   }) => {
-    await page.goto(DEMO_PATH);
-    const figure = fiddleFigures(page).first();
-    await activateFiddle(figure);
-
-    const surface = figure.locator(".fiddle-canvas-box");
-    await expect
-      .poll(() => surface.getAttribute("data-fiddle-frame"), { timeout: 10000 })
-      .not.toBeNull();
+    const { figure, canvasBox: surface } = await openFiddle(page);
 
     const content = figure.locator(".cm-content");
     await content.click();
@@ -168,14 +155,7 @@ test.describe("disallowed import", () => {
   test("an unlisted import surfaces an allowlist error naming the specifier", async ({
     page,
   }) => {
-    await page.goto(DEMO_PATH);
-    const figure = fiddleFigures(page).first();
-    await activateFiddle(figure);
-
-    const surface = figure.locator(".fiddle-canvas-box");
-    await expect
-      .poll(() => surface.getAttribute("data-fiddle-frame"), { timeout: 10000 })
-      .not.toBeNull();
+    const { figure, canvasBox: surface } = await openFiddle(page);
 
     const content = figure.locator(".cm-content");
     await content.click();
@@ -234,14 +214,7 @@ test.describe("vendor response headers", () => {
       }
     });
 
-    await page.goto(DEMO_PATH);
-    const figure = fiddleFigures(page).first();
-    await activateFiddle(figure);
-
-    const surface = figure.locator(".fiddle-canvas-box");
-    await expect
-      .poll(() => surface.getAttribute("data-fiddle-frame"), { timeout: 10000 })
-      .not.toBeNull();
+    const { figure, canvasBox: surface } = await openFiddle(page);
 
     expect(vendorResponses.length).toBeGreaterThan(0);
     for (const response of vendorResponses) {
@@ -415,14 +388,7 @@ test.describe("player controls", () => {
   test("the play/pause control flips the running state and reflects it in data-paused", async ({
     page,
   }) => {
-    await page.goto(DEMO_PATH);
-    const figure = fiddleFigures(page).first();
-    await activateFiddle(figure);
-
-    const canvasBox = figure.locator(".fiddle-canvas-box");
-    await expect
-      .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
-      .not.toBeNull();
+    const { figure, canvasBox } = await openFiddle(page);
     // Activation is itself the play action.
     await expect.poll(() => canvasBox.getAttribute("data-paused")).toBe("false");
 
@@ -435,14 +401,7 @@ test.describe("player controls", () => {
   });
 
   test("dragging the scrub track seeks the running scene", async ({ page }) => {
-    await page.goto(DEMO_PATH);
-    const figure = fiddleFigures(page).first();
-    await activateFiddle(figure);
-
-    const canvasBox = figure.locator(".fiddle-canvas-box");
-    await expect
-      .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
-      .not.toBeNull();
+    const { figure, canvasBox } = await openFiddle(page);
     await figure.locator(".mc-play-btn").click();
     await expect.poll(() => canvasBox.getAttribute("data-paused")).toBe("true");
 
@@ -459,14 +418,7 @@ test.describe("player controls", () => {
 
 test.describe("header buttons", () => {
   test("run recompiles the current editor content", async ({ page }) => {
-    await page.goto(DEMO_PATH);
-    const figure = fiddleFigures(page).first();
-    await activateFiddle(figure);
-
-    const canvasBox = figure.locator(".fiddle-canvas-box");
-    await expect
-      .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
-      .not.toBeNull();
+    const { figure, canvasBox } = await openFiddle(page);
 
     const runButton = figure.locator(".fiddle-run");
     await expect(runButton).toBeEnabled();
@@ -486,14 +438,7 @@ test.describe("header buttons", () => {
   });
 
   test("reset restores the editor to the exact original fence source", async ({ page }) => {
-    await page.goto(DEMO_PATH);
-    const figure = fiddleFigures(page).first();
-    await activateFiddle(figure);
-
-    const canvasBox = figure.locator(".fiddle-canvas-box");
-    await expect
-      .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
-      .not.toBeNull();
+    const { figure, canvasBox } = await openFiddle(page);
 
     const content = figure.locator(".cm-content");
     const original = await content.textContent();
@@ -534,14 +479,7 @@ test.describe("header buttons", () => {
     page,
   }) => {
     await captureClipboardWrites(page);
-    await page.goto(DEMO_PATH);
-    const figure = fiddleFigures(page).first();
-    await activateFiddle(figure);
-
-    const canvasBox = figure.locator(".fiddle-canvas-box");
-    await expect
-      .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
-      .not.toBeNull();
+    const { figure, canvasBox } = await openFiddle(page);
 
     const content = figure.locator(".cm-content");
     await content.click();
@@ -1553,13 +1491,7 @@ test.describe("fiddle fullscreen", () => {
   test("the harness iframe survives fullscreen and collapse — same element, never reloaded, still rendering", async ({
     page,
   }) => {
-    await page.goto(DEMO_PATH);
-    const figure = fiddleFigures(page).first();
-    await activateFiddle(figure);
-    const canvasBox = figure.locator(".fiddle-canvas-box");
-    await expect
-      .poll(() => canvasBox.getAttribute("data-fiddle-frame"), { timeout: 10000 })
-      .not.toBeNull();
+    const { figure, canvasBox } = await openFiddle(page);
 
     // The frame counter is the scene's playhead and rewinds every loop, so
     // it proves liveness, not continuity. Continuity is the iframe element

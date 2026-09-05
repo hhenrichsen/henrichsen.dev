@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { expect, test } from "@playwright/test";
+import { distFiles as allDistFiles, servedPath as distServedPath } from "../e2e/helpers";
 
 // DRAFT_SERVE=1 over the fixture corpus: drafts render at their real URLs,
 // and nothing a public reader can fetch says so. The corpus carries exactly
@@ -31,18 +32,8 @@ const manifest = JSON.parse(readFileSync(path.join(DIST, "draft-manifest.json"),
 const draftPaths = Object.keys(manifest.drafts);
 const draftAssets = Object.values(manifest.drafts).flatMap((draft) => draft.assets);
 
-function distFiles(directory = DIST): string[] {
-  return readdirSync(directory).flatMap((name) => {
-    const full = path.join(directory, name);
-    return statSync(full).isDirectory() ? distFiles(full) : [full];
-  });
-}
-
-/** Served path of a file in dist, `.html` dropped the way the site links it. */
-function servedPath(file: string): string {
-  const rest = path.relative(DIST, file).replaceAll(path.sep, "/");
-  return `/${rest.replace(/\.html$/, "")}`;
-}
+const distFiles = () => allDistFiles(DIST);
+const servedPath = (file: string) => distServedPath(DIST, file);
 
 const gated = new Set([...draftPaths, ...draftAssets, "/draft-manifest.json"]);
 

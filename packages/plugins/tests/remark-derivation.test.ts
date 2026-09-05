@@ -1,28 +1,15 @@
 import { describe, it, expect, vi } from "vitest";
-import { unified } from "unified";
-import remarkParse from "remark-parse";
 import remarkDirective from "remark-directive";
 import remarkMath from "remark-math";
-import remarkRehype from "remark-rehype";
-import rehypeStringify from "rehype-stringify";
 import {
   remarkDerivation,
   splitDerivationCells,
   splitDerivationSteps,
   unwrapAlignEnvironment,
 } from "../src/remark-derivation";
+import { renderWith } from "./helpers";
 
-async function renderHtml(source: string): Promise<string> {
-  const processor = unified()
-    .use(remarkParse)
-    .use(remarkDirective)
-    .use(remarkMath)
-    .use(remarkDerivation)
-    .use(remarkRehype, { allowDangerousHtml: true })
-    .use(rehypeStringify, { allowDangerousHtml: true });
-  const file = await processor.process(source);
-  return String(file);
-}
+const renderHtml = renderWith([remarkDirective, remarkMath, remarkDerivation], true);
 
 function derivation(label: string | null, body: string): string {
   const header = label ? `:::derivation[${label}]` : ":::derivation";

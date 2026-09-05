@@ -8,27 +8,10 @@ import { visit } from "unist-util-visit";
 import type { Root } from "mdast";
 import { remarkFigure } from "../src/remark-figure";
 import { remarkMarginFootnotes } from "../src/remark-margin-footnotes";
+import { renderWith } from "./helpers";
 
-async function renderHtml(source: string): Promise<string> {
-  const processor = unified()
-    .use(remarkParse)
-    .use(remarkFigure)
-    .use(remarkRehype)
-    .use(rehypeStringify);
-  const file = await processor.process(source);
-  return String(file);
-}
-
-async function renderWithAside(source: string): Promise<string> {
-  const processor = unified()
-    .use(remarkParse)
-    .use(remarkDirective)
-    .use(remarkMarginFootnotes)
-    .use(remarkFigure)
-    .use(remarkRehype)
-    .use(rehypeStringify);
-  return String(await processor.process(source));
-}
+const renderHtml = renderWith([remarkFigure]);
+const renderWithAside = renderWith([remarkDirective, remarkMarginFootnotes, remarkFigure]);
 
 describe("remarkFigure", () => {
   it("upgrades a lone image paragraph to a <figure> with an empty number slot and no caption text", async () => {

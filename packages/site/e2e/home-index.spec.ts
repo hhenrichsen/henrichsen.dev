@@ -233,12 +233,13 @@ test.describe("guides index — filters", () => {
     await expect(castChip).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("no-JS baseline shows every row", async ({ browser }) => {
-    const context = await browser.newContext({ javaScriptEnabled: false });
-    const page = await context.newPage();
-    await page.goto("/guide");
-    await expect(page.locator("[data-index-row]:visible")).toHaveCount(6);
-    await context.close();
+  test.describe("with no JS", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("no-JS baseline shows every row", async ({ page }) => {
+      await page.goto("/guide");
+      await expect(page.locator("[data-index-row]:visible")).toHaveCount(6);
+    });
   });
 });
 

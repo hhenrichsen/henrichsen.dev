@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { DEMO_PATH, motionCanvasFigures } from "./helpers";
+import { activateScene, DEMO_PATH, motionCanvasFigures } from "./helpers";
 
 test("a cached engine stamp makes every figure hydrate eagerly on reload, respecting each scene's own autoplay semantics", async ({
   page,
@@ -9,7 +9,7 @@ test("a cached engine stamp makes every figure hydrate eagerly on reload, respec
   // A real activation is what stamps localStorage["mc-engine"] (see
   // runtime.ts) — do one instead of guessing the stamp's format ourselves.
   const figuresBeforeReload = motionCanvasFigures(page);
-  await figuresBeforeReload.nth(1).locator(".mc-play-btn").click();
+  await activateScene(figuresBeforeReload.nth(1));
   await expect(figuresBeforeReload.nth(1).locator("canvas")).toBeVisible({
     timeout: 10000,
   });
@@ -39,7 +39,7 @@ test("a cached engine stamp makes every figure hydrate eagerly on reload, respec
   await page.waitForTimeout(2000);
   await expect(clickToPlayTime).toHaveText(clickToPlayInitial ?? "");
 
-  await figures.nth(2).locator(".mc-play-btn").click();
+  await activateScene(figures.nth(2));
   await expect
     .poll(() => clickToPlayTime.textContent(), { timeout: 10000 })
     .not.toBe(clickToPlayInitial);

@@ -1,21 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { unified } from "unified";
-import remarkParse from "remark-parse";
 import remarkDirective from "remark-directive";
-import remarkRehype from "remark-rehype";
-import rehypeStringify from "rehype-stringify";
 import { remarkAdmonition } from "../src/remark-admonition";
+import { renderWith } from "./helpers";
 
-async function renderHtml(source: string): Promise<string> {
-  const processor = unified()
-    .use(remarkParse)
-    .use(remarkDirective)
-    .use(remarkAdmonition)
-    .use(remarkRehype)
-    .use(rehypeStringify);
-  const file = await processor.process(source);
-  return String(file);
-}
+const renderHtml = renderWith([remarkDirective, remarkAdmonition]);
 
 describe("remarkAdmonition", () => {
   it.each([

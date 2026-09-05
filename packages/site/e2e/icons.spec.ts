@@ -1,10 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { DECK_PATH } from "./helpers";
 
 // Every chrome icon is one Nucleo SVG inlined at build time (src/icons, and
 // the plugins the site hands them to). Nothing here may cost a request, and
 // every one draws in the control's own colour.
 const TOUR_PATH = "/guide/code-tour-demo";
-const DECK_PATH = "/lecture/demo/slides-kitchen-sink/slides";
 
 test.describe("icons", () => {
   test("the tour's arrows are inline SVG in the served HTML", async ({ request }) => {
@@ -71,12 +71,13 @@ test.describe("icons", () => {
     await expect.poll(stroke).not.toBe(before);
   });
 
-  test("the deck's rail controls carry icons with no JS at all", async ({ browser }) => {
-    const context = await browser.newContext({ javaScriptEnabled: false });
-    const page = await context.newPage();
-    await page.goto(DECK_PATH);
-    await expect(page.locator(".deck__present .icon svg")).toHaveCount(1);
-    await expect(page.locator(".deck__fullscreen .icon svg")).toHaveCount(1);
-    await context.close();
+  test.describe("with no JS", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("the deck's rail controls carry icons with no JS at all", async ({ page }) => {
+      await page.goto(DECK_PATH);
+      await expect(page.locator(".deck__present .icon svg")).toHaveCount(1);
+      await expect(page.locator(".deck__fullscreen .icon svg")).toHaveCount(1);
+    });
   });
 });

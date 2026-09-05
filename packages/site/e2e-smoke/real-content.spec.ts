@@ -1,8 +1,12 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { expectNoHorizontalScroll } from "../e2e/helpers";
+import {
+  distFiles as allDistFiles,
+  expectNoHorizontalScroll,
+  servedPath as distServedPath,
+} from "../e2e/helpers";
 
 // The real corpus, asserted only on invariants no authoring choice can move.
 // Anything that counts entries, names a slug, or pins a figure census belongs
@@ -10,17 +14,8 @@ import { expectNoHorizontalScroll } from "../e2e/helpers";
 
 const DIST = fileURLToPath(new URL("../dist/", import.meta.url));
 
-function distFiles(directory = DIST): string[] {
-  return readdirSync(directory).flatMap((name) => {
-    const full = path.join(directory, name);
-    return statSync(full).isDirectory() ? distFiles(full) : [full];
-  });
-}
-
-function servedPath(file: string): string {
-  const rest = path.relative(DIST, file).replaceAll(path.sep, "/");
-  return `/${rest.replace(/\.html$/, "")}`;
-}
+const distFiles = () => allDistFiles(DIST);
+const servedPath = (file: string) => distServedPath(DIST, file);
 
 // The fiddle's sandbox frame is a vendored asset served from dist, not a page
 // the site routes to.
