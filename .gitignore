@@ -54,3 +54,5 @@ packages/site/public/posters/manifest.json
 packages/site/src/generated/diagrams/manifest.json
 packages/site/public/fiddle
 packages/site/src/fiddle/vendor-stamp.generated.ts
+# local agent state
+.claude/
