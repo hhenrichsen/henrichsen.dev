@@ -5,6 +5,7 @@ import { visit } from "unist-util-visit";
 import { createHash } from "crypto";
 import { resolve } from "path";
 import { readManifest, readManifestCached } from "./manifest-file";
+import { withLfEndings } from "./line-endings";
 import { resolveLanguage, stripMetaFlag, tokenizeMeta } from "@henrichsen.dev/code-shell";
 import type {
   MotionCanvasBlock,
@@ -166,7 +167,7 @@ export function toMotionCanvasBlock(
   options: { sourceFile: string | undefined; defaultAutoplay: boolean },
 ): MotionCanvasBlock {
   const isFiddle = isFiddleBlock(node);
-  const code = node.value;
+  const code = withLfEndings(node.value);
   const meta = parseMeta(node.meta);
   const block: MotionCanvasBlock = {
     hash: blockHash(code, isFiddle ? "fiddle" : "motion-canvas"),

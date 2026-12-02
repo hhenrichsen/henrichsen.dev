@@ -8,6 +8,7 @@ import { visit } from "unist-util-visit";
 import type {} from "mdast-util-to-hast";
 import { shape, shapedText, textLeaf, type ShapedNode } from "./hast-shape";
 import { isAssetRef, scanWikilinks, type WikilinkRef } from "./wikilink";
+import { withLfEndings } from "./line-endings";
 
 type BlockChild = BlockContent | DefinitionContent;
 
@@ -90,7 +91,7 @@ const DEFAULTS: Required<TranscludeOptions> = {
  * and it is derived from content alone, so the build stays hermetic.
  */
 function versionChip(text: string, opts: Required<TranscludeOptions>): string {
-  const digest = createHash("sha256").update(text).digest("hex");
+  const digest = createHash("sha256").update(withLfEndings(text)).digest("hex");
   return `${opts.versionPrefix}${digest.slice(0, opts.versionLength).toUpperCase()}`;
 }
 

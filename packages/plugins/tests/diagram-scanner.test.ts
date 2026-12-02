@@ -9,6 +9,13 @@ const FENCE = (body: string, meta = "") =>
   `\`\`\`mermaid${meta ? " " + meta : ""}\n${body}\n\`\`\`\n`;
 
 describe("scanFile", () => {
+  it("addresses a diagram the same in a CRLF file as in an LF file", async () => {
+    const text = FENCE("flowchart LR\n a-->b");
+    const [lf] = await scanFile("test.mdx", text);
+    const [crlf] = await scanFile("test.mdx", text.replace(/\n/g, "\r\n"));
+    expect(crlf!.block.hash).toBe(lf!.block.hash);
+  });
+
   it("collects a mermaid fence with its meta", async () => {
     const found = await scanFile("test.mdx", FENCE("flowchart LR\n a-->b", 'title="T"'));
     expect(found).toHaveLength(1);

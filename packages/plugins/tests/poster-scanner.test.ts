@@ -9,6 +9,13 @@ const SCENE_CODE = `export default makeScene2D(function* (view) {});`;
 const FENCE = (meta = "") => `\`\`\`tsx motion-canvas${meta ? " " + meta : ""}\n${SCENE_CODE}\n\`\`\`\n`;
 
 describe("scanFile", () => {
+  it("addresses a scene the same in a CRLF file as in an LF file", async () => {
+    const text = FENCE().replace(SCENE_CODE, `${SCENE_CODE}\n// second line`);
+    const [lf] = await scanFile("test.mdx", text);
+    const [crlf] = await scanFile("test.mdx", text.replace(/\n/g, "\r\n"));
+    expect(crlf!.block.hash).toBe(lf!.block.hash);
+  });
+
   it("collects a top-level motion-canvas fence", async () => {
     const scenes = await scanFile("test.mdx", FENCE());
     expect(scenes).toHaveLength(1);

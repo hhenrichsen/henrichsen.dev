@@ -1,6 +1,7 @@
 import { createHash } from "crypto";
 import type { Code } from "mdast";
 import { tokenizeMeta } from "@henrichsen.dev/code-shell";
+import { withLfEndings } from "../line-endings";
 
 export interface DiagramMeta {
   title?: string;
@@ -47,9 +48,10 @@ export function parseDiagramMeta(meta: string | null | undefined): DiagramMeta {
 }
 
 export function toDiagramBlock(node: Code): DiagramBlock {
+  const source = withLfEndings(node.value);
   return {
-    hash: diagramHash(node.value),
-    source: node.value,
+    hash: diagramHash(source),
+    source,
     ...parseDiagramMeta(node.meta),
   };
 }
