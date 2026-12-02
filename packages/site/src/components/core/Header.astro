@@ -1,5 +1,7 @@
 ---
+import { Image } from "astro:assets";
 import ThemeToggle from "./ThemeToggle.astro";
+import logo from "../../../public/img/logo.png";
 
 interface Props {
   command?: string;
@@ -12,7 +14,7 @@ const { command = "ls /" } = Astro.props;
   <div class="shell-header__inner">
     <div class="shell-header__band">
       <a href="/" class="shell-header__brand">
-        <img src="/img/logo.png" alt="" class="shell-header__logo" />
+        <Image src={logo} alt="" class="shell-header__logo" width={38} height={38} densities={[1, 2, 3]} loading="eager" />
         <span class="shell-header__wordmark">
           <span class="shell-header__wordmark-top">Hunter Henrichsen</span>
           <span class="shell-header__wordmark-bottom">henrichsen.dev</span>
